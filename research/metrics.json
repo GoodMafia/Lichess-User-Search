@@ -1,0 +1,13 @@
+{
+  "trainN": 491,
+  "testN": 123,
+  "purgedN": 0,
+  "randomForest": {
+    "logLoss": 0.578434581929459,
+    "brier": 0.3123196527794733
+  },
+  "catBoost": {
+    "logLoss": 0.584658609346193,
+    "brier": 0.31654930563737593
+  }
+}

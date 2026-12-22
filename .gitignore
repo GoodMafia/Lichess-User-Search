@@ -1,0 +1,70 @@
+# Python caches and virtual environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+env/
+.ipynb_checkpoints/
+
+# Local configuration, credentials, and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets.json
+credentials.json
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Logs and temporary files
+*.log
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+~$*
+
+# Locally generated outputs
+build/
+.cache/
+node_modules/
+
+# Keep dist/: it contains the application frontend.
+# Research exports (can contain large or personal game histories)
+research/games.ndjson.gz
+research/*.pgn
+research/*.ndjson
+
+# Server cache
+.cache/
+*.sqlite
+
+# SQLite side files and other local databases
+*.sqlite-*
+*.sqlite3
+*.db
+
+# Test output, packaging leftovers and release archives
+.tox/
+.nox/
+coverage/
+test-results/
+playwright-report/
+*.egg-info/
+*.orig
+*.rej
+*.zip
