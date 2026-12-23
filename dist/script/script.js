@@ -103,7 +103,6 @@ function sourceLabel(source) {
   if (source.startsWith('Example · ')) return t('source.example', { date: date(Date.parse(source.slice(10) + ' UTC')) });
   return source;
 }
-const knight = `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M11 36h27l-3-5-3-13-8-10-3 6-7 3-3 8 6 1 5-5 3 8-8 2z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="23" cy="16.5" r="1.4" fill="currentColor"/><path d="M9 40h31" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>`;
 function profileHTML() {
   const p = state.profile || {},
     perf = p.perfs?.[state.speed] || {};
@@ -116,72 +115,179 @@ function profileHTML() {
     [t('profile.casual'), casual],
     [t('profile.puzzles'), p.perfs?.puzzle?.games],
   ].filter(([, v]) => v != null);
-  const speeds = datasetSpeeds();
-  const mode =
-    speeds.length > 1
-      ? `<select id="mode" class="chart-range" aria-label="${esc(t('profile.mode'))}">${speeds.map((s) => `<option value="${s}"${s === state.wantedSpeed ? ' selected' : ''}>${speedName(s)}</option>`).join('')}</select>`
-      : esc(speedName(state.speed));
-  const busy = state.wantedSpeed !== state.speed;
   const analyzed = state.games.length
     ? t('profile.analyzed', { count: state.report?.total ?? state.games.length })
     : t('profile.nothing');
   const loaded = state.games.length ? ` · ${t('profile.loaded', { n: state.games.length })}` : '';
-  return `<div class="profile-card ${isSimple() ? 'compact' : ''}"><div class="avatar">${knight}</div><div class="profile-main"><div class="profile-name">${p.title ? `<span class="title-badge">${esc(p.title)}</span>` : ''}<h2>${esc(p.username || p.id || t('profile.player'))}</h2>${p.username ? `<a href="https://lichess.org/@/${encodeURIComponent(p.username)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t('profile.link'))}">↗</a>` : ''}<span class="badge">${esc(sourceLabel(state.source || 'Lichess'))}</span></div><div class="profile-sub">${mode}<span id="mode-status" role="status">${modeStatus(busy)}</span> · ${analyzed}${loaded}${p.createdAt ? ` · ${t('profile.since', { date: date(p.createdAt) })}` : ''}</div></div><div class="profile-stats"><div class="profile-stat"><span>${t('profile.rating', { speed: speedName(state.speed) })}</span><strong>${num(perf.rating)}</strong></div><div class="profile-stat"><span>${t('profile.games')}</span><strong>${num(p.count?.all)}</strong></div><div class="profile-stat"><span>${t('profile.rated')}</span><strong>${num(p.count?.rated)}</strong></div></div><details class="profile-details"><summary>${t('profile.all')}</summary><div>${ratings.map(([label, value]) => `<span>${label}: <strong>${num(value)}</strong></span>`).join('')}${counts.map(([label, value]) => `<span>${label}: <strong>${num(value)}</strong></span>`).join('')}</div></details></div>`;
+  const since = p.createdAt ? `<span class="since"> · ${t('profile.since', { date: date(p.createdAt) })}</span>` : '';
+  // Only an imported file needs its source named; everything else comes from Lichess.
+  const source = state.source && state.source !== 'Lichess' ? `<span class="badge">${esc(sourceLabel(state.source))}</span>` : '';
+  const stat = (label, value, extra = '') => `<div class="profile-stat${extra}"><span>${label}</span><strong>${num(value)}</strong></div>`;
+  return `<div class="profile-card ${isSimple() ? 'compact' : ''}"><div class="profile-main"><div class="profile-name">${p.title ? `<span class="title-badge">${esc(p.title)}</span>` : ''}<h2>${esc(p.username || p.id || t('profile.player'))}</h2>${p.username ? `<a href="https://lichess.org/@/${encodeURIComponent(p.username)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t('profile.link'))}">↗</a>` : ''}${source}</div><p class="profile-sub">${analyzed}${loaded}${since}</p></div>
+    <div class="profile-stats">${stat(t('profile.rating', { speed: speedName(state.speed) }), perf.rating)}${stat(t('profile.games'), p.count?.all, ' more')}${stat(t('profile.rated'), p.count?.rated, ' more')}</div>
+    <details class="profile-details"><summary>${t('profile.all')}</summary><div>${ratings.map(([label, value]) => `<span>${label}: <strong>${num(value)}</strong></span>`).join('')}${counts.map(([label, value]) => `<span>${label}: <strong>${num(value)}</strong></span>`).join('')}</div></details></div>`;
 }
-const tabs = ['overview', 'dna', 'performance', 'openings', 'time', 'compare', 'wrapped', 'scout'];
+// The row that is in the same place in every section: Simple or Advanced, and the time
+// control where the section depends on it (the others have a filter of their own).
+function viewBar(own = true) {
+  const speeds = datasetSpeeds();
+  const speed = !own || !['overview', 'performance', 'openings', 'time'].includes(state.tab)
+    ? ''
+    : speeds.length > 1
+      ? `<select id="mode" class="chart-range" aria-label="${esc(t('profile.mode'))}">${speeds.map((s) => `<option value="${s}"${s === state.wantedSpeed ? ' selected' : ''}>${speedName(s)}</option>`).join('')}</select><span id="mode-status" role="status">${modeStatus(state.wantedSpeed !== state.speed)}</span>`
+      : `<span class="badge">${esc(speedName(state.speed))}</span>`;
+  return `<div class="view-bar">${modeSwitch()}${speed}<span class="view-note">${t(`mode.${uiMode}.note`)}</span></div>`;
+}
+const tabs = ['overview', 'dna', 'performance', 'openings', 'time', 'compare', 'scout', 'wrapped'];
+// The first tab of each group gets a heading in the sidebar.
+const TAB_GROUPS = { overview: 'nav.me', compare: 'nav.rivals', wrapped: 'nav.share' };
+const TAB_ICONS = {
+  overview: '<path d="M4 4h7v9H4zM4 17h7v3H4zM15 4h5v3h-5zM15 11h5v9h-5z"/>',
+  dna: '<path d="M7 3c0 6 10 6 10 12v6M17 3c0 6-10 6-10 12v6M8.5 6h7M8.5 18h7"/>',
+  performance: '<path d="M3 17l5-6 4 3 8-9M15 5h5v5M3 21h18"/>',
+  openings: '<path d="M12 6.5C10 4.8 7 4.5 3 4.5v13c4 0 7 .3 9 2 2-1.7 5-2 9-2v-13c-4 0-7 .3-9 2zM12 6.5v13"/>',
+  time: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
+  compare: '<circle cx="7.5" cy="8" r="3.2"/><circle cx="16.5" cy="8" r="3.2"/><path d="M2 19c0-3.5 2-5.5 5.5-5.5 2 0 3.5.8 4.5 2 1-1.2 2.5-2 4.5-2 3.5 0 5.5 2 5.5 5.5"/>',
+  scout: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/>',
+  wrapped: '<path d="M4 10h16v11H4zM3 6h18v4H3zM12 6v15M12 6c-6 0-6-6 0 0 6-6 6 0 0 0"/>',
+};
+const tabHTML = (id) =>
+  (TAB_GROUPS[id] ? `<span class="tab-group" role="presentation"><span>${t(TAB_GROUPS[id])}</span></span>` : '') +
+  `<button class="tab" role="tab" id="tab-${id}" aria-selected="false" data-tab="${id}" title="${esc(t('tab.' + id))}"><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_ICONS[id]}</svg><span>${t('tab.' + id)}</span></button>`;
+// The navigation is drawn once per language and then only updated: it must not be
+// replaced under the pointer that keeps it open.
+const nav = { side: $('#side'), list: $('#tabs'), toggle: $('#nav-toggle'), language: '' };
+function openMenu(open) {
+  nav.side.classList.toggle('open', open);
+  nav.toggle.setAttribute('aria-expanded', String(open));
+}
+function paintNav(visible) {
+  nav.side.hidden = !visible;
+  document.body.classList.toggle('has-nav', visible);
+  if (nav.language !== language) {
+    nav.language = language;
+    nav.list.innerHTML = tabs.map(tabHTML).join('');
+  }
+  for (const b of nav.list.querySelectorAll('.tab')) {
+    const on = !atHome() && b.dataset.tab === state.tab;
+    b.setAttribute('aria-selected', String(on));
+    b.tabIndex = b.dataset.tab === state.tab ? 0 : -1;
+  }
+  $('#nav-current').textContent = t(atHome() ? 'nav.menu' : 'tab.' + state.tab);
+  paintPin();
+}
+// On a computer the names appear over the page on hover; the button in the header
+// keeps them open and then the page makes room for them.
+const pin = $('#nav-pin');
+let pinned = false;
+try {
+  pinned = localStorage.getItem('lda-nav') === 'open';
+} catch {}
+function paintPin() {
+  document.body.classList.toggle('nav-open', pinned);
+  pin.setAttribute('aria-expanded', String(pinned));
+  pin.title = t(pinned ? 'nav.unpin' : 'nav.pin');
+  pin.setAttribute('aria-label', pin.title);
+}
+pin.onclick = () => {
+  pinned = !pinned;
+  try {
+    localStorage.setItem('lda-nav', pinned ? 'open' : 'compact');
+  } catch {}
+  paintPin();
+};
+nav.list.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tab]');
+  if (!b) return;
+  openMenu(false);
+  openTab(b.dataset.tab);
+});
+nav.list.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && nav.side.classList.contains('open')) return openMenu(false), nav.toggle.focus();
+  const step = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key];
+  if (!step && !['Home', 'End'].includes(e.key)) return;
+  e.preventDefault();
+  const at = tabs.indexOf(state.tab);
+  openTab(tabs[e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (at + step + tabs.length) % tabs.length]);
+  $('#tab-' + state.tab).focus({ preventScroll: true });
+});
+nav.toggle.onclick = () => {
+  const open = !nav.side.classList.contains('open');
+  openMenu(open);
+  if (open) $('#tab-' + state.tab)?.focus({ preventScroll: true });
+};
+document.addEventListener('pointerdown', (e) => !nav.side.contains(e.target) && openMenu(false));
 const datasetSpeeds = () => {
   const counts = {};
   for (const g of state.games) if (g.speed) counts[g.speed] = (counts[g.speed] || 0) + 1;
   return Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
 };
-// Keep the selected tab visible when the bar scrolls sideways (narrow screens).
-function showSelectedTab() {
-  const bar = document.querySelector('.tabs'),
-    selected = bar?.querySelector('[aria-selected="true"]');
-  if (selected) bar.scrollLeft = selected.offsetLeft - (bar.clientWidth - selected.offsetWidth) / 2;
+// On phones a wide table is shown as one block per row, so each cell needs its column name.
+function labelTables(root) {
+  for (const table of root.querySelectorAll('table:not(.versus)')) {
+    const heads = [...table.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+    if (heads.length < 4) continue;
+    table.classList.add('stackable');
+    for (const row of table.querySelectorAll('tbody tr'))
+      [...row.children].forEach((cell, i) => cell.colSpan === 1 && cell.setAttribute('data-label', heads[i] || ''));
+  }
 }
-window.addEventListener('resize', showSelectedTab);
+new MutationObserver(() => labelTables($('#content'))).observe($('#content'), { childList: true, subtree: true });
+const ownTools = ['compare', 'scout']; // sections that work without an analysis of your own
+const isExample = () => Boolean(state.source?.startsWith('Example'));
+// The start page: the saved example is loaded, but shown only when it is asked for.
+const atHome = () => isExample() && !state.example && !ownTools.includes(state.tab);
+// A new section starts at its beginning. ``from`` is the scroll position before the
+// redraw: while the page is being replaced the browser may already have moved it.
+function scrollToSection(from) {
+  const app = document.querySelector('.app');
+  if (!app) return scrollTo(0, 0);
+  const start = nav.side.getBoundingClientRect(),
+    top = app.getBoundingClientRect().top + scrollY - (getComputedStyle(nav.side).position === 'sticky' ? start.height : start.top) - 8;
+  if (from > top || scrollY > top) scrollTo(0, Math.max(0, top));
+}
+function openTab(id) {
+  const from = scrollY;
+  state.tab = id;
+  if (isExample() && !ownTools.includes(id)) state.example = true;
+  render();
+  scrollToSection(from);
+}
 function render() {
-  // The welcome text is for a first visit; once your games are on screen it only takes room.
-  $('.welcome').hidden = !!state.dataset;
+  const tool = ownTools.includes(state.tab) && (!state.profile || isExample());
+  const home = atHome(),
+    example = !tool && !home && isExample();
+  $('.welcome').hidden = $('.goals').hidden = $('.try').hidden = $('.hero-board').hidden = !home;
+  $('.search-panel').classList.toggle('is-home', home);
+  $('.search-panel').hidden = tool;
+  document.body.classList.toggle('has-results', !home && !tool && Boolean(state.profile));
+  document.body.classList.toggle('at-home', home);
+  document.body.classList.toggle('at-example', example);
+  paintNav(tool || Boolean(state.profile));
+  if (!state.profile && pendingLink) return paintInvite();
+  if (tool) {
+    $('#content').innerHTML = `<div class="app tool"><button type="button" class="text-button back" id="go-home">${esc(t('home.back'))}</button>${viewBar(false)}<section id="tab-content" role="tabpanel" aria-labelledby="tab-${state.tab}"></section></div>`;
+    $('#go-home').onclick = () => goHome();
+    bindSimple($('#content'));
+    (state.tab === 'scout' ? scoutView : compareView)();
+    return syncAddress();
+  }
   if (!state.profile) {
-    if (pendingLink) return paintInvite();
-    if (scoutState.open) {
-      $('#content').innerHTML = `<section id="tab-content"></section>`;
-      return scoutView();
-    }
-    $('#content').innerHTML =
-      `<div class="loading-card">${t('empty.start')}</div>`;
+    $('#content').innerHTML = `<div class="loading-card">${t('empty.start')}</div>`;
     return;
   }
-  $('#content').innerHTML =
-    profileHTML() +
-    modeSwitch() +
-    `<nav class="tabs" role="tablist" aria-label="${esc(t('tabs.label'))}">${tabs.map((id) => `<button class="tab" role="tab" aria-selected="${state.tab === id}" data-tab="${id}">${t('tab.' + id)}</button>`).join('')}</nav><section id="tab-content" role="tabpanel"></section>`;
-  document.querySelectorAll('[data-tab]').forEach(
-    (b) =>
-      (b.onclick = () => {
-        state.tab = b.dataset.tab;
-        render();
-      }),
-  );
+  if (home) {
+    $('#content').innerHTML = '';
+    return syncAddress();
+  }
+  const head = example
+    ? `<div class="example-head"><button type="button" class="text-button back" id="go-home">${esc(t('home.back'))}</button><h2>${t('home.example')}</h2><p>${esc(t('home.example.text', { name: state.profile.username, date: date(Date.parse(state.source.slice(10) + ' UTC')) }))}</p></div>`
+    : '';
+  $('#content').innerHTML = `${head}<div class="app tab-${state.tab}${example ? ' app-example' : ''}${isSimple() ? '' : ' full'}"><div class="app-head">${profileHTML()}${viewBar()}</div><section id="tab-content" role="tabpanel" aria-labelledby="tab-${state.tab}"></section></div>`;
+  if (example) $('#go-home').onclick = () => goHome();
   bindSimple($('#content'));
-  showSelectedTab();
-  document.querySelector('.tabs').onkeydown = (e) => {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
-    e.preventDefault();
-    let i = tabs.indexOf(state.tab);
-    i =
-      e.key === 'Home'
-        ? 0
-        : e.key === 'End'
-          ? tabs.length - 1
-          : (i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
-    state.tab = tabs[i];
-    render();
-    document.querySelector(`[data-tab="${state.tab}"]`).focus();
-  };
   if ($('#mode')) $('#mode').onchange = (e) => switchMode(e.target.value);
+  syncAddress();
   if (state.tab !== 'scout' && (!state.report || !state.games.length)) {
     $('#tab-content').innerHTML =
       `<div class="card empty"><strong>${t('empty.title')}</strong>${t('empty.text')}</div>`;
@@ -190,9 +296,34 @@ function render() {
   state.view++;
   const views = { overview, dna: dnaView, performance: performanceView, openings, time: streaks, compare: compareView, wrapped: wrappedView, scout: scoutView };
   if (isSimple()) Object.assign(views, { overview: simpleOverview, performance: simplePerformance, openings: simpleOpenings, time: simpleTime });
+  if (example) Object.assign(views, { dna: exampleDna, time: needGames, wrapped: needGames });
   views[state.tab]();
   bindSimple($('#tab-content'));
   if (state.tab === 'overview') addPlayerLink();
+}
+// The saved example has its style numbers, but not the games behind them.
+function exampleDna() {
+  const x = EXAMPLE_DNA;
+  $('#tab-content').innerHTML = `<article class="card dna-hero"><p class="hero-player">${esc(x.username)}</p><h2>${t('archetype.' + x.archetype)}</h2><p class="hero-text">${t(`archetype.${x.archetype}.text`)}</p><p class="hero-sub">${gameCount(x.n)} · ${date(x.from)} – ${date(x.to)}</p>${strandList(x.metrics)}<p class="table-note">${t('simple.styleNotStrength')}</p></article>`;
+}
+// A section that cannot be shown for the example leads to the username field.
+function needGames() {
+  $('#tab-content').innerHTML = `<div class="card empty"><strong>${t('home.need')}</strong><button type="button" class="primary" id="enter-name">${t('home.enter')}</button></div>`;
+  $('#enter-name').onclick = () => chooseGoal(state.tab);
+}
+// Back to the first screen without reloading the page.
+async function goHome() {
+  state.controller?.abort();
+  scoutState.job?.controller.abort();
+  viewState.comparison?.controller.abort();
+  scoutState.job = viewState.comparison = viewState.linkPending = pendingLink = null;
+  Object.assign(state, { dataset: null, profile: null, report: null, tab: 'overview', nextTab: null, example: false });
+  feedback();
+  paintGoal();
+  $('#username').value = '';
+  $('#search-button').disabled = false;
+  await setData(SAMPLE_DATA, ++state.request);
+  scrollTo(0, 0);
 }
 function kpi(label, value, sub, icon) {
   const icons = {
@@ -204,95 +335,9 @@ function kpi(label, value, sub, icon) {
   icon = `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${icons[icon]}</svg>`;
   return `<div class="card kpi"><div class="kpi-top">${label}<span class="kpi-icon" aria-hidden="true">${icon}</span></div><strong>${value}</strong><small>${sub}</small></div>`;
 }
-function chart(history) {
-  const data = (history || []).filter((x) => Number.isFinite(x.rating) && x.date);
-  if (!data.length) return `<div class="empty">${t('chart.empty')}</div>`;
-  const W = 650,
-    H = 220,
-    L = 42,
-    R = 12,
-    T = 12,
-    B = 30,
-    vals = data.map((x) => x.rating),
-    min = Math.min(...vals),
-    max = Math.max(...vals),
-    pad = Math.max(10, (max - min) * 0.16),
-    lo = min - pad,
-    hi = max + pad;
-  const x = (i) => L + (W - L - R) * (data.length === 1 ? 0.5 : i / (data.length - 1)),
-    y = (v) => T + ((H - T - B) * (hi - v)) / (hi - lo);
-  const path = data
-    .map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(d.rating).toFixed(1)}`)
-    .join(' ');
-  let grid = '';
-  for (let i = 0; i < 4; i++) {
-    let v = hi - ((hi - lo) * i) / 3,
-      yy = y(v);
-    grid += `<line class="gridline" x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}"/><text x="0" y="${yy + 4}">${Math.round(v)}</text>`;
-  }
-  const ticks = [0, Math.floor((data.length - 1) / 2), data.length - 1].filter(
-    (v, i, a) => a.indexOf(v) === i,
-  );
-  return `<div class="chart-wrap" tabindex="0" role="slider" aria-label="${esc(t('chart.keys'))}" aria-valuemin="1" aria-valuemax="${data.length}" aria-valuenow="1" aria-valuetext="${esc(date(data[0].date))}: ${num(data[0].rating)}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t('chart.label'))}"><defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop style="stop-color:var(--accent)" stop-opacity=".3"/><stop offset="1" style="stop-color:var(--accent)" stop-opacity=".01"/></linearGradient></defs>${grid}<path d="${path} L${x(data.length - 1)},${H - B} L${x(0)},${H - B} Z" fill="url(#fade)"/><path d="${path}" fill="none" style="stroke:var(--accent-text)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>${ticks.map((i) => `<text x="${x(i)}" y="${H - 4}" text-anchor="${i === 0 ? 'start' : i === data.length - 1 ? 'end' : 'middle'}">${esc(date(data[i].date))}</text>`).join('')}<line id="chart-guide" x1="${x(0)}" x2="${x(0)}" y1="${T}" y2="${H - B}" style="stroke:var(--accent-text)" stroke-dasharray="3 4"/><circle id="chart-marker" cx="${x(0)}" cy="${y(data[0].rating)}" r="4.5" style="fill:var(--accent-text);stroke:var(--card)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div class="chart-tooltip" id="chart-tooltip"></div></div>`;
-}
-function setupChart(history) {
-  const data = (history || []).filter((x) => Number.isFinite(x.rating) && x.date),
-    wrap = document.querySelector('.chart-wrap');
-  if (!wrap || !data.length) return;
-  const values = data.map((x) => x.rating),
-    low = Math.min(...values),
-    high = Math.max(...values),
-    pad = Math.max(10, (high - low) * 0.16),
-    lo = low - pad,
-    hi = high + pad;
-  let index = data.length - 1;
-  function show(i) {
-    index = Math.max(0, Math.min(data.length - 1, i));
-    const d = data[index],
-      x = 42 + 596 * (data.length === 1 ? 0.5 : index / (data.length - 1)),
-      y = 12 + (178 * (hi - d.rating)) / (hi - lo);
-    const guide = $('#chart-guide'),
-      marker = $('#chart-marker'),
-      tip = $('#chart-tooltip');
-    guide.setAttribute('x1', x);
-    guide.setAttribute('x2', x);
-    marker.setAttribute('cx', x);
-    marker.setAttribute('cy', y);
-    tip.textContent = `${date(d.date)} · ${num(d.rating)}`;
-    tip.style.left = `clamp(75px, ${(x / 650) * 100}%, calc(100% - 75px))`;
-    tip.style.top = `${Math.max(14, (y / 220) * 100)}%`;
-    wrap.setAttribute('aria-valuenow', index + 1);
-    wrap.setAttribute(
-      'aria-valuetext',
-      t('chart.point', { date: date(d.date), rating: num(d.rating), i: index + 1, n: data.length }),
-    );
-  }
-  const followPointer = (e) => {
-    const rect = wrap.getBoundingClientRect(),
-      x = ((e.clientX - rect.left) / rect.width) * 650;
-    show(Math.round(((x - 42) / 596) * (data.length - 1)));
-  };
-  wrap.addEventListener('pointermove', followPointer);
-  wrap.addEventListener('pointerdown', (e) => {
-    followPointer(e);
-    wrap.setPointerCapture(e.pointerId);
-    wrap.focus();
-  });
-  wrap.addEventListener('keydown', (e) => {
-    let next = index;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') next++;
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') next--;
-    else if (e.key === 'Home') next = 0;
-    else if (e.key === 'End') next = data.length - 1;
-    else return;
-    e.preventDefault();
-    show(next);
-  });
-  show(index);
-}
 function donut(r) {
   const vals = [r.wins || 0, r.draws || 0, r.losses || 0],
-    colors = ['var(--accent)', 'var(--neutral)', 'var(--bad)'],
+    colors = ['var(--good)', 'var(--neutral)', 'var(--bad)'],
     total = vals.reduce((a, b) => a + b, 0) || 1;
   let offset = 0;
   return `<div class="outcomes"><div class="donut"><svg viewBox="0 0 120 120" aria-label="${esc(t('overview.distribution'))}"><circle cx="60" cy="60" r="48" fill="none" stroke="var(--line)" stroke-width="13"/>${vals
@@ -319,10 +364,9 @@ function rows(data, label = 'label') {
 const labelled = (rows, group) => (rows || []).map((x) => ({ ...x, label: t(`${group}.${x.key}`) }));
 function overview() {
   const r = state.report;
-  const history = () => (state.chartRange ? r.history?.slice(-state.chartRange) : r.history);
   const style = r.style?.key || 'decision';
   $('#tab-content').innerHTML =
-    `${highlightsHTML(r)}<div class="kpi-grid">${kpi(t('overview.games'), num(r.total), t('overview.analyzed'), '♙')}${kpi(t('overview.winRate'), pct(r.winRate), t('overview.winsOf', { wins: r.wins, count: r.total }), '↗')}${kpi(t('overview.rating'), num(r.rating), t('overview.change', { delta: signed(r.ratingChange) }), '◇')}${kpi(t('overview.peak'), num(r.peak), t('overview.peakSub'), '✧')}</div><div class="chart-grid"><article class="card"><div class="card-head"><div><h3>${t('overview.history')}</h3><p class="card-sub">${t('overview.historySub')}</p></div><select id="chart-range" class="chart-range" aria-label="${esc(t('overview.range'))}"><option value="100">${t('overview.last', { n: 100 })}</option><option value="300">${t('overview.last', { n: 300 })}</option><option value="0">${t('overview.allGames')}</option></select></div>${chart(history())}</article><article class="card"><div class="card-head"><div><h3>${t('overview.results')}</h3><p class="card-sub">${t('overview.resultsSub')}</p></div><span class="pill">${gameCount(r.total)}</span></div>${donut(r)}</article></div><div class="below-grid"><article class="card"><div class="card-head"><div><h3>${t('overview.colors')}</h3><p class="card-sub">${t('overview.colorsSub')}</p></div></div><div class="mini-list">${rows((r.colors || []).map((x) => ({ ...x, label: t('color.' + x.color) })))}</div></article><article class="card"><h3>${t('overview.style')}</h3><p class="card-sub">${t('overview.styleSub')}</p><div class="insight"><strong>${t('style.' + style)}</strong>${t(`style.${style}.text`)}</div><div class="mini-list">${(r.style?.metrics || []).map((x) => `<div class="mini-row"><span class="label">${t('style.metric.' + x.key)}</span><span class="bar"><i style="width:${Math.max(0, Math.min(100, (x.value || 0) * 100))}%"></i></span><strong>${pct(x.value)}</strong></div>`).join('')}</div></article></div><div class="below-grid"><article class="card"><h3>${t('overview.opponents')}</h3><p class="card-sub">${t('overview.opponentsSub')}</p><div class="mini-list">${rows(labelled(r.opponents, 'opponents'))}</div></article><article class="card"><h3>${t('overview.recent')}</h3><p class="card-sub">${t('overview.recentSub')}</p><div class="mini-list">${
+    `<div class="kpi-grid">${kpi(t('overview.games'), num(r.total), t('overview.analyzed'), '♙')}${kpi(t('overview.winRate'), pct(r.winRate), t('overview.winsOf', { wins: r.wins, count: r.total }), '↗')}${kpi(t('overview.rating'), num(r.rating), t('overview.change', { delta: signed(r.ratingChange) }), '◇')}${kpi(t('overview.peak'), num(r.peak), t('overview.peakSub'), '✧')}</div><div class="chart-grid">${chartCard(r)}<div class="stack"><article class="card"><div class="card-head"><div><h3>${t('overview.results')}</h3><p class="card-sub">${t('overview.resultsSub')}</p></div><span class="pill">${gameCount(r.total)}</span></div>${donut(r)}</article><article class="card"><div class="card-head"><div><h3>${t('overview.colors')}</h3><p class="card-sub">${t('overview.colorsSub')}</p></div></div><div class="mini-list">${rows((r.colors || []).map((x) => ({ ...x, label: t('color.' + x.color) })))}</div></article></div></div>${highlightsHTML(r)}<div class="below-grid trio"><article class="card"><h3>${t('overview.style')}</h3><p class="card-sub">${t('overview.styleSub')}</p><div class="insight"><strong>${t('style.' + style)}</strong>${t(`style.${style}.text`)}</div><div class="mini-list">${(r.style?.metrics || []).map((x) => `<div class="mini-row"><span class="label">${t('style.metric.' + x.key)}</span><span class="bar"><i style="width:${Math.max(0, Math.min(100, (x.value || 0) * 100))}%"></i></span><strong>${pct(x.value)}</strong></div>`).join('')}</div></article><article class="card"><h3>${t('overview.opponents')}</h3><p class="card-sub">${t('overview.opponentsSub')}</p><div class="mini-list">${rows(labelled(r.opponents, 'opponents'))}</div></article><article class="card"><h3>${t('overview.recent')}</h3><p class="card-sub">${t('overview.recentSub')}</p><div class="mini-list">${
       (r.recent || [])
         .slice(0, 5)
         .map(
@@ -331,13 +375,18 @@ function overview() {
         )
         .join('') || t('overview.noGames')
     }</div></article></div>`;
-  setupChart(history());
-  if (r.history?.length <= 100) $('#chart-range').hidden = true;
-  $('#chart-range').value = String(state.chartRange);
-  $('#chart-range').onchange = (e) => {
-    state.chartRange = Number(e.target.value);
-    overview();
+  bindChart(r);
+}
+// 24 columns instead of a 24-line list: the shape of the day is visible at once.
+function hourBars(hours) {
+  const by = new Map((hours || []).map((x) => [x.hour, x]));
+  const col = (h) => {
+    const x = by.get(h),
+      name = `${String(h).padStart(2, '0')}:00`,
+      text = x?.n ? `${name}: ${pct(x.winRate)}, ${gameCount(x.n)}` : `${name}: ${t('common.noData')}`;
+    return `<li class="${x?.n >= LOW_SAMPLE ? '' : 'low'}" title="${esc(text)}"><span class="sr-only">${esc(text)}</span><i style="height:${x?.n ? Math.max(2, x.winRate * 100) : 0}%"></i></li>`;
   };
+  return `<div class="hours"><span class="hours-y" aria-hidden="true"><span>100%</span><span>50%</span><span>0</span></span><ol>${Array.from({ length: 24 }, (_, h) => col(h)).join('')}</ol><div class="hours-x" aria-hidden="true">${[0, 6, 12, 18].map((h) => `<span>${String(h).padStart(2, '0')}:00</span>`).join('')}</div></div>`;
 }
 function streaks() {
   const r = state.report;
@@ -345,9 +394,8 @@ function streaks() {
     .map((x) => `<tr${x.n < LOW_SAMPLE ? ' class="muted"' : ''}><td>${x.label}</td><td>${num(x.n)}</td><td><strong>${pct(x.winRate)}</strong></td><td>${pct(x.expected)}</td><td class="muted">${pct(x.low)} – ${pct(x.high)}</td></tr>`)
     .join('');
   const card = (title, sub, body) => `<article class="card"><h3>${t(title)}</h3><p class="card-sub">${t(sub)}</p>${body}</article>`;
-  const hours = (r.hours || []).filter((x) => x.n).map((x) => ({ ...x, label: `${String(x.hour).padStart(2, '0')}:00` }));
   $('#tab-content').innerHTML =
-    `<div class="section-title"><h2>${t('time.title')}</h2><p>${t('time.subtitle')}</p></div>${r.tilt ? tiltCard(r) : `<p class="notice">${t('time.loadFirst')}</p>`}<div class="data-grid">${sessionCard(r)}${clockCard(r)}${card('time.after', 'time.afterSub', `<div class="table-wrap"><table class="compact"><thead><tr>${['previous', 'games', 'wins', 'expected', 'interval'].map((k) => `<th>${t('time.' + k)}</th>`).join('')}</tr></thead><tbody>${table || `<tr><td colspan="5">${t('common.noData')}</td></tr>`}</tbody></table></div>${explain('common.how', t('time.wilson'))}`)}${card('time.breaks', 'time.breaksSub', `<div class="mini-list">${rows(labelled(r.breaks, 'break'))}</div>${explain('time.howToRead', t('time.howToReadText'))}`)}${card('time.hour', 'time.hourSub', `<div class="mini-list">${rows(hours)}</div>`)}${card('time.saved', 'time.savedSub', `<div class="mini-list">${statRow('time.savedCount', num(r.comebacks?.n))}${statRow('time.savedRate', pct(r.comebacks?.rate))}${statRow('time.interval', `${pct(r.comebacks?.low)} – ${pct(r.comebacks?.high)}`)}</div>${explain('common.how', t('time.savedNote'))}`)}</div>`;
+    `<div class="section-title"><h2>${t('time.title')}</h2><p>${t('time.subtitle')}</p></div>${r.tilt ? tiltCard(r) : `<p class="notice">${t('time.loadFirst')}</p>`}<div class="data-grid">${sessionCard(r)}${clockCard(r)}${card('time.after', 'time.afterSub', `<div class="table-wrap"><table class="compact"><thead><tr>${['previous', 'games', 'wins', 'expected', 'interval'].map((k) => `<th>${t('time.' + k)}</th>`).join('')}</tr></thead><tbody>${table || `<tr><td colspan="5">${t('common.noData')}</td></tr>`}</tbody></table></div>${explain('common.how', t('time.wilson'))}`)}${card('time.breaks', 'time.breaksSub', `<div class="mini-list">${rows(labelled(r.breaks, 'break'))}</div>${explain('time.howToRead', t('time.howToReadText'))}`)}<article class="card"><h3>${t('time.hour')}</h3><p class="card-sub">${t('time.hourSub', { n: LOW_SAMPLE })}</p>${hourBars(r.hours)}</article>${card('time.saved', 'time.savedSub', `<div class="mini-list">${statRow('time.savedCount', num(r.comebacks?.n))}${statRow('time.savedRate', pct(r.comebacks?.rate))}${statRow('time.interval', `${pct(r.comebacks?.low)} – ${pct(r.comebacks?.high)}`)}</div>${explain('common.how', t('time.savedNote'))}`)}</div>`;
 }
 function forecast() {
   const m = state.report.model || {},
@@ -597,6 +645,11 @@ async function runSearch(name, speed, max, resume = false) {
     data: last?.data || null,
   });
   state.message = null;
+  // The form always shows what is being loaded, also when a link or a button started it.
+  $('#username').value = name;
+  for (const [id, value] of [['#speed', speed], ['#max', String(max)]])
+    if ([...$(id).options].some((o) => o.value === value)) $(id).value = value;
+  paintOptions();
   $('#search-button').disabled = true;
   paintFeedback();
   const current = () => request === state.request && !controller.signal.aborted;
@@ -664,14 +717,35 @@ $('#search-form').addEventListener('submit', (e) => {
     feedback(() => t('status.shortName'), true);
     return;
   }
-  // An analysis of your own starts on the overview, not on the opponent's page.
-  if (!state.profile && state.tab === 'scout') {
-    state.tab = 'overview';
-    scoutState.open = false;
-  }
+  if (state.nextTab) state.tab = state.nextTab;
+  state.nextTab = null;
+  paintGoal();
+  viewState.linkPending = null;
+  pendingLink = null;
   runSearch(name, $('#speed').value, Number($('#max').value));
 });
 $('#open-scout').onclick = () => showScout();
+// A question on the first screen: comparing and scouting open at once; the others need
+// a username, so they start the analysis when it is typed and say so when it is not.
+function paintGoal() {
+  document.querySelectorAll('[data-goal]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.goal === state.nextTab)));
+  $('#goal-hint').textContent = state.nextTab ? t('goal.next', { name: t('tab.' + state.nextTab) }) : '';
+}
+function chooseGoal(goal) {
+  if (goal === 'compare') return openTab('compare'), $('#compare-me')?.focus();
+  state.nextTab = goal;
+  paintGoal();
+  if ($('#username').value.trim().length > 1) return $('#search-form').requestSubmit();
+  $('#username').focus({ preventScroll: true });
+  $('#search-form').scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+document.querySelectorAll('[data-goal]').forEach((button) => (button.onclick = () => chooseGoal(button.dataset.goal)));
+$('#try-example').onclick = () => openTab('overview');
+document.querySelector('.brand').addEventListener('click', (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  goHome();
+});
 $('#import-toggle').onclick = () => {
   $('#import-form').hidden = !$('#import-form').hidden;
   $('#import-toggle').setAttribute('aria-expanded', String(!$('#import-form').hidden));
@@ -719,11 +793,27 @@ for (const id of ['#speed', '#max']) $(id).addEventListener('change', paintOptio
 function paintFileName() {
   $('#file-name').textContent = $('#file').files[0]?.name || t('import.choose');
 }
+const isLight = () => document.documentElement.dataset.theme === 'light';
+// The button names what it will do, not what is on now.
+function paintTheme() {
+  $('#theme-toggle').setAttribute('aria-label', t(isLight() ? 'header.themeDark' : 'header.themeLight'));
+  document.querySelector('meta[name="theme-color"]').content = isLight() ? '#f3f3f1' : '#111215';
+}
+$('#theme-toggle').onclick = () => {
+  document.documentElement.dataset.theme = isLight() ? 'dark' : 'light';
+  paintTheme();
+  try {
+    localStorage.setItem('lda-theme', isLight() ? 'light' : 'dark');
+  } catch {}
+};
 function paintLanguage() {
   translatePage();
   paintFileName();
   paintOptions();
   paintInvite();
+  paintGoal();
+  paintTheme();
+  $('#try-example').textContent = t('home.tryButton', { name: EXAMPLE_DNA.username });
   document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === language)));
 }
 // Switching redraws what is on screen from data already in memory: no reload, no new download.
@@ -735,7 +825,7 @@ document.querySelectorAll('[data-lang]').forEach(
       content.style.minHeight = `${content.offsetHeight}px`; // keeps the scroll position
       paintLanguage();
       paintFeedback();
-      if (state.profile || scoutState.open) render();
+      if (state.profile || ownTools.includes(state.tab)) render();
       setTimeout(() => (content.style.minHeight = ''), 500);
     }),
 );
@@ -754,31 +844,20 @@ $('#clear-cache').onclick = async () => {
 };
 backend().then((server) => ($('#cache-note').hidden = server || !gameCache.available())).catch(() => {});
 (async () => {
+  if (!document.documentElement.dataset.theme) document.documentElement.dataset.theme = 'dark';
   const link = parseLink(location.search);
+  if (link?.type === 'tool') {
+    state.tab = link.tab;
+    return render();
+  }
   if (link && link.type !== 'invalid') {
     pendingLink = link;
-    $('#username').value = link.user || link.a || '';
     if ([...$('#speed').options].some((o) => o.value === link.speed)) $('#speed').value = link.speed;
     paintOptions();
+    if (link.type !== 'challenge') return openLink(link); // everything needed is in the address
     paintInvite();
     return;
   }
   if (link) feedback(() => t('link.invalid'), true);
-  const request = ++state.request;
-  await setData(SAMPLE_DATA, request);
-})();
-
-(() => {
-  const button = document.getElementById('theme-toggle');
-  const apply = (light) => {
-    document.documentElement.dataset.theme = light ? 'light' : 'dark';
-    button.setAttribute('aria-pressed', String(light));
-    document.querySelector('meta[name="theme-color"]').content = light ? '#f7f7f4' : '#0d0f12';
-  };
-  apply(document.documentElement.dataset.theme === 'light');
-  button.addEventListener('click', () => {
-    const light = document.documentElement.dataset.theme !== 'light';
-    apply(light);
-    try { localStorage.setItem('lda-theme', light ? 'light' : 'dark'); } catch (e) {}
-  });
+  await setData(SAMPLE_DATA, ++state.request);
 })();

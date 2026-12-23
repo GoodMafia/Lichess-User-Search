@@ -1,5 +1,29 @@
 # Changelog
 
+## [1.3.0] - New design
+
+### Changed
+- The page fills the window: a header that stays in place, sections in a sidebar at the left edge (names on hover, or kept open with the header button), a second column on wide screens. On phones the sections are a menu.
+- Start page: title, one sentence, search and four short directions. The DrNykterstein example opens from a link.
+- Simple / Advanced sits under the player's name in every section. The simple view has less text; methodology is in the advanced view or behind a fold.
+- Rating history is one unbroken line, one step per game with its real rating. Last 100 / Last 300 / All loaded are always shown, with a reason when one is unavailable.
+- Chess DNA: segmented bars with the value and a short explanation.
+- Compare: two players face to face, the same Chess DNA bars in both views, one link and one PNG button, all numbers in the advanced view. Both players are measured on the same number of games.
+- New PNG cards for Chess DNA, Compare and Wrapped in both themes, with the site address.
+- Clearer selected, disabled and unfilled states in both themes.
+
+### Added
+- The address always describes the screen: reload keeps the player and section, Back and Forward move between sections. `?user=`, `?compare=` and `?scout=` links open at once; a challenge link still asks for a username.
+- Comparison of any two players without an analysis of your own first.
+- `dist/version.json`: a page kept by the browser cache replaces itself once after an update.
+
+### Fixed
+- Lists opened far from their field on a scrolled page.
+- Explanations pushed the page instead of floating next to their button.
+- Settings did not match a load started from a link; "1 h 60 min"; 13 opening names without a translation; a 404 in the console on GitHub Pages.
+
+No formula changed. The engine's rating history also returns the rating before each game.
+
 ## [1.2.0] - Development preview
 
 ### Added

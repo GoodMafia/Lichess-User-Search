@@ -4,8 +4,11 @@ The result works both from the FastAPI server and when opened directly.
 Run after editing anything under web/, dist/script, dist/style or dist/engine:
 
     python tools/build.py
+
+It also writes dist/version.json, so that a page kept by a browser notices an update.
 """
 
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -16,7 +19,7 @@ from dist.engine.version import engine_id  # noqa: E402
 DIST = ROOT / "dist"
 ENGINE = ("schema", "ingest", "sync", "forecast", "features", "insights", "analytics", "dna", "wrapped", "scout",
           "matchup", "compare", "reports", "browser")
-SCRIPTS = ("script/i18n.js", "engine/cache.js", "engine/index.js", "script/share.js", "script/tips.js", "script/select.js", "script/matchup.js", "script/insights.js", "script/simple.js", "script/views.js", "script/links.js", "script/scout.js", "script/script.js")
+SCRIPTS = ("script/i18n.js", "engine/cache.js", "engine/index.js", "script/share.js", "script/tips.js", "script/select.js", "script/matchup.js", "script/insights.js", "script/simple.js", "script/chart.js", "script/views.js", "script/compare.js", "script/links.js", "script/scout.js", "script/script.js", "script/version.js")
 
 
 def read(path):
@@ -32,17 +35,28 @@ def build():
     sources = {f"{name}.py": read(DIST / "engine" / f"{name}.py") for name in ENGINE}
     worker = f"const source = {inline(sources)};\n" + read(DIST / "engine" / "worker.js")
     script = "\n".join([
+        "const BUILD_ID = '/*BUILD*/';",
         f"const ENGINE_ID = {inline(engine_id())};",
         f"const PYTHON_WORKER_SOURCE = {inline(worker)};",
+        f"const EXAMPLE_DNA = {inline(json.loads(read(DIST / 'data' / 'example.json')))};",
         f"const SAMPLE_DATA = {inline(json.loads(read(DIST / 'data' / 'sample.json')))};",
         *(read(DIST / name) for name in SCRIPTS),
     ])
     styles = read(DIST / "fonts" / "fonts.css").replace("url(./", "url(./fonts/").replace(
         "url(./fonts/fonts/", "url(./fonts/") + read(DIST / "style" / "style.css")
     page = read(ROOT / "web" / "template.html")
-    return page.replace("/*STYLES*/", styles).replace("/*SCRIPT*/", script)
+    page = page.replace("/*STYLES*/", styles).replace("/*SCRIPT*/", script)
+    return page.replace("/*BUILD*/", build_id(page))
+
+
+def build_id(page):
+    """Changes with any change of the page (dist/script/version.js compares it)."""
+    return hashlib.sha256(page.encode("utf-8")).hexdigest()[:12]
 
 
 if __name__ == "__main__":
-    (DIST / "index.html").write_text(build(), encoding="utf-8", newline="\n")
-    print("Wrote dist/index.html")
+    text = build()
+    (DIST / "index.html").write_text(text, encoding="utf-8", newline="\n")
+    build_name = text.split("const BUILD_ID = '", 1)[1][:12]
+    (DIST / "version.json").write_text(json.dumps({"build": build_name}) + "\n", encoding="utf-8", newline="\n")
+    print(f"Wrote dist/index.html and dist/version.json, build {build_name}")

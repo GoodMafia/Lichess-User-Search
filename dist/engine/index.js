@@ -31,7 +31,8 @@ function watchdog(signal, ms) {
 // after a timeout (a busy or slowly starting server) the next call asks again.
 let detected;
 function backend() {
-  if (!location.protocol.startsWith('http')) return Promise.resolve(false);
+  // GitHub Pages never has one; asking there only put a 404 into the console.
+  if (!location.protocol.startsWith('http') || location.hostname.endsWith('.github.io')) return Promise.resolve(false);
   detected ??= fetch(new URL('api/health', root), { signal: AbortSignal.timeout(8000) })
     .then(async (r) => {
       if (!r.ok || !r.headers.get('content-type')?.includes('application/json')) return false;

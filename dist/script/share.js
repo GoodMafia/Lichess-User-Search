@@ -2,14 +2,22 @@
 const CARD_W = 1080;
 const CARD_H = 1350;
 
-const cardFont = (ctx, weight, size) => (ctx.font = `${weight} ${size}px Manrope, system-ui, sans-serif`);
+const cardFont = (ctx, weight, size, display) =>
+  (ctx.font = display ? `700 ${size}px Bitter, Georgia, serif` : `${weight} ${size}px Manrope, system-ui, sans-serif`);
+
+// The exported card uses the theme the person is looking at.
+const CARD_THEMES = {
+  dark: { bg: '#111215', box: '#1a1c20', track: '#3a3e48', text: '#eeece6', strong: '#ffffff', soft: '#d8d6d0', muted: '#a5a8b0', faint: '#8b8e97', label: '#bfc1c8', gold: '#d9a94a', goldText: '#d9a94a', chip: '#2c2516', chipText: '#eec877', rival: '#7fb0e0' },
+  light: { bg: '#fbfbf9', box: '#ffffff', track: '#dddbd5', text: '#17181b', strong: '#17181b', soft: '#3c4048', muted: '#545964', faint: '#666b75', label: '#4a4f59', gold: '#d6a23f', goldText: '#755200', chip: '#f6e9c9', chipText: '#5c4000', rival: '#2b64a0' },
+};
+let ink = CARD_THEMES.dark;
 
 // Text is never cut off silently: it shrinks first and is shortened only as a last resort.
-function cardText(ctx, value, x, y, { size = 32, weight = 500, color = '#f5f5f5', align = 'left', max } = {}) {
+function cardText(ctx, value, x, y, { size = 32, weight = 500, color = ink.text, align = 'left', max, display } = {}) {
   let text = String(value),
     fitted = size;
-  cardFont(ctx, weight, fitted);
-  while (max && fitted > size * 0.6 && ctx.measureText(text).width > max) cardFont(ctx, weight, --fitted);
+  cardFont(ctx, weight, fitted, display);
+  while (max && fitted > size * 0.6 && ctx.measureText(text).width > max) cardFont(ctx, weight, --fitted, display);
   if (max && ctx.measureText(text).width > max) {
     while (text.length > 1 && ctx.measureText(text + '…').width > max) text = text.slice(0, -1);
     text += '…';
@@ -19,140 +27,177 @@ function cardText(ctx, value, x, y, { size = 32, weight = 500, color = '#f5f5f5'
   ctx.fillText(text, x, y);
 }
 
-// Up to two lines, the last one at `y`.
-function cardNote(ctx, value, x, y, style) {
-  cardFont(ctx, style.weight || 500, style.size);
-  const lines = [''];
-  for (const word of String(value).split(' ')) {
-    const next = `${lines.at(-1)} ${word}`.trim();
-    if (ctx.measureText(next).width > style.max && lines.length < 2) lines.push(word);
-    else lines[lines.length - 1] = next;
-  }
-  lines.forEach((line, i) => cardText(ctx, line, x, y - (lines.length - 1 - i) * style.size * 1.4, style));
-}
-
-function cardBox(ctx, x, y, w, h, color = '#191c21') {
+function cardBox(ctx, x, y, w, h, color = ink.box) {
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, 24);
   ctx.fill();
 }
 
-// A labelled 0–100 bar. Missing data keeps an empty, neutral track.
-function cardMeter(ctx, y, value) {
-  cardBox(ctx, 72, y, 936, 12, '#30343a');
-  if (value == null) return;
-  const fill = ctx.createLinearGradient(72, 0, 1008, 0);
-  fill.addColorStop(0, '#b8891a');
-  fill.addColorStop(1, '#d4af37');
-  cardBox(ctx, 72, y, Math.max(12, 9.36 * value), 12, fill);
+// The site address goes on every picture: someone who sees it can try it.
+const CARD_SITE = 'goodmafia.github.io/Lichess-User-Search';
+function cardFooter(ctx, spec) {
+  ctx.fillStyle = ink.track;
+  ctx.fillRect(72, CARD_H - 150, 936, 2);
+  cardText(ctx, spec.note, 72, CARD_H - 106, { size: 24, color: ink.faint, max: 936 });
+  cardText(ctx, 'Lichess Data Analyzer', 72, CARD_H - 54, { size: 28, weight: 800, color: ink.goldText });
+  cardText(ctx, CARD_SITE, 1008, CARD_H - 54, { size: 24, weight: 500, color: ink.muted, align: 'right', max: 560 });
 }
 
-// The Chess DNA layout: player, archetype, then both metric groups.
-function drawSections(ctx, spec) {
-  cardText(ctx, spec.kicker.toLocaleUpperCase(locale()), 72, 82, { size: 24, weight: 800, color: '#d4af37', max: 936 });
-  cardText(ctx, spec.overline, 72, 134, { size: 38, weight: 800, color: '#d6d7dc', max: 936 });
-  cardText(ctx, spec.title, 72, 210, { size: 68, weight: 800, max: 936 });
-  cardText(ctx, spec.subtitle, 72, 254, { size: 25, color: '#a7a9b1', max: 936 });
-  cardFont(ctx, 800, 21);
-  cardBox(ctx, 72, 274, Math.min(936, ctx.measureText(spec.badge).width + 40), 40, '#2e2815');
-  cardText(ctx, spec.badge, 92, 301, { size: 21, weight: 800, color: '#f8dd8c', max: 896 });
-  let y = 362;
-  // The Simple card has three features only, drawn large.
-  const big = spec.large;
-  if (big) y = 450;
-  for (const section of spec.sections) {
-    cardText(ctx, section.title, 72, y, { size: 31, weight: 800, color: '#d4af37', max: 936 });
-    y += big ? 90 : 46;
-    for (const bar of section.bars) {
-      cardText(ctx, bar.label, 72, y, { size: big ? 40 : 26, weight: 800, max: 480 });
-      cardFont(ctx, 800, big ? 40 : 26);
-      const after = Math.min(480, ctx.measureText(bar.label).width);
-      cardText(ctx, bar.sub, 72 + after + 16, y, { size: 19, color: '#8b8e97', max: 200 });
-      cardText(ctx, bar.text, 1008, y, { size: big ? 40 : 26, weight: 800, align: 'right', max: 340, color: bar.value === null ? '#8b8e97' : '#f5f5f5' });
-      if (bar.value !== undefined) cardMeter(ctx, y + (big ? 26 : 14), bar.value);
-      y += big ? 220 : 79;
-    }
-    y += 16;
+// Ten squares, filled to the value. Missing data keeps the empty squares.
+function cardMeter(ctx, x, y, w, h, value, color = ink.gold) {
+  const gap = 6,
+    size = (w - 9 * gap) / 10;
+  for (let i = 0; i < 10; i++) {
+    const at = x + i * (size + gap);
+    ctx.fillStyle = ink.track;
+    ctx.fillRect(at, y, size, h);
+    ctx.fillStyle = color;
+    ctx.fillRect(at, y, size * (value == null ? 0 : Math.max(0, Math.min(1, value / 10 - i))), h);
   }
 }
 
-// spec: {kicker, title, subtitle, rows?, columns?, stats?, note} or {…, sections}
+// Chess DNA: the player, the type, and the same five bars as on the page.
+function drawBars(ctx, spec) {
+  cardText(ctx, spec.overline, 72, 118, { size: 40, weight: 800, max: 620 });
+  cardText(ctx, spec.kicker, 1008, 118, { size: 28, weight: 800, color: ink.goldText, align: 'right', max: 300 });
+  cardText(ctx, spec.title, 72, 236, { size: 88, display: true, color: ink.goldText, max: 936 });
+  let y = cardLines(ctx, spec.text, 72, 300, { size: 34, color: ink.soft, lines: 2 });
+  y = Math.max(y, 330) + 70;
+  const step = Math.min(142, (CARD_H - 210 - y) / spec.bars.length);
+  for (const bar of spec.bars) {
+    cardText(ctx, bar.label, 72, y, { size: 34, weight: 800, max: 700 });
+    cardText(ctx, bar.text, 1008, y, { size: 44, display: true, align: 'right', max: 230, color: bar.value == null ? ink.faint : ink.text });
+    cardMeter(ctx, 72, y + 22, 936, 30, bar.value);
+    y += step;
+  }
+  cardText(ctx, spec.subtitle, 72, CARD_H - 176, { size: 24, color: ink.muted, max: 936 });
+}
+
+// spec: {kicker, title, subtitle, hero, stats, banner, note}, {…, bars} or {…, duel}
 function drawCard(spec) {
   const canvas = document.createElement('canvas');
   canvas.width = CARD_W;
   canvas.height = CARD_H;
   const ctx = canvas.getContext('2d');
-  const bg = ctx.createLinearGradient(0, 0, CARD_W, CARD_H);
-  bg.addColorStop(0, '#2a220d');
-  bg.addColorStop(0.45, '#111317');
-  bg.addColorStop(1, '#0d0f12');
-  ctx.fillStyle = bg;
+  ink = CARD_THEMES[document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'];
+  ctx.fillStyle = ink.bg;
   ctx.fillRect(0, 0, CARD_W, CARD_H);
-
-  let y = 300;
-  if (spec.sections) drawSections(ctx, spec);
-  else {
-    cardText(ctx, spec.kicker.toLocaleUpperCase(locale()), 72, 96, { size: 26, weight: 800, color: '#d4af37', max: 936 });
-    cardText(ctx, spec.title, 72, 178, { size: 66, weight: 800, max: 936 });
-    cardText(ctx, spec.subtitle, 72, 232, { size: 28, color: '#a7a9b1', max: 936 });
+  // A rank of the board along the top edge ties the card to the site.
+  for (let i = 0; i < 18; i++) {
+    ctx.fillStyle = i % 2 ? ink.gold : ink.track;
+    ctx.fillRect(i * 60, 0, 60, 14);
   }
 
-  if (spec.columns) {
-    cardText(ctx, spec.columns[0], 72, y, { size: 36, weight: 800, max: 340 });
-    cardText(ctx, spec.columns[1], 1008, y, { size: 36, weight: 800, align: 'right', max: 340 });
-    y += 36;
+  if (spec.duel) {
+    drawDuel(ctx, spec);
+    cardFooter(ctx, spec);
+    return canvas;
   }
-  for (const [left, label, right] of spec.rows || []) {
-    cardBox(ctx, 72, y, 936, 82);
-    cardText(ctx, left, 108, y + 53, { size: 34, weight: 800, max: 270 });
-    cardText(ctx, label, 540, y + 51, { size: 25, color: '#a7a9b1', align: 'center', max: 340 });
-    cardText(ctx, right, 972, y + 53, { size: 34, weight: 800, align: 'right', max: 270 });
-    y += 96;
+  if (spec.bars) {
+    drawBars(ctx, spec);
+    cardFooter(ctx, spec);
+    return canvas;
   }
-  if (spec.hero) {
-    cardText(ctx, spec.hero[0], 72, 430, { size: 170, weight: 800, color: '#ffffff', max: 936 });
-    cardText(ctx, spec.hero[1], 76, 484, { size: 36, weight: 800, color: '#d4af37', max: 930 });
-    y = 510;
-  }
-  const stats = spec.stats || [];
-  stats.forEach(([label, value], i) => {
+  cardText(ctx, spec.player, 72, 118, { size: 40, weight: 800, max: 600 });
+  cardText(ctx, spec.kicker, 1008, 118, { size: 28, weight: 800, color: ink.goldText, align: 'right', max: 320 });
+  cardText(ctx, spec.hero[0], 72, 318, { size: 190, display: true, color: ink.goldText, max: 936 });
+  cardText(ctx, spec.hero[1], 76, 380, { size: 40, weight: 800, max: 930 });
+  cardText(ctx, spec.subtitle, 76, 426, { size: 28, color: ink.muted, max: 930 });
+  spec.stats.forEach(([label, value], i) => {
     const x = 72 + (i % 2) * 478,
-      top = y + 10 + Math.floor(i / 2) * 160;
-    cardBox(ctx, x, top, 458, 142);
-    cardText(ctx, label, x + 30, top + 46, { size: 26, color: '#bfc1c8', max: 398 });
-    cardText(ctx, value, x + 30, top + 112, { size: 54, weight: 800, max: 398 });
+      top = 474 + Math.floor(i / 2) * 164;
+    cardBox(ctx, x, top, 458, 144);
+    cardText(ctx, label, x + 30, top + 48, { size: 26, color: ink.label, max: 398 });
+    cardText(ctx, value, x + 30, top + 112, { size: 48, display: true, max: 398 });
   });
   if (spec.banner) {
-    cardBox(ctx, 72, 1010, 936, 142, '#2e2815');
-    cardText(ctx, spec.banner[0], 102, 1056, { size: 26, color: '#f8dd8c', max: 876 });
-    cardText(ctx, spec.banner[1], 102, 1122, { size: 50, weight: 800, max: 876 });
+    cardBox(ctx, 72, 986, 936, 150, ink.chip);
+    cardText(ctx, spec.banner[0], 102, 1036, { size: 26, color: ink.chipText, max: 876 });
+    cardText(ctx, spec.banner[1], 102, 1102, { size: 50, display: true, max: 876 });
   }
-
-  cardNote(ctx, spec.note, 72, CARD_H - 96, { size: 22, color: '#8b8e97', max: 936 });
-  cardText(ctx, 'Lichess Data Analyzer', 72, CARD_H - 54, { size: 26, weight: 800, color: '#d4af37' });
-  cardText(ctx, t('card.disclaimer'), 1008, CARD_H - 54, { size: 22, color: '#8b8e97', align: 'right', max: 500 });
+  cardFooter(ctx, spec);
   return canvas;
+}
+
+// Text over several lines, at most `lines`; the last one is shortened if needed.
+function cardLines(ctx, value, x, y, { size = 26, color = ink.text, max = 936, lines = 2, leading = 1.35 } = {}) {
+  ctx.font = `500 ${size}px Manrope, sans-serif`;
+  const out = [''];
+  for (const word of String(value).split(' ')) {
+    const next = out.at(-1) ? `${out.at(-1)} ${word}` : word;
+    if (ctx.measureText(next).width > max && out.at(-1) && out.length < lines) out.push(word);
+    else out[out.length - 1] = next;
+  }
+  out.forEach((line, i) => cardText(ctx, line, x, y + i * size * leading, { size, weight: 500, color, max }));
+  return y + out.length * size * leading;
+}
+
+// Two players face to face: ratings, how their styles differ, what stands out.
+function drawDuel(ctx, spec) {
+  cardText(ctx, spec.kicker.toLocaleUpperCase(locale()), 72, 90, { size: 26, weight: 800, color: ink.goldText, max: 936 });
+  cardText(ctx, spec.subtitle, 72, 130, { size: 24, color: ink.muted, max: 936 });
+  cardText(ctx, spec.names[0], 72, 214, { size: 50, display: true, max: 420 });
+  cardText(ctx, spec.names[1], 1008, 214, { size: 50, display: true, align: 'right', max: 420 });
+  cardText(ctx, 'VS', 540, 260, { size: 30, weight: 800, color: ink.faint, align: 'center' });
+  cardText(ctx, spec.rating[0], 72, 306, { size: 84, display: true, color: ink.goldText });
+  cardText(ctx, spec.rating[1], 1008, 306, { size: 84, display: true, color: ink.rival, align: 'right' });
+  cardText(ctx, spec.ratingLabel, 540, 306, { size: 22, color: ink.muted, align: 'center', max: 380 });
+  let y = 350;
+  for (const [left, label, right] of spec.rows) {
+    cardBox(ctx, 72, y, 936, 66);
+    cardText(ctx, left, 104, y + 43, { size: 30, weight: 800, max: 220 });
+    cardText(ctx, label, 540, y + 42, { size: 24, color: ink.muted, align: 'center', max: 440 });
+    cardText(ctx, right, 976, y + 43, { size: 30, weight: 800, align: 'right', max: 220 });
+    y += 76;
+  }
+  y += 22;
+  for (const [label, a, b] of spec.style) {
+    cardText(ctx, label, 540, y + 14, { size: 23, color: ink.label, align: 'center', max: 500 });
+    cardText(ctx, a == null ? '—' : num(Math.round(a)), 72, y + 44, { size: 30, weight: 800, color: ink.goldText });
+    cardText(ctx, b == null ? '—' : num(Math.round(b)), 1008, y + 44, { size: 30, weight: 800, color: ink.rival, align: 'right' });
+    cardMeter(ctx, 150, y + 24, 780, 12, a);
+    cardMeter(ctx, 150, y + 40, 780, 12, b, ink.rival);
+    y += 74;
+  }
+  y += 30;
+  for (const [left, label, right] of spec.top) {
+    cardText(ctx, label, 540, y, { size: 22, color: ink.muted, align: 'center', max: 936 });
+    cardText(ctx, left, 72, y + 34, { size: 25, weight: 800, max: 450 });
+    cardText(ctx, right, 1008, y + 34, { size: 25, weight: 800, align: 'right', max: 450 });
+    y += 74;
+  }
+  y += 12;
+  for (const f of spec.findings) {
+    if (y > 1120) break;
+    cardText(ctx, f.label, 72, y, { size: 22, weight: 800, color: ink.goldText, max: 936 });
+    y = cardLines(ctx, f.text, 72, y + 32, { size: 24 }) + 18;
+  }
 }
 
 async function cardBlob(spec) {
   // The canvas does not trigger web font downloads itself: request the needed subsets first.
-  const sample = JSON.stringify(spec) + t('card.noData') + t('card.disclaimer') + 'Lichess Data Analyzer';
-  await Promise.allSettled([500, 800].map((weight) => document.fonts?.load(`${weight} 32px Manrope`, sample)));
+  const sample = JSON.stringify(spec) + t('card.noData') + CARD_SITE + 'Lichess Data Analyzer';
+  await Promise.allSettled(
+    ['500 32px Manrope', '800 32px Manrope', '700 32px Bitter'].map((font) => document.fonts?.load(font, sample)),
+  );
   return new Promise((resolve, reject) =>
     drawCard(spec).toBlob((b) => (b ? resolve(b) : reject(Error(t('share.failed')))), 'image/png'),
   );
 }
 
-const shareButtons = () =>
-  `<div class="share-actions"><button type="button" class="primary" data-share="download">${t('share.download')}</button><button type="button" class="secondary" data-share="copy">${t('share.copy')}</button><button type="button" class="secondary" data-share="native" hidden>${t('share.share')}</button><span class="share-status" role="status"></span></div>`;
+// ``copy`` is left out where a link already does the sharing.
+const shareButtons = (kind = 'primary', copy = true) =>
+  `<div class="share-actions"><button type="button" class="${kind}" data-share="download">${t('share.download')}</button>${copy ? `<button type="button" class="secondary" data-share="copy">${t('share.copy')}</button><button type="button" class="secondary" data-share="native" hidden>${t('share.share')}</button>` : ''}<span class="share-status" role="status"></span></div>`;
 
 function bindShare(container, spec, filename) {
   const status = container.querySelector('.share-status');
-  const native = container.querySelector('[data-share="native"]');
+  const native = container.querySelector('[data-share="native"]'),
+    copy = container.querySelector('[data-share="copy"]');
   const probe = new File([''], 'card.png', { type: 'image/png' });
-  if (navigator.canShare?.({ files: [probe] })) native.hidden = false;
-  if (!window.ClipboardItem) container.querySelector('[data-share="copy"]').hidden = true;
+  // A phone shares the picture, a computer copies it: never both for the same purpose.
+  if (native && touchShare() && navigator.canShare?.({ files: [probe] })) native.hidden = false;
+  if (copy) copy.hidden = !window.ClipboardItem || !native.hidden;
   const actions = {
     download: async () => {
       const link = document.createElement('a');

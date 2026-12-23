@@ -1,7 +1,10 @@
 // Shareable links. A link carries only public usernames, a time control and a tab.
-// It opens a fresh analysis: nothing is requested from Lichess until a button is pressed.
+// A link that names everything it needs opens at once; only the challenge (one name)
+// waits, because the visitor has to add their own username. The address bar always
+// holds such a link for what is on screen, so reloading and Back keep the player.
 const PUBLIC_URL = 'https://goodmafia.github.io/Lichess-User-Search/dist/index.html';
 const LINK_USER = /^[a-z0-9_-]{2,30}$/i;
+const LINK_GAMES = [100, 300, 500, 1000, 5000];
 const LINK_SPEEDS = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence'];
 
 function parseLink(search) {
@@ -16,39 +19,98 @@ function parseLink(search) {
     const ok = names.length <= 2 && names.every((n) => LINK_USER.test(n)) && names[0].toLowerCase() !== names[1]?.toLowerCase();
     if (!ok) return { type: 'invalid' };
     // One name is a challenge: the visitor adds their own.
-    return names.length === 2 ? { type: 'compare', a: names[0], b: names[1], speed } : { type: 'challenge', b: names[0], speed };
+    const games = [100, 300, 500].includes(Number(params.get('games'))) ? Number(params.get('games')) : 500;
+    return names.length === 2 ? { type: 'compare', a: names[0], b: names[1], speed, games } : { type: 'challenge', b: names[0], speed };
   }
   if (params.has('user')) {
     const user = params.get('user').trim();
     if (!LINK_USER.test(user)) return { type: 'invalid' };
-    return { type: 'player', user, speed, tab: tabs.includes(params.get('tab')) ? params.get('tab') : '' };
+    const games = LINK_GAMES.includes(Number(params.get('games'))) ? Number(params.get('games')) : 300;
+    return { type: 'player', user, speed, games, tab: tabs.includes(params.get('tab')) ? params.get('tab') : '' };
   }
+  if (ownTools.includes(params.get('tab'))) return { type: 'tool', tab: params.get('tab') };
   return null;
 }
 
-function buildLink({ user, compare, scout, speed, tab }) {
-  // A local file or a server on this computer cannot be opened by a friend.
-  const local = !/^https?:$/.test(location.protocol) || /^(localhost|127\.|0\.0\.0\.0|\[::1\])/.test(location.hostname);
+// A local file or a server on this computer cannot be opened by a friend, so links
+// made there lead to the published site, whose version may differ (see linkBox).
+const isLocal = () => !/^https?:$/.test(location.protocol) || /^(localhost|127\.|0\.0\.0\.0|\[::1\])/.test(location.hostname);
+
+function linkQuery({ user, compare, scout, speed, tab, games }) {
   const params = [];
   if (scout) params.push(`scout=${encodeURIComponent(scout)}`);
   else if (compare) params.push(`compare=${compare.map(encodeURIComponent).join(',')}`);
   else params.push(`user=${encodeURIComponent(user)}`);
   if (speed && speed !== 'all') params.push(`speed=${encodeURIComponent(speed)}`);
+  if (games && games !== (compare ? 500 : 300)) params.push(`games=${games}`);
   if (tab && user) params.push(`tab=${encodeURIComponent(tab)}`);
-  return `${local ? PUBLIC_URL : location.origin + location.pathname}?${params.join('&')}`;
+  return `?${params.join('&')}`;
 }
+const buildLink = (what) => (isLocal() ? PUBLIC_URL : location.origin + location.pathname) + linkQuery(what);
+
+// ---- The address of what is on screen
+function currentQuery() {
+  const d = state.dataset,
+    job = viewState.comparison,
+    scouted = scoutState.job?.result;
+  if (d?.origin === 'lichess') {
+    if (state.tab === 'compare' && job && job.error !== 'same' && job.owner?.username === d.username)
+      return linkQuery({ compare: [d.username, job.result?.datasets[1].username || job.rival], speed: job.speed, games: job.games });
+    return linkQuery({ user: d.username, speed: d.sourceSpeed, games: d.requested, tab: state.tab === 'overview' ? '' : state.tab });
+  }
+  if (d || !ownTools.includes(state.tab)) return '';
+  return state.tab === 'scout' && scouted ? linkQuery({ scout: scouted.dataset.username, speed: scoutState.job.speed }) : `?tab=${state.tab}`;
+}
+let arriving = true, // the first address only tidies up the one the visitor came with
+  restoring = false; // Back and Forward must not add new entries
+function syncAddress(replace = false) {
+  if (pendingLink || viewState.linkPending) return;
+  const query = currentQuery();
+  if (query.toLowerCase() !== decodeURIComponent(location.search).toLowerCase() && !restoring)
+    try {
+      history[replace || arriving ? 'replaceState' : 'pushState'](null, '', location.pathname + query);
+    } catch {
+      // Some browsers do not let a page opened from a file change its address.
+    }
+  arriving = false;
+}
+window.addEventListener('popstate', () => {
+  const link = parseLink(location.search),
+    d = state.dataset,
+    same = (a, b) => a?.toLowerCase() === b?.toLowerCase();
+  const show = (tab) => {
+    state.tab = tab;
+    restoring = true;
+    render();
+    restoring = false;
+  };
+  if (!link || link.type === 'invalid') goHome();
+  else if (link.type === 'tool' && !d) show(link.tab);
+  else if (link.type === 'player' && d?.origin === 'lichess' && same(link.user, d.username) && (link.speed || 'all') === d.sourceSpeed && link.games === d.requested) show(link.tab || 'overview');
+  else if (link.type === 'compare' && same(link.a, d?.username) && same(link.b, viewState.comparison?.result?.datasets[1].username)) show('compare');
+  else location.reload();
+});
 
 let pendingLink = null;
 
 function paintInvite() {
   if (!pendingLink || state.profile) return;
   const link = pendingLink;
+  $('.welcome').hidden = $('.goals').hidden = $('.hero-board').hidden = true;
+  $('.search-panel').classList.remove('is-home');
+  // One question at a time: the invitation has its own field.
+  $('.search-panel').hidden = !link.auto && !state.message;
+  if (link.auto) {
+    $('#content').innerHTML = `<div class="loading-card" role="status"><span class="spinner"></span> ${esc(link.b ? t('report.opening', { a: link.a, b: link.b }) : t('compare.loadingName', { name: link.user }))}</div>`;
+    return;
+  }
   const challenge = link.type === 'challenge';
-  const title = link.type === 'scout' ? t('link.scout', { name: link.b }) : link.type === 'player' ? t('link.player', { name: link.user }) : challenge ? t('link.challenge', { name: link.b }) : t('link.compare', { a: link.a, b: link.b });
+  const title = challenge ? t('link.challenge', { name: link.b }) : t('link.compare', { a: link.a, b: link.b });
   const typed = $('#invite-name')?.value || '';
-  $('#content').innerHTML = `<form id="invite" class="card invite"><h2>${esc(title)}</h2><p class="muted">${esc(t(link.type === 'player' ? 'link.playerNote' : link.type === 'scout' ? 'link.scoutNote' : 'link.compareNote'))}</p>${
-    challenge ? `<input id="invite-name" type="text" maxlength="30" autocomplete="off" required placeholder="${esc(t('search.placeholder'))}" aria-label="${esc(t('search.username'))}" value="${esc(typed)}">` : ''
-  }<button type="submit" class="primary">${esc(t(link.type === 'player' ? 'link.analyze' : link.type === 'scout' ? 'scout.submit' : 'link.runCompare'))}</button><p class="invite-error" role="alert"></p></form>`;
+  $('#content').innerHTML = `<form id="invite" class="card invite"><h2>${esc(title)}</h2><p class="muted">${esc(t('link.compareNote'))}</p>${
+    challenge ? `<input id="invite-name" type="text" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false" required placeholder="${esc(t('search.placeholder'))}" aria-label="${esc(t('search.username'))}" value="${esc(typed)}">` : ''
+  }<button type="submit" class="primary">${esc(t('link.runCompare'))}</button><p class="invite-error" role="alert"></p><button type="button" class="text-button" id="go-home">${esc(t('home.back'))}</button></form>`;
+  $('#go-home').onclick = () => goHome();
   $('#invite').onsubmit = (e) => {
     e.preventDefault();
     openLink(link);
@@ -58,6 +120,7 @@ function paintInvite() {
 async function openLink(link) {
   if (link.type === 'scout') {
     pendingLink = null;
+    $('#username').value = '';
     Object.assign(scoutState, { name: link.b, speed: link.speed });
     showScout(false);
     return runScout();
@@ -67,30 +130,59 @@ async function openLink(link) {
     $('.invite-error').textContent = t(LINK_USER.test(me) ? 'compare.same' : 'link.badName');
     return;
   }
-  const speed = link.speed || 'all';
-  const max = link.type === 'player' ? Number($('#max').value) : viewState.compareWindow;
-  $('#username').value = me;
-  $('#speed').value = [...$('#speed').options].some((o) => o.value === speed) ? speed : 'all';
-  if (link.type === 'player') state.tab = link.tab || 'overview';
-  else {
-    // The Simple view shows both Chess DNA profiles side by side. Not saved as a preference.
-    uiMode = 'simple';
+  const speed = link.speed || 'all',
+    player = link.type === 'player',
+    max = link.games || (player ? 300 : viewState.compareWindow);
+  // Whatever was on screen before belongs to another request.
+  Object.assign(state, { profile: null, dataset: null, report: null, source: '', message: null });
+  if (player) {
+    state.tab = link.tab || 'overview';
+    pendingLink = { ...link, auto: true };
+  } else {
     state.tab = 'compare';
+    viewState.compareWindow = max;
+    viewState.rival = link.b;
+    viewState.compareSpeed = link.speed;
+    viewState.linkPending = { a: me, b: link.b };
+    pendingLink = { ...link, a: me, type: 'compare', auto: true };
   }
-  await runSearch(me, speed, max);
-  if (link.type === 'player' || state.dataset?.username.toLowerCase() !== me.toLowerCase()) return;
-  viewState.rival = link.b;
-  viewState.compareSpeed = link.speed;
-  state.tab = 'compare';
+  $('.search-panel').hidden = false;
+  paintInvite();
+  const loading = runSearch(me, speed, max),
+    request = state.request;
+  await loading;
+  if (request !== state.request) return; // the visitor started something else
+  viewState.linkPending = null;
+  const loaded = state.dataset?.username.toLowerCase() === me.toLowerCase();
+  if (player) {
+    pendingLink = null;
+    if (loaded) return syncAddress(true);
+    if (state.profile || state.job) return; // no games, or a paused download with its own button
+    // Nothing was found: the first screen, with the reason under the search field.
+    const { message } = state;
+    state.tab = 'overview';
+    await setData(SAMPLE_DATA, state.request);
+    state.message = message;
+    paintFeedback();
+    return;
+  }
+  if (!loaded) {
+    // The first player could not be loaded: offer the button to try again.
+    pendingLink = { ...link, a: me, type: 'compare', auto: false };
+    paintInvite();
+    return;
+  }
+  pendingLink = null;
   render();
-  if (state.job?.stage === 'complete') runComparison();
+  if (state.tab === 'compare') runComparison();
 }
 
 async function copyLink(url, box) {
   const status = box.querySelector('.link-status');
   try {
     await navigator.clipboard.writeText(url);
-    status.textContent = t('link.copied');
+    // On this computer the link leads to the published site: say so when it matters.
+    status.textContent = t('link.copied') + (isLocal() ? ' ' + t('link.localNote') : '');
   } catch {
     // No clipboard access (some file:// pages): show the address to copy by hand.
     status.innerHTML = `${esc(t('link.manual'))} <input class="link-field" readonly aria-label="${esc(t('link.copy'))}" value="${esc(url)}">`;
@@ -98,8 +190,17 @@ async function copyLink(url, box) {
   }
 }
 
-const linkBox = (title, note, extra = '') =>
-  `<div class="link-box"><h3>${esc(title)}</h3><p class="card-sub">${esc(note)}</p><div class="share-actions"><button type="button" class="primary" data-link="copy">${t('link.copy')}</button>${navigator.share ? `<button type="button" class="secondary" data-link="share">${t('link.share')}</button>` : ''}${extra}</div><div class="link-status" role="status"></div></div>`;
+// The share sheet repeats "Copy link" on a computer, so it is offered on touch devices only.
+const touchShare = () => Boolean(navigator.share) && matchMedia('(pointer: coarse)').matches;
+// One row in the simple view; a card with an explanation in the detailed one.
+const linkBox = (title, note, extra = '', shortLabel = t('link.shareAnalysis')) => {
+  const share = touchShare() ? `<button type="button" class="secondary" data-link="share">${t('link.share')}</button>` : '';
+  const copy = (label) => `<button type="button" class="secondary" data-link="copy">${esc(label)}</button>`;
+  const status = '<div class="link-status" role="status"></div>';
+  return isSimple()
+    ? `<div class="link-box more-row">${extra}${copy(shortLabel)}${share}${status}</div>`
+    : `<article class="card gap link-box"><h3>${esc(title)}</h3><p class="card-sub">${esc(note)}</p><div class="share-actions">${copy(t('link.copy'))}${share}${extra}</div>${status}</article>`;
+};
 
 function bindLinkBox(container, url, title) {
   const box = container.querySelector('.link-box');
@@ -114,10 +215,10 @@ function bindLinkBox(container, url, title) {
 }
 
 // "Share this analysis" under the overview. Imported files and the example get no link.
-function addPlayerLink() {
+function addPlayerLink(tab) {
   if (!state.dataset || state.dataset.origin === 'file') return;
-  const { username, sourceSpeed } = state.dataset;
+  const { username, sourceSpeed, requested } = state.dataset;
   const target = $('#tab-content');
-  target.insertAdjacentHTML('beforeend', `<article class="card gap">${linkBox(t('link.shareAnalysis'), t('link.playerShareNote'))}</article>`);
-  bindLinkBox(target, buildLink({ user: username, speed: sourceSpeed }), username);
+  target.insertAdjacentHTML('beforeend', linkBox(t('link.shareAnalysis'), t('link.playerShareNote')));
+  bindLinkBox(target, buildLink({ user: username, speed: sourceSpeed, games: requested, tab }), username);
 }

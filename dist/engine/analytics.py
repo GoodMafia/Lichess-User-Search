@@ -67,6 +67,7 @@ def _rating_history(games):
         {
             "date": game.end if game.end is not None else game.start,
             "rating": game.rating + (game.rating_delta or 0),
+            "before": game.rating,
             "id": game.id,
         }
         for game in rated

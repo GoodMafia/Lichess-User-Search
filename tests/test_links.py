@@ -27,27 +27,40 @@ class LinkTest(unittest.TestCase):
         page = self.browser.new_page()
         self.addCleanup(page.close)
         self.requests = []
-        page.route("http*://**", lambda route: (self.requests.append(route.request.url), route.abort()))
+        page.route("http*://**", lambda route: route.abort())
+        # Listen to requests themselves: routing does not see every fetch from a file page.
+        page.on("request", lambda request: self.requests.append(request.url))
         page.goto(PAGE + query)
         return page
 
     def lichess(self):
         return [url for url in self.requests if "lichess.org/api" in url]
 
-    def test_links_wait_for_a_click(self):
-        for query in ("?user=DrNykterstein&speed=blitz", "?compare=Danya-Chan_2009,SergeyVoronChess", "?compare=Danya-Chan_2009"):
-            page = self.open(query)
-            page.wait_for_selector("#invite button")
-            page.reload()
-            page.wait_for_selector("#invite button")
-            page.wait_for_timeout(300)
-            self.assertEqual(self.lichess(), [], query)
-        self.assertEqual(self.open("?user=DrNykterstein&speed=blitz").input_value("#speed"), "blitz")
+    def test_challenge_link_waits_for_the_visitor(self):
+        """One name is an invitation: there is nothing to load until the visitor adds their own."""
+        page = self.open("?compare=Danya-Chan_2009")
+        page.wait_for_selector("#invite button")
+        page.reload()
+        page.wait_for_selector("#invite button")
+        page.wait_for_timeout(300)
+        self.assertEqual(self.lichess(), [])
+        self.assertFalse(page.is_visible("#username"))  # one question at a time
+
+    def test_player_link_starts_by_itself(self):
+        page = self.open("?user=DrNykterstein&speed=blitz&games=500")
+        page.wait_for_function("state.job")
+        self.assertEqual(page.evaluate("[state.job.name, state.job.speed, state.job.max]"), ["DrNykterstein", "blitz", 500])
+        self.assertEqual([page.input_value("#speed"), page.input_value("#max")], ["blitz", "500"])
+
+    def test_two_player_link_starts_by_itself(self):
+        page = self.open("?compare=Danya-Chan_2009,SergeyVoronChess&speed=blitz")
+        page.wait_for_timeout(1500)  # requests are blocked here, so the load fails and offers a button
+        self.assertTrue(any("Danya-Chan_2009" in url for url in self.lichess()), self.lichess())
 
     def test_bad_parameters_are_rejected(self):
         for query in ("?user=%3Cimg%20src=x%3E", "?user=", "?compare=a,b,c", "?compare=same,SAME", "?compare=%22,bob"):
             page = self.open(query)
-            page.wait_for_selector(".tabs")
+            page.wait_for_selector(".app, .at-home .is-home")
             self.assertIn("not valid", page.inner_text(".feedback"), query)
             self.assertEqual(self.lichess(), [], query)
 
@@ -59,7 +72,7 @@ class LinkTest(unittest.TestCase):
 
     def test_root_redirect_keeps_the_query(self):
         page = self.open("")
-        page.goto((ROOT / "index.html").as_uri() + "?user=DrNykterstein")
+        page.goto((ROOT / "index.html").as_uri() + "?compare=DrNykterstein")
         page.wait_for_selector("#invite button")
 
 

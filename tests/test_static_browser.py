@@ -14,6 +14,7 @@ import threading
 import unittest
 from urllib.parse import parse_qsl, urlsplit
 
+from tests.page_bench import open_tab
 from tests.synthetic import make_games
 
 try:
@@ -67,7 +68,7 @@ class StaticPagesTests(unittest.TestCase):
         self.errors = []
         page.on("pageerror", lambda error: self.errors.append(str(error)))
         page.goto(self.url)
-        page.wait_for_selector(".tabs")
+        page.wait_for_selector(".app, .at-home .is-home")
         return page
 
     def lichess(self, route):
@@ -94,14 +95,14 @@ class StaticPagesTests(unittest.TestCase):
 
     def test_simple_view_and_switching_download_nothing(self):
         page = self.open()
-        page.click(".mode-switch [data-mode=simple]")
         self.load(page)
+        page.click(".mode-switch [data-mode=simple]")
         page.wait_for_selector("#teaser h2", timeout=60_000)
         self.exports.clear()
         for mode in ("advanced", "simple"):
             page.click(f".mode-switch [data-mode={mode}]")
             for tab in ("openings", "time", "overview"):
-                page.click(f"[data-tab={tab}]")
+                open_tab(page, tab)
         self.assertEqual(self.exports, [])
         self.assertEqual(self.errors, [])
 
@@ -109,17 +110,15 @@ class StaticPagesTests(unittest.TestCase):
         page = self.open()
         self.load(page)
         self.assertTrue(self.exports)
-        page.reload()
-        page.wait_for_selector(".tabs")
         self.exports.clear()
-        self.load(page)
+        page.reload()  # the address keeps the player, the browser keeps the games
+        page.wait_for_selector("text=Loading complete", timeout=240_000)
         self.assertEqual(self.exports, [])
         page.click(".options summary")
         page.click("#clear-cache")
         page.wait_for_selector("text=Saved games were removed")
         page.reload()
-        page.wait_for_selector(".tabs")
-        self.load(page)
+        page.wait_for_selector("text=Loading complete", timeout=240_000)
         self.assertTrue(self.exports)
         self.assertEqual(self.errors, [])
 
@@ -141,7 +140,7 @@ class StaticPagesTests(unittest.TestCase):
             for language in ("en", "ru"):
                 page.click(f"[data-lang={language}]")
                 for tab in ("overview", "dna", "performance", "openings", "time", "compare", "wrapped"):
-                    page.click(f"[data-tab={tab}]")
+                    open_tab(page, tab)
                     page.wait_for_timeout(300)
                     over = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
                     self.assertLessEqual(over, 1, (width, language, tab))

@@ -77,7 +77,7 @@ class ScoutPageTest(unittest.TestCase):
 
     def test_first_screen_opens_scout_without_requests(self):
         page = self.open()
-        page.wait_for_selector(".tabs")
+        page.wait_for_selector(".app, .at-home .is-home")
         self.assertEqual(page.input_value("#username"), "")
         page.click("#open-scout")
         page.wait_for_selector("#scout-name")
@@ -86,22 +86,12 @@ class ScoutPageTest(unittest.TestCase):
         self.assertEqual([url for url in self.requests if "lichess.org/api" in url], [])
         self.assertEqual(self.errors, [])
 
-    def test_scout_link_waits_for_a_click(self):
+    def test_scout_link_starts_by_itself(self):
         page = self.open("?scout=DrNykterstein&speed=blitz")
-        page.wait_for_selector("#invite button")
-        self.assertEqual([url for url in self.requests if "lichess.org/api" in url], [])
+        page.wait_for_function("scoutState.job")
+        self.assertEqual(page.input_value("#scout-name"), "DrNykterstein")
+        self.assertEqual(page.evaluate("[scoutState.job.name, scoutState.job.speed]"), ["DrNykterstein", "blitz"])
         self.assertTrue(page.evaluate("buildLink({scout: 'aa', speed: 'blitz'})").endswith("?scout=aa&speed=blitz"))
-
-    def test_phone_shows_every_tab(self):
-        for width in (320, 390):
-            page = self.open(width=width)
-            page.wait_for_selector(".tabs")
-            for language in ("en", "ru"):
-                page.click(f"[data-lang={language}]")
-                boxes = page.eval_on_selector_all(".tabs .tab", "tabs => tabs.map(t => [t.getBoundingClientRect().left, t.getBoundingClientRect().right])")
-                self.assertEqual(len(boxes), 8)
-                self.assertTrue(all(left >= 0 and right <= width for left, right in boxes), (width, language))
-            page.evaluate("localStorage.setItem('lda-lang', 'en')")
 
 
 if __name__ == "__main__":

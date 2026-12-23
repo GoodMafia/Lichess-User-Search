@@ -6,6 +6,7 @@ import unittest
 import httpx
 
 from server.app import app
+from tests.page_bench import open_tab
 from tests.synthetic import make_games
 from tests import test_browser_e2e as e2e  # imported as a module, so its tests run only once
 
@@ -31,7 +32,7 @@ class CommunityUxTests(unittest.TestCase):
         self.errors = []
         page.on("pageerror", lambda error: self.errors.append(str(error)))
         page.goto(self.url)
-        page.wait_for_selector(".tabs")
+        page.wait_for_selector(".app, .at-home .is-home")
         if games:
             page.fill("#username", "Modest")
             page.click("#search-button")
@@ -39,18 +40,19 @@ class CommunityUxTests(unittest.TestCase):
         return page
 
     def show(self, page, tab):
-        page.click(f"[data-tab={tab}]")
+        open_tab(page, tab)
         page.wait_for_function("!document.querySelector('#tab-content .spinner')")
 
     def test_first_visit_is_simple_with_settings_folded(self):
         page = self.open(games=False)
-        self.assertEqual(page.get_attribute(".mode-switch [data-mode=simple]", "aria-pressed"), "true")
+        self.assertTrue(page.evaluate("isSimple()"))
         self.assertTrue(page.is_visible(".welcome"))
         self.assertTrue(page.is_visible("#search-button"))
         self.assertFalse(page.is_visible("#max-dd"))
         page.click(".options summary")
         self.assertTrue(page.is_visible("#max-dd"))
-        self.assertIn("saved example", page.inner_text("#tab-content"))
+        page.click("#try-example")
+        self.assertIn("Real games of DrNykterstein", page.inner_text("#content"))
         self.assertEqual(self.errors, [])
 
     def test_switching_views_by_keyboard_asks_lichess_nothing_and_is_remembered(self):
@@ -63,8 +65,8 @@ class CommunityUxTests(unittest.TestCase):
         page.wait_for_selector(".kpi")
         self.assertEqual(page.evaluate("document.activeElement.dataset.mode"), "advanced")
         self.assertEqual(len(self.calls), before)
-        page.reload()
-        page.wait_for_selector(".tabs")
+        page.reload()  # the address keeps the player, so the same report opens again
+        page.wait_for_selector(".app")
         self.assertEqual(page.get_attribute(".mode-switch [data-mode=advanced]", "aria-pressed"), "true")
 
     def test_every_tab_in_both_views_and_languages_at_four_widths(self):

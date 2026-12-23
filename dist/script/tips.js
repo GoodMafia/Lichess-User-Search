@@ -13,12 +13,14 @@ function closeTip(refocus) {
   if (refocus) button.focus();
 }
 
+const tipSheet = () => window.matchMedia('(max-width: 600px)').matches;
+
 // Below the button, or above it when there is more room there; never off screen.
 // Narrow screens use a bottom sheet (style.css).
 function placeTip() {
   if (!openTip) return;
   const { button, tip } = openTip;
-  if (window.matchMedia('(max-width: 600px)').matches) {
+  if (tipSheet()) {
     tip.style.cssText = '';
     return;
   }
@@ -56,7 +58,8 @@ function bindTips(container) {
       tipTimer = setTimeout(closeTip, 250);
     };
     button.onclick = () => (openTip?.tip === tip && openTip.pinned ? closeTip() : showTip(button, true));
-    button.onpointerenter = (event) => event.pointerType === 'mouse' && !openTip?.pinned && showTip(button, false);
+    // A bottom sheet may cover the button itself, so there it opens by a press only.
+    button.onpointerenter = (event) => event.pointerType === 'mouse' && !tipSheet() && !openTip?.pinned && showTip(button, false);
     button.onpointerleave = leave;
     tip.querySelector('.tip-close')?.addEventListener('click', () => closeTip(true));
     tip.onpointerenter = () => clearTimeout(tipTimer);

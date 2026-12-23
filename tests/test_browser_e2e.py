@@ -14,6 +14,7 @@ import httpx
 import uvicorn
 
 from server.app import app
+from tests.page_bench import open_tab
 from tests.synthetic import make_games
 
 # The tests below read the detailed view; test_community_ux.py covers the default Simple one.
@@ -86,7 +87,7 @@ class BrowserTests(unittest.TestCase):
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(self.url)
-        page.wait_for_selector(".tabs")
+        page.wait_for_selector(".app, .at-home .is-home")
         page.click(".options summary")
         page.fill("#username", "Slowpoke")
         page.click("#max-dd")
@@ -122,18 +123,18 @@ class BrowserTests(unittest.TestCase):
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("request", lambda r: "/api/player/" in r.url and downloads_of_games.append(r.url))
         page.goto(self.url)
-        page.wait_for_selector(".tabs")
+        page.wait_for_selector(".app, .at-home .is-home")
         self.assertEqual(page.get_attribute("html", "lang"), "en")
         page.fill("#username", "Alpha")
         page.click("#search-button")
         page.wait_for_selector("#mode")
-        page.click("[data-tab=compare]")
+        open_tab(page, "compare")
         page.fill("#rival", "Bravo")
         page.click("#compare-form button[type=submit]")
         page.wait_for_selector("#comparison .share-actions")
         loaded = len(downloads_of_games)
         for tab in ("compare", "dna", "wrapped"):
-            page.click(f"[data-tab={tab}]")
+            open_tab(page, tab)
             for lang, label in (("en", "Download PNG"), ("ru", "Скачать PNG")):
                 page.click(f"[data-lang={lang}]")
                 page.wait_for_selector(f"text={label}")
@@ -147,7 +148,7 @@ class BrowserTests(unittest.TestCase):
                 self.assertLessEqual(overflow, 0, (tab, lang))
         self.assertEqual(len(downloads_of_games), loaded, "switching the language must not reload games")
         page.reload()
-        page.wait_for_selector(".tabs")
+        page.wait_for_selector(".app, .at-home .is-home")
         self.assertEqual(page.get_attribute("html", "lang"), "ru")
         self.assertEqual(errors, [])
 
@@ -160,23 +161,23 @@ class BrowserTests(unittest.TestCase):
             self.load_dna(page)
             sizes = page.eval_on_selector_all(".dna-metric .meter", """bars => bars.map(b => [
                 b.getBoundingClientRect().height, b.querySelector('i')?.getBoundingClientRect().width ?? 0,
-                getComputedStyle(b.querySelector('i') ?? b).backgroundImage])""")
+                getComputedStyle(b.querySelector('i') ?? b).backgroundColor !== getComputedStyle(b).backgroundColor])""")
             self.assertEqual(len(sizes), 8)          # consistency is a verdict, not a number
-            for height, filled, image in sizes:
-                self.assertTrue(7 <= height <= 8, height)
+            for height, filled, distinct in sizes:
+                self.assertTrue(12 <= height <= 16, height)
                 self.assertGreater(filled, 0)
-                self.assertIn("gradient", image)
+                self.assertTrue(distinct)  # the filled part is not the colour of the empty one
             self.assertIn("/100", page.inner_text("[data-metric=aggression]"))
             self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth - innerWidth"), 0)
 
     def load_dna(self, page):
         page.goto(self.url)
-        page.wait_for_selector(".tabs")
+        page.wait_for_selector(".app, .at-home .is-home")
         page.fill("#username", "Alpha")
         page.click("#search-button")
         page.wait_for_selector("#mode")
         page.wait_for_function("!document.querySelector('#search-button').disabled")  # no batch still arriving
-        page.click("[data-tab=dna]")
+        open_tab(page, "dna")
         page.wait_for_selector(".dna-metric")
 
     def open_games(self, name, viewport):
@@ -186,7 +187,7 @@ class BrowserTests(unittest.TestCase):
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(self.url)
-        page.wait_for_selector(".tabs")
+        page.wait_for_selector(".app, .at-home .is-home")
         page.fill("#username", name)
         page.click("#search-button")
         page.wait_for_selector("#mode")
@@ -220,7 +221,7 @@ class BrowserTests(unittest.TestCase):
         page.mouse.click(5, 500)
         self.assertTrue(page.locator(".dd-pop").is_hidden())
         # A filter behind a dropdown still redraws its view, and focus stays on it.
-        page.click("[data-tab=dna]")
+        open_tab(page, "dna")
         page.wait_for_selector("#dna-speed-dd")
         page.click("#dna-speed-dd")
         page.click(".dd-option >> nth=1")
@@ -241,12 +242,12 @@ class BrowserTests(unittest.TestCase):
 
     def test_finding_cards_and_matchup(self):
         page, errors = self.open_games("Echo", {"width": 390, "height": 800})
-        page.click("[data-tab=dna]")
+        open_tab(page, "dna")
         page.wait_for_selector(".finding")
         self.assertEqual(page.locator(".insight-card h3").all_inner_texts(),
                          ["Playing Characteristics", "Areas to Explore"])
         self.assertGreater(page.locator(".characteristics .level-descriptive").count(), 0)
-        page.click("[data-tab=compare]")
+        open_tab(page, "compare")
         page.fill("#rival", "Foxtrot")
         page.click("#compare-form button[type=submit]")
         page.wait_for_selector(".matchup")
@@ -325,7 +326,7 @@ class BrowserTests(unittest.TestCase):
         self.addCleanup(page.close)
         page.route("**/api/health", lambda route: route.fulfill(json={"status": "ok"}))
         page.goto(self.url)
-        page.wait_for_selector(".tabs")
+        page.wait_for_selector(".app, .at-home .is-home")
         page.fill("#username", "Alpha")
         page.click("#search-button")
         page.wait_for_selector("text=older version")
