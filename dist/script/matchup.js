@@ -10,7 +10,7 @@ function wholePercents(values) {
   const order = raw.map((v, i) => [v - out[i], i]).sort((a, b) => b[0] - a[0]);
   let left = Math.round(raw.reduce((s, v) => s + v, 0)) - out.reduce((s, v) => s + v, 0);
   for (let k = 0; k < order.length && left > 0; k++, left--) out[order[k][1]]++;
-  return out.map((v, i) => (v === 0 && values[i] > 0 ? '<1%' : v === 100 && values[i] < 1 ? '>99%' : `${v}%`));
+  return out.map((v, i) => (values[i] > 0 && values[i] < 0.01 ? '<1%' : values[i] > 0.99 && values[i] < 1 ? '>99%' : `${v}%`));
 }
 
 // The comparison filter if it has a forecast, else the control with the most loaded games.
@@ -23,7 +23,13 @@ function defaultMatchSpeed(m, compareSpeed) {
   return MATCH_SPEEDS.reduce((best, s) => (weight(s) > weight(best) ? s : best), 'blitz');
 }
 
-const points1 = (v) => num(Math.round(v * 10) / 10);
+// One decimal, unless that would round an uncertain score to 0 or to every point.
+function matchPoints(v, games) {
+  const one = Math.round(v * 10) / 10;
+  if ((one > 0 || v <= 0) && (one < games || v >= games)) return num(one);
+  const two = Math.min(games - 0.01, Math.max(0.01, Math.round(v * 100) / 100));
+  return new Intl.NumberFormat(locale(), { maximumFractionDigits: 2 }).format(two);
+}
 const per100Signed = (v) => signed(Math.round(v * 1000) / 10);
 
 function matchPlayer(p, side, speed) {
@@ -68,7 +74,7 @@ function matchOutcome(report, settings) {
     return `<div class="mu-empty"><strong>${t('matchup.none')}</strong><p>${esc(t('matchup.noRating', { names: missing.join(', '), speed: speedName(settings.speed) }))}</p></div>`;
   }
   const r = report.results[settings.color][settings.format];
-  const score = `<p class="mu-expected">${t('matchup.expected')}: <strong>${esc(a.username)} ${points1(r.expected)} : ${points1(games - r.expected)} ${esc(b.username)}</strong>
+  const score = `<p class="mu-expected">${t('matchup.expected')}: <strong>${esc(a.username)} ${matchPoints(r.expected, games)} : ${matchPoints(games - r.expected, games)} ${esc(b.username)}</strong>
     <button type="button" class="info" aria-expanded="false" aria-controls="tip-mu-points" aria-label="${esc(t('tip.about', { name: t('matchup.expected') }))}">ⓘ</button></p>
     <div class="tip" id="tip-mu-points" role="group" aria-label="${esc(t('matchup.expected'))}" hidden><div class="tip-head"><strong>${t('matchup.expected')}</strong><button type="button" class="tip-close" aria-label="${esc(t('common.close'))}">×</button></div><p>${t('matchup.expectedTip')}</p></div>`;
   const bar = (parts, label) =>

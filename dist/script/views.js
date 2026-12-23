@@ -253,7 +253,7 @@ function drawDna(d) {
     <div class="below-grid"><article class="card"><h3>${t('dna.scores')}</h3><div class="score-list">${scoreRows(a)}</div><p class="table-note">${t('dna.rulesNote', { threshold: a?.threshold ?? 55 })}</p></article>
     <article class="card"><h3>${t('dna.colorLength')}</h3>${simpleTable(recordHead(), recordRows([[t('color.white'), d.colors.white], [t('color.black'), d.colors.black], ...d.lengths.map((r) => [t('length.' + r.key), r])]))}<p class="table-note">${t('dna.lengthNote')}</p></article></div>
     <div class="below-grid"><article class="card"><h3>${t('dna.preferences')}</h3>${simpleTable(recordHead(), recordRows(prefs))}</article>
-    <article class="card"><h3>${t('dna.progression')}</h3>${simpleTable([t('search.speed'), t('record.games'), t('dna.from'), t('dna.to'), t('dna.change'), t('dna.trend')], d.progression.map((p) => `<tr><td>${esc(speedName(p.speed))}</td><td>${num(p.n)}</td><td>${num(p.start)}</td><td>${num(p.end)}</td><td>${signed(p.change)}</td><td>${signed(p.per100)}</td></tr>`).join(''))}</article></div>`;
+    <article class="card"><h3>${t('dna.progression')}</h3>${simpleTable([t('search.speed'), t('record.games'), t('dna.from'), t('dna.to'), t('dna.change'), t('dna.trend')], d.progression.map((p) => `<tr><td>${esc(speedName(p.speed))}</td><td>${num(p.n)}</td><td>${num(p.start)}</td><td>${num(p.end)}</td><td>${signed(p.change)}</td><td>${signed(p.per100)}</td></tr>`).join(''))}<p class="table-note">${t('dna.trendNote')}</p></article></div>`;
   }
   $('#tab-content').innerHTML = controls + body;
   $('#dna-window').onchange = (e) => {

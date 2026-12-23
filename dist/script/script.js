@@ -10,6 +10,8 @@ const state = {
   report: null,
   source: '',
   speed: 'blitz',
+  wantedSpeed: 'blitz', // the last choice in the profile card; differs from speed while recalculating
+  modeError: null,
   dataset: null,
   view: 0,
   tab: 'overview',
@@ -62,6 +64,8 @@ function paintJob(el) {
   if (job.shown) notes.push(t(stopped ? 'load.partial' : 'load.preliminary', { n: job.shown }));
   else if (!stopped && job.max > 500) notes.push(t('load.note'));
   el.className = 'feedback';
+  // The panel is redrawn on every update; keep keyboard focus on its button.
+  const focused = el.contains(document.activeElement) && document.activeElement.id;
   el.innerHTML = `<div class="load-panel${stopped ? ' is-stopped' : ''}"><div class="load-head"><strong>${esc(t('load.' + job.stage, { seconds: job.seconds }))}</strong>${
     stopped
       ? `<button type="button" id="resume">${t(job.count ? 'load.continue' : 'load.retry')}</button>`
@@ -69,6 +73,7 @@ function paintJob(el) {
   }</div><div class="load-bar${known ? '' : ' open'}${stopped ? ' still' : ''}" role="progressbar" aria-label="${esc(t('load.bar'))}"${known ? ` aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"` : ''}><i${known ? ` style="width:${percent}%"` : ''}></i></div><div class="load-count">${esc(t(known ? 'load.count' : 'load.countOpen', { n: job.count, max: job.max }))}${known ? ` · ${percent}%` : ''}</div>${notes.map((n) => `<p>${esc(n)}</p>`).join('')}</div>`;
   if ($('#cancel')) $('#cancel').onclick = cancelLoad;
   if ($('#resume')) $('#resume').onclick = () => runSearch(job.name, job.speed, job.max, true);
+  if (focused) $('#' + focused)?.focus({ preventScroll: true });
 }
 async function cancelLoad() {
   const job = state.job,
@@ -112,12 +117,13 @@ function profileHTML() {
   const speeds = datasetSpeeds();
   const mode =
     speeds.length > 1
-      ? `<select id="mode" class="chart-range" aria-label="${esc(t('profile.mode'))}">${speeds.map((s) => `<option value="${s}"${s === state.speed ? ' selected' : ''}>${speedName(s)}</option>`).join('')}</select>`
+      ? `<select id="mode" class="chart-range" aria-label="${esc(t('profile.mode'))}">${speeds.map((s) => `<option value="${s}"${s === state.wantedSpeed ? ' selected' : ''}>${speedName(s)}</option>`).join('')}</select>`
       : esc(speedName(state.speed));
+  const busy = state.wantedSpeed !== state.speed;
   const analyzed = state.games.length
     ? t('profile.analyzed', { count: state.report?.total ?? state.games.length })
     : t('profile.nothing');
-  return `<div class="profile-card"><div class="avatar">${knight}</div><div class="profile-main"><div class="profile-name">${p.title ? `<span class="title-badge">${esc(p.title)}</span>` : ''}<h2>${esc(p.username || p.id || t('profile.player'))}</h2>${p.username ? `<a href="https://lichess.org/@/${encodeURIComponent(p.username)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t('profile.link'))}">↗</a>` : ''}<span class="badge">${esc(sourceLabel(state.source || 'Lichess'))}</span></div><div class="profile-sub">${mode} · ${analyzed}${p.createdAt ? ` · ${t('profile.since', { date: date(p.createdAt) })}` : ''}</div></div><div class="profile-stats"><div class="profile-stat"><span>${t('profile.rating', { speed: speedName(state.speed) })}</span><strong>${num(perf.rating)}</strong></div><div class="profile-stat"><span>${t('profile.games')}</span><strong>${num(p.count?.all)}</strong></div><div class="profile-stat"><span>${t('profile.rated')}</span><strong>${num(p.count?.rated)}</strong></div></div><details class="profile-details"><summary>${t('profile.all')}</summary><div>${ratings.map(([label, value]) => `<span>${label}: <strong>${num(value)}</strong></span>`).join('')}${counts.map(([label, value]) => `<span>${label}: <strong>${num(value)}</strong></span>`).join('')}</div></details></div>`;
+  return `<div class="profile-card"><div class="avatar">${knight}</div><div class="profile-main"><div class="profile-name">${p.title ? `<span class="title-badge">${esc(p.title)}</span>` : ''}<h2>${esc(p.username || p.id || t('profile.player'))}</h2>${p.username ? `<a href="https://lichess.org/@/${encodeURIComponent(p.username)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t('profile.link'))}">↗</a>` : ''}<span class="badge">${esc(sourceLabel(state.source || 'Lichess'))}</span></div><div class="profile-sub">${mode}<span id="mode-status" role="status">${modeStatus(busy)}</span> · ${analyzed}${p.createdAt ? ` · ${t('profile.since', { date: date(p.createdAt) })}` : ''}</div></div><div class="profile-stats"><div class="profile-stat"><span>${t('profile.rating', { speed: speedName(state.speed) })}</span><strong>${num(perf.rating)}</strong></div><div class="profile-stat"><span>${t('profile.games')}</span><strong>${num(p.count?.all)}</strong></div><div class="profile-stat"><span>${t('profile.rated')}</span><strong>${num(p.count?.rated)}</strong></div></div><details class="profile-details"><summary>${t('profile.all')}</summary><div>${ratings.map(([label, value]) => `<span>${label}: <strong>${num(value)}</strong></span>`).join('')}${counts.map(([label, value]) => `<span>${label}: <strong>${num(value)}</strong></span>`).join('')}</div></details></div>`;
 }
 const tabs = ['overview', 'dna', 'performance', 'openings', 'time', 'compare', 'wrapped'];
 const datasetSpeeds = () => {
@@ -141,6 +147,10 @@ function render() {
         render();
       }),
   );
+  // Keep the selected tab visible when the bar scrolls sideways (narrow screens).
+  const bar = document.querySelector('.tabs'),
+    selected = bar.querySelector('[aria-selected="true"]');
+  if (selected) bar.scrollLeft = selected.offsetLeft - (bar.clientWidth - selected.offsetWidth) / 2;
   document.querySelector('.tabs').onkeydown = (e) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
     e.preventDefault();
@@ -323,6 +333,8 @@ function streaks() {
 }
 function forecast() {
   const m = state.report.model || {},
+    basic = m.trained && m.used === 'baseline',
+    off = (id) => (basic && ['streak', 'session', 'rest', 'form'].includes(id) ? ' disabled' : ''),
     d = (state.scenario = { ...m.defaults, ...state.scenario });
   const ranges = [
     ['rating', t('forecast.rating'), 400, 4000, 1],
@@ -338,7 +350,7 @@ function forecast() {
     d[id] = Number.isFinite(v) ? Math.max(min, Math.min(max, Math.round(v / step) * step)) : min;
   }
   $('#tab-content').innerHTML =
-    `<div class="section-title"><h2>${t('forecast.title')}</h2><p>${t('forecast.subtitle')}</p></div><div class="scenario-grid"><article class="card"><div class="card-head"><h3>${t('forecast.scenario')}</h3><button type="button" id="reset-scenario" class="text-button">${t('forecast.reset')}</button></div><p class="card-sub">${t(m.trained ? 'forecast.trainedNote' : 'forecast.baselineNote')}</p><div class="sliders">${ranges.map(([id, label, min, max, step]) => `<label><span class="slider-label">${label}<output id="out-${id}">${id === 'form' ? pct(d[id]) : num(d[id])}</output></span><input type="range" data-scenario="${id}" min="${min}" max="${max}" step="${step}" value="${Number.isFinite(+d[id]) ? +d[id] : min}"></label>`).join('')}<label><span class="slider-label">${t('forecast.color')}</span><select class="scenario-select" data-scenario="color"><option value="white" ${d.color === 'white' ? 'selected' : ''}>${t('color.white')}</option><option value="black" ${d.color === 'black' ? 'selected' : ''}>${t('color.black')}</option></select></label></div></article><article class="card"><h3>${t('forecast.outcome')}</h3><p class="card-sub">${t('forecast.outcomeSub')}</p><div id="prediction" class="prediction"><div>${t('common.calculating')}</div></div><div class="insight"><strong>${t(m.trained ? 'forecast.extended' : 'forecast.baseline')}</strong>${m.trained ? t('forecast.trained', { train: num(m.trainN), test: num(m.testN) }) : t('forecast.needs')}</div><h3 style="margin-top:25px">${t('forecast.check')}</h3><p class="card-sub">${t('forecast.checkSub')}</p><div class="table-wrap"><table><thead><tr><th>${t('forecast.model')}</th><th>${t('forecast.logLoss')}</th><th>${t('forecast.brier')}</th></tr></thead><tbody><tr><td>${t('forecast.ratingsColor')}</td><td>${metric(m.baseline?.logLoss)}</td><td>${metric(m.baseline?.brier)}</td></tr><tr><td>${t('forecast.withForm')}</td><td>${metric(m.extended?.logLoss)}</td><td>${metric(m.extended?.brier)}</td></tr>${[
+    `<div class="section-title"><h2>${t('forecast.title')}</h2><p>${t('forecast.subtitle')}</p></div><div class="scenario-grid"><article class="card"><div class="card-head"><h3>${t('forecast.scenario')}</h3><button type="button" id="reset-scenario" class="text-button">${t('forecast.reset')}</button></div><p class="card-sub">${t(basic ? 'forecast.basicNote' : m.trained ? 'forecast.trainedNote' : 'forecast.baselineNote')}</p><div class="sliders">${ranges.map(([id, label, min, max, step]) => `<label><span class="slider-label">${label}<output id="out-${id}">${id === 'form' ? pct(d[id]) : num(d[id])}</output></span><input type="range" data-scenario="${id}" min="${min}" max="${max}" step="${step}" value="${Number.isFinite(+d[id]) ? +d[id] : min}"${off(id)}></label>`).join('')}<label><span class="slider-label">${t('forecast.color')}</span><select class="scenario-select" data-scenario="color"><option value="white" ${d.color === 'white' ? 'selected' : ''}>${t('color.white')}</option><option value="black" ${d.color === 'black' ? 'selected' : ''}>${t('color.black')}</option></select></label></div></article><article class="card"><h3>${t('forecast.outcome')}</h3><p class="card-sub">${t('forecast.outcomeSub')}</p><div id="prediction" class="prediction"><div>${t('common.calculating')}</div></div><div class="insight"><strong>${t(basic ? 'forecast.ratingsColorUsed' : m.trained ? 'forecast.extended' : 'forecast.baseline')}</strong>${m.trained ? t('forecast.trained', { train: num(m.trainN), test: num(m.testN) }) : t('forecast.needs')}</div><h3 style="margin-top:25px">${t('forecast.check')}</h3><p class="card-sub">${t('forecast.checkSub')}</p><div class="table-wrap"><table><thead><tr><th>${t('forecast.model')}</th><th>${t('forecast.logLoss')}</th><th>${t('forecast.brier')}</th></tr></thead><tbody><tr><td>${t('forecast.ratingsColor')}</td><td>${metric(m.baseline?.logLoss)}</td><td>${metric(m.baseline?.brier)}</td></tr><tr><td>${t('forecast.withForm')}</td><td>${metric(m.extended?.logLoss)}</td><td>${metric(m.extended?.brier)}</td></tr>${[
       ['Random Forest', m.benchmark?.randomForest],
       ['CatBoost', m.benchmark?.catBoost],
     ]
@@ -455,12 +467,17 @@ async function setData(data, request, keep = false) {
   const dataset = data.dataset || null;
   const counts = {};
   for (const g of data.games || []) if (g.speed) counts[g.speed] = (counts[g.speed] || 0) + 1;
-  const speed =
-    keep && counts[state.speed]
-      ? state.speed
+  let speed =
+    keep && counts[state.wantedSpeed]
+      ? state.wantedSpeed
       : Object.keys(counts).sort((x, y) => counts[y] - counts[x])[0] || 'blitz';
-  const analysis =
+  let analysis =
     data.report ?? (dataset && data.games?.length ? await report('analyze', dataset, { speed }) : null);
+  // Another time control may have been chosen while this batch was analyzed.
+  while (keep && dataset && request === state.request && counts[state.wantedSpeed] && state.wantedSpeed !== speed) {
+    speed = state.wantedSpeed;
+    analysis = await report('analyze', dataset, { speed });
+  }
   // Prepare the open tab first, so a new batch does not flash a spinner.
   if (keep && state.tab === 'dna' && dataset)
     await report('dna', dataset, { window: viewState.dnaWindow, speed: viewState.dnaSpeed || null }).catch(() => {});
@@ -480,31 +497,69 @@ async function setData(data, request, keep = false) {
     report: analysis,
     source: data.source || 'Lichess',
     speed,
+    wantedSpeed: speed,
+    modeError: null,
     ...(keep ? {} : { openingFilter: '', openingMin: 0, openingColor: 'all', scenario: null }),
   });
-  // Never redraw under someone's fingers: a focused field or an open note waits for the next batch.
+  // Never redraw under someone's fingers: a typed field or an open note waits for the next batch.
   const content = $('#content'),
     active = document.activeElement;
-  const busy = content.contains(active) && (/INPUT|SELECT/.test(active.tagName) || active.getAttribute('role') === 'combobox');
-  if (keep && (busy || document.querySelector('.dd-pop:not([hidden])') || content.querySelector('.tip:not([hidden])')))
+  const busy = content.contains(active) && /INPUT|SELECT/.test(active.tagName);
+  if (keep && (busy || content.querySelector('.tip:not([hidden])')))
     return;
   content.style.minHeight = keep ? `${content.offsetHeight}px` : ''; // keeps the scroll position
-  render();
+  redraw();
   if (keep) setTimeout(() => (content.style.minHeight = ''), 300);
 }
-async function switchMode(speed) {
-  const request = ++state.request;
-  feedback(() => t('status.recalculating'));
-  try {
-    const analysis = await report('analyze', state.dataset, { speed });
-    if (request !== state.request) return;
-    state.prediction++;
-    Object.assign(state, { speed, report: analysis, scenario: null });
-    render();
-    feedback();
-  } catch (error) {
-    if (request === state.request) feedback(() => errorText(error), true);
+// render() replaces the content. An open list is not pulled from under the
+// pointer: the page is drawn when it closes. A closed dropdown keeps focus after
+// every choice, so it must not block the redraw; it gets its focus back instead.
+let redrawTimer = null;
+function redraw() {
+  clearTimeout(redrawTimer);
+  if (document.querySelector('.dd-pop:not([hidden])')) {
+    redrawTimer = setTimeout(redraw, 200);
+    return;
   }
+  const active = document.activeElement,
+    id = active?.getAttribute('role') === 'combobox' && $('#content').contains(active) ? active.id : '';
+  render();
+  if (id) setTimeout(() => document.activeElement === document.body && document.getElementById(id)?.focus({ preventScroll: true }));
+}
+// The time control of the profile card only re-reads games that are already
+// loaded. It must not touch state.request or the loading panel: a download may be
+// running, and it keeps running.
+let modeTask = null;
+const modeStatus = (busy) =>
+  busy
+    ? `<span class="spinner"></span> ${esc(t('status.recalculating'))}`
+    : state.modeError
+      ? `<span class="mode-error">${esc(errorText(state.modeError))}</span>`
+      : '';
+function switchMode(speed) {
+  state.wantedSpeed = speed;
+  state.modeError = null;
+  if ($('#mode-status')) $('#mode-status').innerHTML = modeStatus(speed !== state.speed);
+  modeTask ??= applyMode().finally(() => (modeTask = null));
+}
+// One recalculation at a time; choices made meanwhile collapse into the last one.
+async function applyMode() {
+  while (state.wantedSpeed !== state.speed) {
+    const speed = state.wantedSpeed,
+      dataset = state.dataset;
+    const current = () => speed === state.wantedSpeed && dataset === state.dataset;
+    try {
+      const analysis = await report('analyze', dataset, { speed });
+      if (!current()) continue;
+      state.prediction++;
+      Object.assign(state, { speed, report: analysis, scenario: null });
+    } catch (error) {
+      if (!current()) continue;
+      Object.assign(state, { wantedSpeed: state.speed, modeError: error });
+    }
+    redraw();
+  }
+  if ($('#mode-status')) $('#mode-status').innerHTML = modeStatus(false);
 }
 // Redraw statistics when the sample has grown noticeably, not after every batch.
 const worthDrawing = (count, shown) => count > shown && (!shown || count >= Math.max(shown + 250, shown * 1.5));

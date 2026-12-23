@@ -152,7 +152,7 @@ def _consistency(games):
     observed = sum((m - center) ** 2 for m in means) / df
     ratio = observed / fmean(chance) if fmean(chance) > 0 else 1.0
     return {
-        "verdict": "more" if ratio * df > _chi2(df, 1.645) else "chance",
+        "verdict": "more" if ratio * df > _chi2(df, Z95) else "chance",
         "ratio": round(ratio, 2), "blocks": len(blocks),
         "low": round(ratio * df / _chi2(df, Z95), 2), "high": round(ratio * df / _chi2(df, -Z95), 2),
     }, len(blocks) * BLOCK
@@ -172,7 +172,7 @@ def _progression(games):
         slope = (sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ratings))
                  / sum((x - mean_x) ** 2 for x in xs))
         rows.append({"speed": speed, "n": len(rated), "start": rated[0].rating, "end": ratings[-1],
-                     "change": ratings[-1] - rated[0].rating, "per100": round(slope * 100, 1)})
+                     "change": ratings[-1] - rated[0].rating, "per100": round(slope * 100, 1) if len(rated) >= MIN_GAMES else None})
     return rows
 
 

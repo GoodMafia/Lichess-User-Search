@@ -185,11 +185,18 @@ def fit_model(games, contexts, defaults):
 
     basic = _train(train, False)
     full = _train(train, True)
+    baseline, extended = _scores(test, False, basic), _scores(test, True, full)
+    # Form and streaks are used only if they lowered the holdout error; the
+    # other weights are padded with zeros to the same shape for predict().
+    # Because the holdout makes this choice, its error is slightly optimistic.
+    better = extended["logLoss"] < baseline["logLoss"]
     model.update(
         trained=True,
-        baseline=_scores(test, False, basic),
-        extended=_scores(test, True, full),
+        baseline=baseline,
+        extended=extended,
+        used="extended" if better else "baseline",
         coefficients=full,
+        baselineCoefficients=[row + [0.0] * (len(full[0]) - len(row)) for row in basic],
         typicalRest=split.typical_rest,
     )
     return model
@@ -209,7 +216,7 @@ def predict(model, options):
     if context.get("rest") is None:
         context["rest"] = model.get("typicalRest")
 
-    weights = model.get("coefficients")
+    weights = model.get("baselineCoefficients" if model.get("used") == "baseline" else "coefficients")
     valid_weights = (
         isinstance(weights, list) and len(weights) == len(RESULTS)
         and all(isinstance(row, list) and len(row) == 7

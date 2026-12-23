@@ -2,7 +2,7 @@
 
 A web dashboard that turns a player's rated Lichess games into readable statistics, plus a small Python experiment on predicting blitz results.
 
-Version 1.0.0 · Author: **Daniil Makagonov** · Development started October 18, 2026
+Version 1.0.1 · Author: **Daniil Makagonov** · Development started October 18, 2026
 
 The project grew out of [Lichess User Search](https://github.com/GoodMafia/Lichess-User-Search), a small profile search page first committed in August 2023. That earlier code remains in the repository history.
 

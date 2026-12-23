@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.0.1]
+
+### Fixed
+- Choosing another time control in the profile card while games were still loading removed the progress panel, discarded the rest of the download and left the Analyze button disabled. The download now continues and the chosen time control applies to every later update.
+- A focused profile dropdown no longer blocks screen updates, and a finished recalculation no longer closes a list you have just opened.
+- Forecast: form and streak features are used only when they lower the holdout error; otherwise the ratings-and-color model is used and labelled, and the unused sliders are disabled.
+- Chess DNA: the trend per 100 games is no longer extrapolated from fewer than 30 games.
+- Consistency: "swings more than chance" is shown only when the whole 95% interval is above 1.
+- Matchup Predictor: near-certain forecasts are no longer shown as "1 : 0" or as a rounded-up 1%.
+- The findings note now states the assumed White bonus behind color gaps.
+- Narrow screens: the selected tab stays visible; the loading panel keeps keyboard focus on its button.
+- Russian Wrapped heading starts with a capital letter.
+
+The bundled example keeps its 1.0.0 statistics.
+
 ## [1.0.0]
 
 First tagged release of Lichess Data Analyzer. It replaces the earlier single-page Lichess User Search.

@@ -76,7 +76,7 @@ All four depend on the time controls in the sample. Endgame Results is **not** a
 observed = sample variance of block mean residuals   (m − 1 degrees of freedom)
 chance   = mean variance of a block mean if games were independent
 ratio    = observed / chance
-verdict  = "swings more than chance" if ratio × (m − 1) exceeds the 95 % chi-square quantile,
+verdict  = "swings more than chance" if ratio × (m − 1) exceeds the 97.5 % chi-square quantile (the 95 % interval lies above 1),
            otherwise "within chance"
 ```
 

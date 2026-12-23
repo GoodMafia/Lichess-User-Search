@@ -1,5 +1,6 @@
 """Real browser against the server with a mocked Lichess. Needs Playwright with Chromium (skipped without)."""
 
+import asyncio
 import json
 import os
 import socket
@@ -56,6 +57,57 @@ class BrowserTests(unittest.TestCase):
         except Exception as error:  # the browser binary may be missing
             raise unittest.SkipTest(f"Chromium is not available: {error}")
         cls.addClassCleanup(cls.browser.close)
+
+    def test_time_control_switch_while_games_are_still_loading(self):
+        gate, exports = threading.Event(), []
+        history = make_games("Slowpoke", 700, seed=5)
+
+        async def slow(request):
+            if not request.url.path.startswith("/api/games/user/"):
+                return lichess(request)
+            query = request.url.params
+            exports.append(query)
+            if len(exports) > 2:  # the download stays unfinished until the test says so
+                while not gate.is_set():
+                    await asyncio.sleep(0.05)
+            games = [g for g in history
+                     if int(query.get("since", 0)) <= g["createdAt"] <= int(query.get("until", 10 ** 15))]
+            return httpx.Response(200, text="\n".join(map(json.dumps, games[::-1][:int(query["max"])])))
+
+        self.addCleanup(setattr, app.state, "lichess", app.state.lichess)
+        self.addCleanup(gate.set)
+        app.state.lichess = httpx.AsyncClient(base_url="https://lichess.org", transport=httpx.MockTransport(slow))
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(self.url)
+        page.wait_for_selector(".tabs")
+        page.fill("#username", "Slowpoke")
+        page.click("#max-dd")
+        page.click("#dd-list .dd-option >> text=1,000")
+        page.click("#search-button")
+        page.wait_for_selector("#mode", state="attached")
+
+        def choose(label):
+            page.click("#mode-dd")
+            page.click(f"#dd-list .dd-option >> text={label}")
+
+        choose("Rapid")
+        page.wait_for_function("state.speed === 'rapid'")
+        self.assertEqual(page.locator("#cancel").count(), 1, "the loading panel stays")
+        self.assertTrue(page.is_disabled("#search-button"))
+        choose("Bullet")  # without waiting: the next list may open while this one is computed
+        choose("Rapid")
+        page.wait_for_function("state.speed === 'rapid' && state.wantedSpeed === 'rapid'")
+        gate.set()
+        page.wait_for_function("!document.querySelector('#search-button').disabled")
+        games, rapid, total, chosen = page.evaluate(
+            "[state.games.length, state.games.filter(g => g.speed === 'rapid').length, state.report.total,"
+            " document.querySelector('#mode').value]")
+        self.assertEqual((games, total, chosen), (700, rapid, "rapid"))
+        self.assertIn(f"{rapid} games analyzed", page.inner_text(".profile-card"))
+        self.assertEqual(errors, [])
 
     def test_languages_and_png_export(self):
         page = self.browser.new_page(accept_downloads=True, viewport={"width": 375, "height": 800})
@@ -116,6 +168,7 @@ class BrowserTests(unittest.TestCase):
         page.fill("#username", "Alpha")
         page.click("#search-button")
         page.wait_for_selector("#mode")
+        page.wait_for_function("!document.querySelector('#search-button').disabled")  # no batch still arriving
         page.click("[data-tab=dna]")
         page.wait_for_selector(".dna-metric")
 

@@ -1339,6 +1339,17 @@ td.wrap {
   width: 140px;
   height: 30px;
 }
+#mode-status:not(:empty) {
+  margin-left: 8px;
+}
+#mode-status .spinner {
+  width: 11px;
+  height: 11px;
+  vertical-align: -1px;
+}
+.mode-error {
+  color: #ff9d9d;
+}
 .spinner {
   display: inline-block;
   width: 14px;
