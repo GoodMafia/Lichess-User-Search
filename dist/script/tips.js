@@ -26,9 +26,14 @@ function placeTip() {
   const below = window.innerHeight - at.bottom - 16;
   const above = at.top - 16;
   const down = below >= Math.min(360, above);
-  tip.style.maxHeight = `${Math.max(160, down ? below : above)}px`;
+  const height = Math.min(window.innerHeight - 16, Math.max(160, down ? below : above));
+  // Anchored by the edge next to the button and never taller than the space left, so
+  // that opening "Methodology" cannot push it out of the window, even for a moment.
+  const inside = (edge) => `${Math.max(8, Math.min(edge, window.innerHeight - height - 8))}px`;
+  tip.style.maxHeight = `${height}px`;
   tip.style.left = `${Math.max(8, Math.min(at.left - 24, window.innerWidth - tip.offsetWidth - 8))}px`;
-  tip.style.top = `${down ? at.bottom + 8 : Math.max(8, at.top - 8 - tip.offsetHeight)}px`;
+  tip.style.top = down ? inside(at.bottom + 8) : 'auto';
+  tip.style.bottom = down ? 'auto' : inside(window.innerHeight - at.top + 8);
 }
 
 function showTip(button, pinned) {

@@ -5,7 +5,7 @@ const CARD_H = 1350;
 const cardFont = (ctx, weight, size) => (ctx.font = `${weight} ${size}px Manrope, system-ui, sans-serif`);
 
 // Text is never cut off silently: it shrinks first and is shortened only as a last resort.
-function cardText(ctx, value, x, y, { size = 32, weight = 500, color = '#eef0fa', align = 'left', max } = {}) {
+function cardText(ctx, value, x, y, { size = 32, weight = 500, color = '#f5f5f5', align = 'left', max } = {}) {
   let text = String(value),
     fitted = size;
   cardFont(ctx, weight, fitted);
@@ -31,7 +31,7 @@ function cardNote(ctx, value, x, y, style) {
   lines.forEach((line, i) => cardText(ctx, line, x, y - (lines.length - 1 - i) * style.size * 1.4, style));
 }
 
-function cardBox(ctx, x, y, w, h, color = '#171a27') {
+function cardBox(ctx, x, y, w, h, color = '#191c21') {
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, 24);
@@ -40,35 +40,38 @@ function cardBox(ctx, x, y, w, h, color = '#171a27') {
 
 // A labelled 0–100 bar. Missing data keeps an empty, neutral track.
 function cardMeter(ctx, y, value) {
-  cardBox(ctx, 72, y, 936, 12, '#262a3d');
+  cardBox(ctx, 72, y, 936, 12, '#30343a');
   if (value == null) return;
   const fill = ctx.createLinearGradient(72, 0, 1008, 0);
-  fill.addColorStop(0, '#6d5ce8');
-  fill.addColorStop(1, '#a99cff');
+  fill.addColorStop(0, '#b8891a');
+  fill.addColorStop(1, '#d4af37');
   cardBox(ctx, 72, y, Math.max(12, 9.36 * value), 12, fill);
 }
 
 // The Chess DNA layout: player, archetype, then both metric groups.
 function drawSections(ctx, spec) {
-  cardText(ctx, spec.kicker.toLocaleUpperCase(locale()), 72, 82, { size: 24, weight: 800, color: '#a99cff', max: 936 });
-  cardText(ctx, spec.overline, 72, 134, { size: 38, weight: 800, color: '#c4c8dc', max: 936 });
+  cardText(ctx, spec.kicker.toLocaleUpperCase(locale()), 72, 82, { size: 24, weight: 800, color: '#d4af37', max: 936 });
+  cardText(ctx, spec.overline, 72, 134, { size: 38, weight: 800, color: '#d6d7dc', max: 936 });
   cardText(ctx, spec.title, 72, 210, { size: 68, weight: 800, max: 936 });
-  cardText(ctx, spec.subtitle, 72, 254, { size: 25, color: '#9aa0ba', max: 936 });
+  cardText(ctx, spec.subtitle, 72, 254, { size: 25, color: '#a7a9b1', max: 936 });
   cardFont(ctx, 800, 21);
-  cardBox(ctx, 72, 274, Math.min(936, ctx.measureText(spec.badge).width + 40), 40, '#2a2358');
-  cardText(ctx, spec.badge, 92, 301, { size: 21, weight: 800, color: '#c9c0ff', max: 896 });
+  cardBox(ctx, 72, 274, Math.min(936, ctx.measureText(spec.badge).width + 40), 40, '#2e2815');
+  cardText(ctx, spec.badge, 92, 301, { size: 21, weight: 800, color: '#f8dd8c', max: 896 });
   let y = 362;
+  // The Simple card has three features only, drawn large.
+  const big = spec.large;
+  if (big) y = 450;
   for (const section of spec.sections) {
-    cardText(ctx, section.title, 72, y, { size: 31, weight: 800, color: '#a99cff', max: 936 });
-    y += 46;
+    cardText(ctx, section.title, 72, y, { size: 31, weight: 800, color: '#d4af37', max: 936 });
+    y += big ? 90 : 46;
     for (const bar of section.bars) {
-      cardText(ctx, bar.label, 72, y, { size: 26, weight: 800, max: 480 });
-      cardFont(ctx, 800, 26);
+      cardText(ctx, bar.label, 72, y, { size: big ? 40 : 26, weight: 800, max: 480 });
+      cardFont(ctx, 800, big ? 40 : 26);
       const after = Math.min(480, ctx.measureText(bar.label).width);
-      cardText(ctx, bar.sub, 72 + after + 16, y, { size: 19, color: '#747a93', max: 200 });
-      cardText(ctx, bar.text, 1008, y, { size: 26, weight: 800, align: 'right', max: 340, color: bar.value === null ? '#747a93' : '#eef0fa' });
-      if (bar.value !== undefined) cardMeter(ctx, y + 14, bar.value);
-      y += 79;
+      cardText(ctx, bar.sub, 72 + after + 16, y, { size: 19, color: '#8b8e97', max: 200 });
+      cardText(ctx, bar.text, 1008, y, { size: big ? 40 : 26, weight: 800, align: 'right', max: 340, color: bar.value === null ? '#8b8e97' : '#f5f5f5' });
+      if (bar.value !== undefined) cardMeter(ctx, y + (big ? 26 : 14), bar.value);
+      y += big ? 220 : 79;
     }
     y += 16;
   }
@@ -81,18 +84,18 @@ function drawCard(spec) {
   canvas.height = CARD_H;
   const ctx = canvas.getContext('2d');
   const bg = ctx.createLinearGradient(0, 0, CARD_W, CARD_H);
-  bg.addColorStop(0, '#1b1640');
-  bg.addColorStop(0.45, '#0e1019');
-  bg.addColorStop(1, '#0b0c12');
+  bg.addColorStop(0, '#2a220d');
+  bg.addColorStop(0.45, '#111317');
+  bg.addColorStop(1, '#0d0f12');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, CARD_W, CARD_H);
 
   let y = 300;
   if (spec.sections) drawSections(ctx, spec);
   else {
-    cardText(ctx, spec.kicker.toLocaleUpperCase(locale()), 72, 96, { size: 26, weight: 800, color: '#a99cff', max: 936 });
+    cardText(ctx, spec.kicker.toLocaleUpperCase(locale()), 72, 96, { size: 26, weight: 800, color: '#d4af37', max: 936 });
     cardText(ctx, spec.title, 72, 178, { size: 66, weight: 800, max: 936 });
-    cardText(ctx, spec.subtitle, 72, 232, { size: 28, color: '#9aa0ba', max: 936 });
+    cardText(ctx, spec.subtitle, 72, 232, { size: 28, color: '#a7a9b1', max: 936 });
   }
 
   if (spec.columns) {
@@ -103,22 +106,32 @@ function drawCard(spec) {
   for (const [left, label, right] of spec.rows || []) {
     cardBox(ctx, 72, y, 936, 82);
     cardText(ctx, left, 108, y + 53, { size: 34, weight: 800, max: 270 });
-    cardText(ctx, label, 540, y + 51, { size: 25, color: '#9aa0ba', align: 'center', max: 340 });
+    cardText(ctx, label, 540, y + 51, { size: 25, color: '#a7a9b1', align: 'center', max: 340 });
     cardText(ctx, right, 972, y + 53, { size: 34, weight: 800, align: 'right', max: 270 });
     y += 96;
+  }
+  if (spec.hero) {
+    cardText(ctx, spec.hero[0], 72, 430, { size: 170, weight: 800, color: '#ffffff', max: 936 });
+    cardText(ctx, spec.hero[1], 76, 484, { size: 36, weight: 800, color: '#d4af37', max: 930 });
+    y = 510;
   }
   const stats = spec.stats || [];
   stats.forEach(([label, value], i) => {
     const x = 72 + (i % 2) * 478,
-      top = y + 10 + Math.floor(i / 2) * 150;
-    cardBox(ctx, x, top, 458, 132);
-    cardText(ctx, label, x + 30, top + 44, { size: 23, color: '#9aa0ba', max: 398 });
-    cardText(ctx, value, x + 30, top + 102, { size: 42, weight: 800, max: 398 });
+      top = y + 10 + Math.floor(i / 2) * 160;
+    cardBox(ctx, x, top, 458, 142);
+    cardText(ctx, label, x + 30, top + 46, { size: 26, color: '#bfc1c8', max: 398 });
+    cardText(ctx, value, x + 30, top + 112, { size: 54, weight: 800, max: 398 });
   });
+  if (spec.banner) {
+    cardBox(ctx, 72, 1010, 936, 142, '#2e2815');
+    cardText(ctx, spec.banner[0], 102, 1056, { size: 26, color: '#f8dd8c', max: 876 });
+    cardText(ctx, spec.banner[1], 102, 1122, { size: 50, weight: 800, max: 876 });
+  }
 
-  cardNote(ctx, spec.note, 72, CARD_H - 96, { size: 22, color: '#747a93', max: 936 });
-  cardText(ctx, 'Lichess Data Analyzer', 72, CARD_H - 54, { size: 26, weight: 800, color: '#a99cff' });
-  cardText(ctx, t('card.disclaimer'), 1008, CARD_H - 54, { size: 22, color: '#747a93', align: 'right', max: 500 });
+  cardNote(ctx, spec.note, 72, CARD_H - 96, { size: 22, color: '#8b8e97', max: 936 });
+  cardText(ctx, 'Lichess Data Analyzer', 72, CARD_H - 54, { size: 26, weight: 800, color: '#d4af37' });
+  cardText(ctx, t('card.disclaimer'), 1008, CARD_H - 54, { size: 22, color: '#8b8e97', align: 'right', max: 500 });
   return canvas;
 }
 

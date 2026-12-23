@@ -2,7 +2,7 @@
 
 A web dashboard that turns a player's rated Lichess games into readable statistics, plus a small Python experiment on predicting blitz results.
 
-Version 1.0.1 · Author: **Daniil Makagonov** · Development started October 18, 2026
+Version: v1.1.0 · Author: **Daniil Makagonov** · Project development started: October 18, 2026.
 
 The project grew out of [Lichess User Search](https://github.com/GoodMafia/Lichess-User-Search), a small profile search page first committed in August 2023. That earlier code remains in the repository history.
 
@@ -10,15 +10,26 @@ Static version on GitHub Pages: <https://goodmafia.github.io/Lichess-User-Search
 
 This is an independent project. It is not affiliated with or endorsed by Lichess.
 
+## Two levels of detail
+
+- **Simple** (default): the main numbers, short answers in plain words, one thing to work on when the games point to it.
+- **Advanced**: every metric, table, chart, interval, sample size and method note.
+
+Switching is instant, downloads nothing and is remembered in the browser. The tables below describe what is available; several items appear only in Advanced.
+
+## Themes
+
+Dark (default) and Light, switched in the top bar and remembered in the browser. PNG cards are always dark.
+
 ## Features
 
 | Section | What it shows |
 | --- | --- |
-| **Overview** | Profile, rating history, results by color, opponents and recent games |
+| **Overview** | Short insights (openings, losses, time control), profile, rating history, results by color, opponents and recent games |
 | **Chess DNA** | Playing-style and performance metrics with ⓘ explanations, a rule-based archetype, and findings marked as confirmed, preliminary or descriptive ([methodology](docs/CHESS_DNA_METHODOLOGY.md)) |
 | **Performance** | Results by time control, next-game outcome forecast and model comparison |
-| **Openings** | Opening families, ECO codes, results by color and sample-size filters |
-| **Time & Tilt** | Results after streaks and breaks, session position, hours, time pressure and saved games |
+| **Openings** | Top openings by color, W/D/L, score against expectation and a cautious weakness detector ([rules](docs/ANALYTICS_V1_1.md)) |
+| **Time & Tilt** | Results after 1, 2 and 3+ losses, playing sessions, clock use by move number and exact time control, breaks, hours and saved games ([rules](docs/ANALYTICS_V1_1.md)) |
 | **Compare** | Two players over the same number of latest games, repertoire and head-to-head |
 | **Matchup Predictor** | Part of Compare: Elo expected score, win/draw/loss when a draw rate can be measured, matches of 1, 3, 5 or 10 games ([model](docs/MATCHUP_PREDICTOR.md)) |
 | **Wrapped** | Monthly, yearly or loaded-history recap |
@@ -26,6 +37,8 @@ This is an independent project. It is not affiliated with or endorsed by Lichess
 - PNG share cards for Chess DNA, Compare and Wrapped.
 - English (default) and Russian interface; switching does not download games again.
 - Player search, or import of a PGN/NDJSON file.
+- UltraBullet is a separate time control everywhere.
+- On static hosting, loaded games are saved in the browser (IndexedDB) and only missing ones are downloaded next time.
 - Batched loading of up to 5,000 games with progress, cancel and resume.
 
 The bundled example holds summary statistics only, so Chess DNA, Compare and Wrapped need a loaded player or file.
@@ -38,7 +51,7 @@ Browser (dist/index.html)
    ▼                                        ▼
 FastAPI server (server/)              Web Worker + Pyodide
    │  one queued Lichess request            │
-   ├─ SQLite response cache                 ├─ games kept in page memory
+   ├─ SQLite response cache                 ├─ games saved in IndexedDB
    └─ SQLite game library                   │
    ▼                                        ▼
          Python analytics engine (dist/engine/)  ◄──  Lichess public API
@@ -95,8 +108,8 @@ After updating the files, restart the server: the page reports an error if an ol
 
 **In the browser**
 
-1. Enter a Lichess username, choose a time control and a number of games, and start the search.
-2. Move between the tabs; every tab uses the same download.
+1. Enter a Lichess username and press **Analyze**. Time control and number of games are under **Settings**.
+2. Move between the tabs; every tab uses the same download. Choose **Advanced** above the tabs for all numbers.
 3. In **Compare**, enter a second username to see both players and the matchup estimate.
 4. Use the PNG button on Chess DNA, Compare or Wrapped to save a card.
 
@@ -140,7 +153,8 @@ The experiment uses a sample of 614 rated blitz games of one public account (491
 python -m unittest discover -s tests -v
 ```
 
-- Tests use synthetic games and a mocked Lichess, so they need no network and do not check the real Lichess API.
+- Tests use synthetic games and a mocked Lichess and do not check the real Lichess API. Unit, API and server-mode browser tests need no network.
+- Static (GitHub Pages) browser tests run with `LDA_STATIC_TESTS=1`; Pyodide comes from the CDN, or from `LDA_PYODIDE_DIR`.
 - Translation tests need Node.js. Browser tests need Playwright: `pip install playwright && playwright install chromium`. Both are skipped when unavailable.
 - Six archive tests are skipped because `research/games.ndjson.gz` is not included.
 
@@ -151,6 +165,11 @@ After editing `web/`, `dist/script/`, `dist/style/` or `dist/engine/`, rebuild t
 - Only rated standard games are analyzed.
 - "All loaded history" means the latest 100–5,000 games; the page marks partial coverage.
 - Lichess throttles exports, so loading 5,000 games takes several minutes.
+- Opening, post-loss and session results are patterns, not causes. No engine judges any move.
+- Clock stages are fixed move numbers (1–10, 11–30, 31+), not a reading of the position.
+- The bundled example predates 1.1.0: it shows no new analytics, and its forecast keeps the 1.0.0 model label although that model scored slightly worse than the baseline.
+- Texts address the reader as the player ("your", Russian "ты"), also on another player's profile.
+- Wide tables scroll sideways on narrow screens.
 - The Matchup Predictor is a formula, not machine learning, and is not validated against match results.
 - Chess DNA scales are documented heuristics, not percentiles, and are not calibrated on a population of players.
 - Sharpness counts captures and checks, not tactical accuracy; no chess engine is used.
@@ -163,7 +182,6 @@ After editing `web/`, `dist/script/`, `dist/style/` or `dist/engine/`, rebuild t
 
 These items are **not implemented**.
 
-- **V2:** Tilt Detector, Opening Weakness Detector, Time Management Analyzer, uncertainty intervals, more filters and charts.
 - **V3:** Stockfish analysis, puzzle generator with a Training tab, style clustering, recommendations.
 - **V4:** scope not decided yet.
 

@@ -16,6 +16,9 @@ import uvicorn
 from server.app import app
 from tests.synthetic import make_games
 
+# The tests below read the detailed view; test_community_ux.py covers the default Simple one.
+DETAILED = "localStorage.getItem('lda-mode') ?? localStorage.setItem('lda-mode', 'advanced')"
+
 try:
     from playwright.sync_api import sync_playwright
 except ImportError:
@@ -78,11 +81,13 @@ class BrowserTests(unittest.TestCase):
         self.addCleanup(gate.set)
         app.state.lichess = httpx.AsyncClient(base_url="https://lichess.org", transport=httpx.MockTransport(slow))
         page = self.browser.new_page()
+        page.add_init_script(DETAILED)
         self.addCleanup(page.close)
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(self.url)
         page.wait_for_selector(".tabs")
+        page.click(".options summary")
         page.fill("#username", "Slowpoke")
         page.click("#max-dd")
         page.click("#dd-list .dd-option >> text=1,000")
@@ -111,6 +116,7 @@ class BrowserTests(unittest.TestCase):
 
     def test_languages_and_png_export(self):
         page = self.browser.new_page(accept_downloads=True, viewport={"width": 375, "height": 800})
+        page.add_init_script(DETAILED)
         self.addCleanup(page.close)
         errors, downloads_of_games = [], []
         page.on("pageerror", lambda error: errors.append(str(error)))
@@ -149,6 +155,7 @@ class BrowserTests(unittest.TestCase):
         """A bar that exists in the markup but has no size is not a bar."""
         for width in (1366, 320):
             page = self.browser.new_page(viewport={"width": width, "height": 800})
+            page.add_init_script(DETAILED)
             self.addCleanup(page.close)
             self.load_dna(page)
             sizes = page.eval_on_selector_all(".dna-metric .meter", """bars => bars.map(b => [
@@ -174,6 +181,7 @@ class BrowserTests(unittest.TestCase):
 
     def open_games(self, name, viewport):
         page = self.browser.new_page(viewport=viewport)
+        page.add_init_script(DETAILED)
         self.addCleanup(page.close)
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
@@ -191,21 +199,23 @@ class BrowserTests(unittest.TestCase):
         value = lambda: page.evaluate("document.querySelector('#max').value")
         self.assertEqual(page.get_attribute("#max-dd", "role"), "combobox")
         self.assertEqual(page.get_attribute("#max-dd", "aria-label"), "Number of games")
+        page.click(".options summary")
         page.focus("#max-dd")
         page.keyboard.press("ArrowDown")
         self.assertEqual(page.locator(".dd-pop [role=option]").count(), 5)
-        self.assertEqual(page.inner_text(".dd-option[aria-selected=true]"), "500 games")
+        self.assertEqual(page.inner_text(".dd-option[aria-selected=true]"), "300 games")
         page.keyboard.press("ArrowDown")
         page.keyboard.press("Escape")
-        self.assertEqual(value(), "500")                      # Escape keeps the old value
+        self.assertEqual(value(), "300")                      # Escape keeps the old value
         page.keyboard.press("Enter")
         page.keyboard.press("ArrowDown")
         page.keyboard.press(" ")
-        self.assertEqual(value(), "1000")
+        self.assertEqual(value(), "500")
         page.keyboard.press("Enter")
         page.keyboard.press("Home")
         page.keyboard.press("Tab")                            # chooses and moves on
-        self.assertEqual((value(), page.evaluate("document.activeElement.id")), ("100", "search-button"))
+        self.assertEqual(value(), "100")  # the settings sit after Analyze, so focus moves past them
+        self.assertNotEqual(page.evaluate("document.activeElement.id"), "max-dd")
         page.click("#max-dd")
         page.mouse.click(5, 500)
         self.assertTrue(page.locator(".dd-pop").is_hidden())
@@ -265,6 +275,7 @@ class BrowserTests(unittest.TestCase):
     def test_explanations_by_mouse_keyboard_and_touch(self):
         for width, touch in ((1280, False), (375, True)):
             context = self.browser.new_context(viewport={"width": width, "height": 800}, has_touch=touch)
+            context.add_init_script(DETAILED)
             self.addCleanup(context.close)
             page = context.new_page()
             errors, api = [], []
@@ -310,6 +321,7 @@ class BrowserTests(unittest.TestCase):
 
     def test_old_server_is_reported_instead_of_broken_results(self):
         page = self.browser.new_page()
+        page.add_init_script(DETAILED)
         self.addCleanup(page.close)
         page.route("**/api/health", lambda route: route.fulfill(json={"status": "ok"}))
         page.goto(self.url)

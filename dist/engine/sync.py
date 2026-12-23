@@ -143,6 +143,10 @@ class MemoryStore:
         self._games = {}       # user -> {id: (created, speed, raw)}
         self._segments = {}    # (user, scope) -> [segment]
 
+    def clear(self):
+        self._games.clear()
+        self._segments.clear()
+
     def segments(self, user, scope):
         return [dict(s) for s in self._segments.get((user, scope), ())]
 

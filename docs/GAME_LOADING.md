@@ -19,7 +19,8 @@ Up to 5,000 games used to come from one streamed export. Games were held in memo
 - A player's data is dropped after 30 days; only the 20 most recently used players are kept.
 - Coverage is a list of time ranges ("segments") per time control. Ranges stored for all time controls also serve a single one.
 - The response cache (`games.sqlite`, 15 minutes) holds only profiles and head-to-head scores.
-- Static hosting and `file://`: the same planner runs in the browser; games live in memory until the page is closed.
+- Static hosting and `file://`: the same planner runs in the browser. Games and their time ranges are saved in IndexedDB (`dist/engine/cache.js`): public game records only, at most 4 players and about 15,000 games (the current player is always kept), 30 days. **Clear saved games** removes them. If the browser refuses storage, games stay in page memory.
+- In the browser a 429 blocks requests for at least 60 s, then 120 s and 240 s if it repeats.
 
 ## Refresh
 

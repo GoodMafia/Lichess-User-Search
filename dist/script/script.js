@@ -47,6 +47,8 @@ function paintFeedback() {
       feedback(() => t('status.cancelled'));
     };
 }
+const loadSteps = (now) =>
+  `<ol class="load-steps">${['fetch', 'analyze', 'ready'].map((k, i) => `<li class="${i < now ? 'done' : ''}"${i === now ? ' aria-current="step"' : ''}>${esc(t('step.' + k))}</li>`).join('')}</ol>`;
 // The loading panel: what is happening, how many games are really stored, and
 // whether the statistics on screen are final.
 function paintJob(el) {
@@ -54,7 +56,7 @@ function paintJob(el) {
     stopped = job.stage === 'paused' || job.stage === 'stopped';
   if (job.stage === 'complete') {
     el.className = 'feedback';
-    el.innerHTML = esc(t(job.count < job.max ? 'load.completeFewer' : 'load.complete', { n: job.count }));
+    el.innerHTML = `<span class="ready">✓ ${esc(t('step.ready'))}.</span> ` + esc(t(job.count < job.max ? 'load.completeFewer' : 'load.complete', { n: job.count }));
     return;
   }
   const known = job.estimate >= job.max && job.count > 0,
@@ -66,7 +68,7 @@ function paintJob(el) {
   el.className = 'feedback';
   // The panel is redrawn on every update; keep keyboard focus on its button.
   const focused = el.contains(document.activeElement) && document.activeElement.id;
-  el.innerHTML = `<div class="load-panel${stopped ? ' is-stopped' : ''}"><div class="load-head"><strong>${esc(t('load.' + job.stage, { seconds: job.seconds }))}</strong>${
+  el.innerHTML = `<div class="load-panel${stopped ? ' is-stopped' : ''}">${loadSteps(job.stage === 'analytics' || job.stage === 'calculating' ? 1 : 0)}<div class="load-head"><strong>${esc(t('load.' + job.stage, { seconds: job.seconds }))}</strong>${
     stopped
       ? `<button type="button" id="resume">${t(job.count ? 'load.continue' : 'load.retry')}</button>`
       : `<button type="button" id="cancel">${t('common.cancel')}</button>`
@@ -105,7 +107,7 @@ const knight = `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M11 36h27l-
 function profileHTML() {
   const p = state.profile || {},
     perf = p.perfs?.[state.speed] || {};
-  const ratings = ['bullet', 'blitz', 'rapid', 'classical', 'correspondence'].map((s) => [speedName(s), p.perfs?.[s]?.rating]);
+  const ratings = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence'].map((s) => [speedName(s), p.perfs?.[s]?.rating]);
   const casual = p.count?.all != null && p.count?.rated != null ? p.count.all - p.count.rated : null;
   const counts = [
     [t('results.wins'), p.count?.win],
@@ -123,7 +125,8 @@ function profileHTML() {
   const analyzed = state.games.length
     ? t('profile.analyzed', { count: state.report?.total ?? state.games.length })
     : t('profile.nothing');
-  return `<div class="profile-card"><div class="avatar">${knight}</div><div class="profile-main"><div class="profile-name">${p.title ? `<span class="title-badge">${esc(p.title)}</span>` : ''}<h2>${esc(p.username || p.id || t('profile.player'))}</h2>${p.username ? `<a href="https://lichess.org/@/${encodeURIComponent(p.username)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t('profile.link'))}">↗</a>` : ''}<span class="badge">${esc(sourceLabel(state.source || 'Lichess'))}</span></div><div class="profile-sub">${mode}<span id="mode-status" role="status">${modeStatus(busy)}</span> · ${analyzed}${p.createdAt ? ` · ${t('profile.since', { date: date(p.createdAt) })}` : ''}</div></div><div class="profile-stats"><div class="profile-stat"><span>${t('profile.rating', { speed: speedName(state.speed) })}</span><strong>${num(perf.rating)}</strong></div><div class="profile-stat"><span>${t('profile.games')}</span><strong>${num(p.count?.all)}</strong></div><div class="profile-stat"><span>${t('profile.rated')}</span><strong>${num(p.count?.rated)}</strong></div></div><details class="profile-details"><summary>${t('profile.all')}</summary><div>${ratings.map(([label, value]) => `<span>${label}: <strong>${num(value)}</strong></span>`).join('')}${counts.map(([label, value]) => `<span>${label}: <strong>${num(value)}</strong></span>`).join('')}</div></details></div>`;
+  const loaded = state.games.length ? ` · ${t('profile.loaded', { n: state.games.length })}` : '';
+  return `<div class="profile-card ${isSimple() ? 'compact' : ''}"><div class="avatar">${knight}</div><div class="profile-main"><div class="profile-name">${p.title ? `<span class="title-badge">${esc(p.title)}</span>` : ''}<h2>${esc(p.username || p.id || t('profile.player'))}</h2>${p.username ? `<a href="https://lichess.org/@/${encodeURIComponent(p.username)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t('profile.link'))}">↗</a>` : ''}<span class="badge">${esc(sourceLabel(state.source || 'Lichess'))}</span></div><div class="profile-sub">${mode}<span id="mode-status" role="status">${modeStatus(busy)}</span> · ${analyzed}${loaded}${p.createdAt ? ` · ${t('profile.since', { date: date(p.createdAt) })}` : ''}</div></div><div class="profile-stats"><div class="profile-stat"><span>${t('profile.rating', { speed: speedName(state.speed) })}</span><strong>${num(perf.rating)}</strong></div><div class="profile-stat"><span>${t('profile.games')}</span><strong>${num(p.count?.all)}</strong></div><div class="profile-stat"><span>${t('profile.rated')}</span><strong>${num(p.count?.rated)}</strong></div></div><details class="profile-details"><summary>${t('profile.all')}</summary><div>${ratings.map(([label, value]) => `<span>${label}: <strong>${num(value)}</strong></span>`).join('')}${counts.map(([label, value]) => `<span>${label}: <strong>${num(value)}</strong></span>`).join('')}</div></details></div>`;
 }
 const tabs = ['overview', 'dna', 'performance', 'openings', 'time', 'compare', 'wrapped'];
 const datasetSpeeds = () => {
@@ -131,7 +134,16 @@ const datasetSpeeds = () => {
   for (const g of state.games) if (g.speed) counts[g.speed] = (counts[g.speed] || 0) + 1;
   return Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
 };
+// Keep the selected tab visible when the bar scrolls sideways (narrow screens).
+function showSelectedTab() {
+  const bar = document.querySelector('.tabs'),
+    selected = bar?.querySelector('[aria-selected="true"]');
+  if (selected) bar.scrollLeft = selected.offsetLeft - (bar.clientWidth - selected.offsetWidth) / 2;
+}
+window.addEventListener('resize', showSelectedTab);
 function render() {
+  // The welcome text is for a first visit; once your games are on screen it only takes room.
+  $('.welcome').hidden = !!state.dataset;
   if (!state.profile) {
     $('#content').innerHTML =
       `<div class="loading-card">${t('empty.start')}</div>`;
@@ -139,6 +151,7 @@ function render() {
   }
   $('#content').innerHTML =
     profileHTML() +
+    modeSwitch() +
     `<nav class="tabs" role="tablist" aria-label="${esc(t('tabs.label'))}">${tabs.map((id) => `<button class="tab" role="tab" aria-selected="${state.tab === id}" data-tab="${id}">${t('tab.' + id)}</button>`).join('')}</nav><section id="tab-content" role="tabpanel"></section>`;
   document.querySelectorAll('[data-tab]').forEach(
     (b) =>
@@ -147,10 +160,8 @@ function render() {
         render();
       }),
   );
-  // Keep the selected tab visible when the bar scrolls sideways (narrow screens).
-  const bar = document.querySelector('.tabs'),
-    selected = bar.querySelector('[aria-selected="true"]');
-  if (selected) bar.scrollLeft = selected.offsetLeft - (bar.clientWidth - selected.offsetWidth) / 2;
+  bindSimple($('#content'));
+  showSelectedTab();
   document.querySelector('.tabs').onkeydown = (e) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
     e.preventDefault();
@@ -172,7 +183,10 @@ function render() {
     return;
   }
   state.view++;
-  ({ overview, dna: dnaView, performance: performanceView, openings, time: streaks, compare: compareView, wrapped: wrappedView })[state.tab]();
+  const views = { overview, dna: dnaView, performance: performanceView, openings, time: streaks, compare: compareView, wrapped: wrappedView };
+  if (isSimple()) Object.assign(views, { overview: simpleOverview, performance: simplePerformance, openings: simpleOpenings, time: simpleTime });
+  views[state.tab]();
+  bindSimple($('#tab-content'));
 }
 function kpi(label, value, sub, icon) {
   const icons = {
@@ -213,7 +227,7 @@ function chart(history) {
   const ticks = [0, Math.floor((data.length - 1) / 2), data.length - 1].filter(
     (v, i, a) => a.indexOf(v) === i,
   );
-  return `<div class="chart-wrap" tabindex="0" role="slider" aria-label="${esc(t('chart.keys'))}" aria-valuemin="1" aria-valuemax="${data.length}" aria-valuenow="1" aria-valuetext="${esc(date(data[0].date))}: ${num(data[0].rating)}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t('chart.label'))}"><defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#8d7cf2" stop-opacity=".27"/><stop offset="1" stop-color="#8d7cf2" stop-opacity=".01"/></linearGradient></defs>${grid}<path d="${path} L${x(data.length - 1)},${H - B} L${x(0)},${H - B} Z" fill="url(#fade)"/><path d="${path}" fill="none" stroke="#9d90ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>${ticks.map((i) => `<text x="${x(i)}" y="${H - 4}" text-anchor="${i === 0 ? 'start' : i === data.length - 1 ? 'end' : 'middle'}">${esc(date(data[i].date))}</text>`).join('')}<line id="chart-guide" x1="${x(0)}" x2="${x(0)}" y1="${T}" y2="${H - B}" stroke="#9c92e8" stroke-dasharray="3 4"/><circle id="chart-marker" cx="${x(0)}" cy="${y(data[0].rating)}" r="4.5" fill="#9d90ff" stroke="#151823" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div class="chart-tooltip" id="chart-tooltip"></div></div>`;
+  return `<div class="chart-wrap" tabindex="0" role="slider" aria-label="${esc(t('chart.keys'))}" aria-valuemin="1" aria-valuemax="${data.length}" aria-valuenow="1" aria-valuetext="${esc(date(data[0].date))}: ${num(data[0].rating)}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t('chart.label'))}"><defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop style="stop-color:var(--accent)" stop-opacity=".3"/><stop offset="1" style="stop-color:var(--accent)" stop-opacity=".01"/></linearGradient></defs>${grid}<path d="${path} L${x(data.length - 1)},${H - B} L${x(0)},${H - B} Z" fill="url(#fade)"/><path d="${path}" fill="none" style="stroke:var(--accent-text)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>${ticks.map((i) => `<text x="${x(i)}" y="${H - 4}" text-anchor="${i === 0 ? 'start' : i === data.length - 1 ? 'end' : 'middle'}">${esc(date(data[i].date))}</text>`).join('')}<line id="chart-guide" x1="${x(0)}" x2="${x(0)}" y1="${T}" y2="${H - B}" style="stroke:var(--accent-text)" stroke-dasharray="3 4"/><circle id="chart-marker" cx="${x(0)}" cy="${y(data[0].rating)}" r="4.5" style="fill:var(--accent-text);stroke:var(--card)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div class="chart-tooltip" id="chart-tooltip"></div></div>`;
 }
 function setupChart(history) {
   const data = (history || []).filter((x) => Number.isFinite(x.rating) && x.date),
@@ -272,10 +286,10 @@ function setupChart(history) {
 }
 function donut(r) {
   const vals = [r.wins || 0, r.draws || 0, r.losses || 0],
-    colors = ['#7667df', '#565c78', '#e8a4ad'],
+    colors = ['var(--accent)', 'var(--neutral)', 'var(--bad)'],
     total = vals.reduce((a, b) => a + b, 0) || 1;
   let offset = 0;
-  return `<div class="outcomes"><div class="donut"><svg viewBox="0 0 120 120" aria-label="${esc(t('overview.distribution'))}"><circle cx="60" cy="60" r="48" fill="none" stroke="#262a3b" stroke-width="13"/>${vals
+  return `<div class="outcomes"><div class="donut"><svg viewBox="0 0 120 120" aria-label="${esc(t('overview.distribution'))}"><circle cx="60" cy="60" r="48" fill="none" stroke="var(--line)" stroke-width="13"/>${vals
     .map((v, i) => {
       let len = (v / total) * 301.59;
       let el = `<circle cx="60" cy="60" r="48" fill="none" stroke="${colors[i]}" stroke-width="13" stroke-dasharray="${len} ${301.59 - len}" stroke-dashoffset="${-offset}"/>`;
@@ -291,7 +305,7 @@ function rows(data, label = 'label') {
     (data || [])
       .map(
         (x) =>
-          `<div class="mini-row"><span class="label">${esc(x[label])}</span><span class="bar"><i style="width:${Math.max(0, Math.min(100, (x.winRate || 0) * 100))}%"></i></span><strong>${pct(x.winRate)}</strong><span class="muted">${num(x.n)}</span></div>`,
+          `<div class="mini-row${x.n < 10 ? ' low-n' : ''}"><span class="label">${esc(x[label])}</span><span class="bar"><i style="width:${Math.max(0, Math.min(100, (x.winRate || 0) * 100))}%"></i></span><strong>${pct(x.winRate)}</strong><span class="muted">${num(x.n)}</span></div>`,
       )
       .join('') || `<p class="muted">${t('common.noData')}</p>`
   );
@@ -302,7 +316,7 @@ function overview() {
   const history = () => (state.chartRange ? r.history?.slice(-state.chartRange) : r.history);
   const style = r.style?.key || 'decision';
   $('#tab-content').innerHTML =
-    `<div class="kpi-grid">${kpi(t('overview.games'), num(r.total), t('overview.analyzed'), '♙')}${kpi(t('overview.winRate'), pct(r.winRate), t('overview.winsOf', { wins: r.wins, count: r.total }), '↗')}${kpi(t('overview.rating'), num(r.rating), t('overview.change', { delta: signed(r.ratingChange) }), '◇')}${kpi(t('overview.peak'), num(r.peak), t('overview.peakSub'), '✧')}</div><div class="chart-grid"><article class="card"><div class="card-head"><div><h3>${t('overview.history')}</h3><p class="card-sub">${t('overview.historySub')}</p></div><select id="chart-range" class="chart-range" aria-label="${esc(t('overview.range'))}"><option value="100">${t('overview.last', { n: 100 })}</option><option value="300">${t('overview.last', { n: 300 })}</option><option value="0">${t('overview.allGames')}</option></select></div>${chart(history())}</article><article class="card"><div class="card-head"><div><h3>${t('overview.results')}</h3><p class="card-sub">${t('overview.resultsSub')}</p></div><span class="pill">${gameCount(r.total)}</span></div>${donut(r)}</article></div><div class="below-grid"><article class="card"><div class="card-head"><div><h3>${t('overview.colors')}</h3><p class="card-sub">${t('overview.colorsSub')}</p></div></div><div class="mini-list">${rows((r.colors || []).map((x) => ({ ...x, label: t('color.' + x.color) })))}</div></article><article class="card"><h3>${t('overview.style')}</h3><p class="card-sub">${t('overview.styleSub')}</p><div class="insight"><strong>${t('style.' + style)}</strong>${t(`style.${style}.text`)}</div><div class="mini-list">${(r.style?.metrics || []).map((x) => `<div class="mini-row"><span class="label">${t('style.metric.' + x.key)}</span><span class="bar"><i style="width:${Math.max(0, Math.min(100, (x.value || 0) * 100))}%"></i></span><strong>${pct(x.value)}</strong></div>`).join('')}</div></article></div><div class="below-grid"><article class="card"><h3>${t('overview.opponents')}</h3><p class="card-sub">${t('overview.opponentsSub')}</p><div class="mini-list">${rows(labelled(r.opponents, 'opponents'))}</div></article><article class="card"><h3>${t('overview.recent')}</h3><p class="card-sub">${t('overview.recentSub')}</p><div class="mini-list">${
+    `${highlightsHTML(r)}<div class="kpi-grid">${kpi(t('overview.games'), num(r.total), t('overview.analyzed'), '♙')}${kpi(t('overview.winRate'), pct(r.winRate), t('overview.winsOf', { wins: r.wins, count: r.total }), '↗')}${kpi(t('overview.rating'), num(r.rating), t('overview.change', { delta: signed(r.ratingChange) }), '◇')}${kpi(t('overview.peak'), num(r.peak), t('overview.peakSub'), '✧')}</div><div class="chart-grid"><article class="card"><div class="card-head"><div><h3>${t('overview.history')}</h3><p class="card-sub">${t('overview.historySub')}</p></div><select id="chart-range" class="chart-range" aria-label="${esc(t('overview.range'))}"><option value="100">${t('overview.last', { n: 100 })}</option><option value="300">${t('overview.last', { n: 300 })}</option><option value="0">${t('overview.allGames')}</option></select></div>${chart(history())}</article><article class="card"><div class="card-head"><div><h3>${t('overview.results')}</h3><p class="card-sub">${t('overview.resultsSub')}</p></div><span class="pill">${gameCount(r.total)}</span></div>${donut(r)}</article></div><div class="below-grid"><article class="card"><div class="card-head"><div><h3>${t('overview.colors')}</h3><p class="card-sub">${t('overview.colorsSub')}</p></div></div><div class="mini-list">${rows((r.colors || []).map((x) => ({ ...x, label: t('color.' + x.color) })))}</div></article><article class="card"><h3>${t('overview.style')}</h3><p class="card-sub">${t('overview.styleSub')}</p><div class="insight"><strong>${t('style.' + style)}</strong>${t(`style.${style}.text`)}</div><div class="mini-list">${(r.style?.metrics || []).map((x) => `<div class="mini-row"><span class="label">${t('style.metric.' + x.key)}</span><span class="bar"><i style="width:${Math.max(0, Math.min(100, (x.value || 0) * 100))}%"></i></span><strong>${pct(x.value)}</strong></div>`).join('')}</div></article></div><div class="below-grid"><article class="card"><h3>${t('overview.opponents')}</h3><p class="card-sub">${t('overview.opponentsSub')}</p><div class="mini-list">${rows(labelled(r.opponents, 'opponents'))}</div></article><article class="card"><h3>${t('overview.recent')}</h3><p class="card-sub">${t('overview.recentSub')}</p><div class="mini-list">${
       (r.recent || [])
         .slice(0, 5)
         .map(
@@ -322,14 +336,12 @@ function overview() {
 function streaks() {
   const r = state.report;
   const table = labelled(r.streaks, 'streak')
-    .map((x) => `<tr><td>${x.label}</td><td>${num(x.n)}</td><td><strong>${pct(x.winRate)}</strong></td><td>${pct(x.expected)}</td><td class="muted">${pct(x.low)} – ${pct(x.high)}</td></tr>`)
+    .map((x) => `<tr${x.n < LOW_SAMPLE ? ' class="muted"' : ''}><td>${x.label}</td><td>${num(x.n)}</td><td><strong>${pct(x.winRate)}</strong></td><td>${pct(x.expected)}</td><td class="muted">${pct(x.low)} – ${pct(x.high)}</td></tr>`)
     .join('');
-  const row = (label, value) => `<div class="mini-row"><span class="label">${t(label)}</span><strong>${value}</strong></div>`;
-  const left = r.timeManagement?.medianSecondsLeft;
   const card = (title, sub, body) => `<article class="card"><h3>${t(title)}</h3><p class="card-sub">${t(sub)}</p>${body}</article>`;
   const hours = (r.hours || []).filter((x) => x.n).map((x) => ({ ...x, label: `${String(x.hour).padStart(2, '0')}:00` }));
   $('#tab-content').innerHTML =
-    `<div class="section-title"><h2>${t('time.title')}</h2><p>${t('time.subtitle')}</p><p><span class="pill note">${t('time.planned')}</span></p></div><div class="data-grid">${card('time.after', 'time.afterSub', `<div class="table-wrap"><table><thead><tr>${['previous', 'games', 'wins', 'expected', 'interval'].map((k) => `<th>${t('time.' + k)}</th>`).join('')}</tr></thead><tbody>${table || `<tr><td colspan="5">${t('common.noData')}</td></tr>`}</tbody></table></div><p class="table-note">${t('time.wilson')}</p>`)}${card('time.breaks', 'time.breaksSub', `<div class="mini-list">${rows(labelled(r.breaks, 'break'))}</div><div class="insight"><strong>${t('time.howToRead')}</strong>${t('time.howToReadText')}</div>`)}${card('time.session', 'time.sessionSub', `<div class="mini-list">${rows(labelled(r.sessions, 'session'))}</div>`)}${card('time.hour', 'time.hourSub', `<div class="mini-list">${rows(hours)}</div>`)}</div><div class="below-grid">${card('time.management', 'time.managementSub', `<div class="mini-list">${row('time.clockGames', num(r.timeManagement?.n))}${row('time.trouble', pct(r.timeManagement?.pressureRate))}${row('time.medianLeft', left == null ? '—' : t('common.seconds', { n: left }))}</div>`)}${card('time.saved', 'time.savedSub', `<div class="mini-list">${row('time.savedCount', num(r.comebacks?.n))}${row('time.savedRate', pct(r.comebacks?.rate))}${row('time.interval', `${pct(r.comebacks?.low)} – ${pct(r.comebacks?.high)}`)}</div><p class="table-note">${t('time.savedNote')}</p>`)}</div>`;
+    `<div class="section-title"><h2>${t('time.title')}</h2><p>${t('time.subtitle')}</p></div>${r.tilt ? tiltCard(r) : `<p class="notice">${t('time.loadFirst')}</p>`}<div class="data-grid">${sessionCard(r)}${clockCard(r)}${card('time.after', 'time.afterSub', `<div class="table-wrap"><table class="compact"><thead><tr>${['previous', 'games', 'wins', 'expected', 'interval'].map((k) => `<th>${t('time.' + k)}</th>`).join('')}</tr></thead><tbody>${table || `<tr><td colspan="5">${t('common.noData')}</td></tr>`}</tbody></table></div>${explain('common.how', t('time.wilson'))}`)}${card('time.breaks', 'time.breaksSub', `<div class="mini-list">${rows(labelled(r.breaks, 'break'))}</div>${explain('time.howToRead', t('time.howToReadText'))}`)}${card('time.hour', 'time.hourSub', `<div class="mini-list">${rows(hours)}</div>`)}${card('time.saved', 'time.savedSub', `<div class="mini-list">${statRow('time.savedCount', num(r.comebacks?.n))}${statRow('time.savedRate', pct(r.comebacks?.rate))}${statRow('time.interval', `${pct(r.comebacks?.low)} – ${pct(r.comebacks?.high)}`)}</div>${explain('common.how', t('time.savedNote'))}`)}</div>`;
 }
 function forecast() {
   const m = state.report.model || {},
@@ -350,7 +362,7 @@ function forecast() {
     d[id] = Number.isFinite(v) ? Math.max(min, Math.min(max, Math.round(v / step) * step)) : min;
   }
   $('#tab-content').innerHTML =
-    `<div class="section-title"><h2>${t('forecast.title')}</h2><p>${t('forecast.subtitle')}</p></div><div class="scenario-grid"><article class="card"><div class="card-head"><h3>${t('forecast.scenario')}</h3><button type="button" id="reset-scenario" class="text-button">${t('forecast.reset')}</button></div><p class="card-sub">${t(basic ? 'forecast.basicNote' : m.trained ? 'forecast.trainedNote' : 'forecast.baselineNote')}</p><div class="sliders">${ranges.map(([id, label, min, max, step]) => `<label><span class="slider-label">${label}<output id="out-${id}">${id === 'form' ? pct(d[id]) : num(d[id])}</output></span><input type="range" data-scenario="${id}" min="${min}" max="${max}" step="${step}" value="${Number.isFinite(+d[id]) ? +d[id] : min}"${off(id)}></label>`).join('')}<label><span class="slider-label">${t('forecast.color')}</span><select class="scenario-select" data-scenario="color"><option value="white" ${d.color === 'white' ? 'selected' : ''}>${t('color.white')}</option><option value="black" ${d.color === 'black' ? 'selected' : ''}>${t('color.black')}</option></select></label></div></article><article class="card"><h3>${t('forecast.outcome')}</h3><p class="card-sub">${t('forecast.outcomeSub')}</p><div id="prediction" class="prediction"><div>${t('common.calculating')}</div></div><div class="insight"><strong>${t(basic ? 'forecast.ratingsColorUsed' : m.trained ? 'forecast.extended' : 'forecast.baseline')}</strong>${m.trained ? t('forecast.trained', { train: num(m.trainN), test: num(m.testN) }) : t('forecast.needs')}</div><h3 style="margin-top:25px">${t('forecast.check')}</h3><p class="card-sub">${t('forecast.checkSub')}</p><div class="table-wrap"><table><thead><tr><th>${t('forecast.model')}</th><th>${t('forecast.logLoss')}</th><th>${t('forecast.brier')}</th></tr></thead><tbody><tr><td>${t('forecast.ratingsColor')}</td><td>${metric(m.baseline?.logLoss)}</td><td>${metric(m.baseline?.brier)}</td></tr><tr><td>${t('forecast.withForm')}</td><td>${metric(m.extended?.logLoss)}</td><td>${metric(m.extended?.brier)}</td></tr>${[
+    `<div class="section-title"><h2>${t('forecast.title')}</h2><p>${t('forecast.subtitle')}</p></div><div class="scenario-grid"><article class="card"><div class="card-head"><h3>${t('forecast.scenario')}</h3><button type="button" id="reset-scenario" class="text-button">${t('forecast.reset')}</button></div><p class="card-sub">${t(basic ? 'forecast.basicNote' : m.trained ? 'forecast.trainedNote' : 'forecast.baselineNote')}</p><div class="sliders">${ranges.map(([id, label, min, max, step]) => `<label><span class="slider-label">${label}<output id="out-${id}">${id === 'form' ? pct(d[id]) : num(d[id])}</output></span><input type="range" data-scenario="${id}" min="${min}" max="${max}" step="${step}" value="${Number.isFinite(+d[id]) ? +d[id] : min}"${off(id)}></label>`).join('')}<label><span class="slider-label">${t('forecast.color')}</span><select class="scenario-select" data-scenario="color"><option value="white" ${d.color === 'white' ? 'selected' : ''}>${t('color.white')}</option><option value="black" ${d.color === 'black' ? 'selected' : ''}>${t('color.black')}</option></select></label></div></article><article class="card"><h3>${t('forecast.outcome')}</h3><p class="card-sub">${t('forecast.outcomeSub')}</p><div id="prediction" class="prediction"><div>${t('common.calculating')}</div></div><div class="insight"><strong>${t(basic ? 'forecast.ratingsColorUsed' : m.trained ? 'forecast.extended' : 'forecast.baseline')}</strong>${m.trained ? t('forecast.trained', { train: num(m.trainN), test: num(m.testN) }) : t('forecast.needs')}</div><details class="explain model-check"><summary>${t('forecast.check')}</summary><p class="card-sub">${t('forecast.checkSub')}</p><div class="table-wrap"><table><thead><tr><th>${t('forecast.model')}</th><th>${t('forecast.logLoss')}</th><th>${t('forecast.brier')}</th></tr></thead><tbody><tr><td>${t('forecast.ratingsColor')}</td><td>${metric(m.baseline?.logLoss)}</td><td>${metric(m.baseline?.brier)}</td></tr><tr><td>${t('forecast.withForm')}</td><td>${metric(m.extended?.logLoss)}</td><td>${metric(m.extended?.brier)}</td></tr>${[
       ['Random Forest', m.benchmark?.randomForest],
       ['CatBoost', m.benchmark?.catBoost],
     ]
@@ -361,16 +373,13 @@ function forecast() {
       )
       .join(
         '',
-      )}</tbody></table></div>${m.benchmark ? `<p class="table-note">${t('forecast.benchmark')}</p>` : ''}<p class="disclaimer">${t('forecast.disclaimer')}</p></article></div>`;
+      )}</tbody></table></div>${m.benchmark ? `<p class="table-note">${t('forecast.benchmark')}</p>` : ''}</details><p class="disclaimer">${t('forecast.disclaimer')}</p></article></div>`;
   $('#reset-scenario').onclick = () => {
     state.scenario = null;
     performanceView();
   };
   if (!m.trained) {
-    const quality = $('.scenario-grid article:last-child .table-wrap');
-    quality.previousElementSibling.previousElementSibling.hidden = true;
-    quality.previousElementSibling.hidden = true;
-    quality.hidden = true;
+    $('.model-check').hidden = true;
   }
   document.querySelectorAll('[data-scenario]').forEach((el) =>
     el.addEventListener('input', () => {
@@ -409,7 +418,7 @@ function openings() {
   const select = (id, label, items) =>
     `<select id="${id}" aria-label="${esc(t(label))}">${items.map(([value, text]) => `<option value="${value}">${text}</option>`).join('')}</select>`;
   $('#tab-content').innerHTML =
-    `<div class="section-title"><h2>${t('openings.title')}</h2><p>${t('openings.subtitle')}</p></div><article class="card"><div class="card-head"><div><h3>${t('openings.card')}</h3><p class="card-sub">${t('openings.cardSub')}</p></div><span class="pill">${t('common.openings', { count: (r.openings || []).length })}</span></div><div class="controls"><input id="opening-filter" type="search" placeholder="${esc(t('openings.search'))}" value="${esc(state.openingFilter)}" aria-label="${esc(t('openings.searchLabel'))}">${select('opening-color', 'openings.color', ['all', 'white', 'black'].map((c) => [c, t('color.' + c)]))}${select('opening-min', 'openings.min', [[0, t('openings.any')], ...[5, 10, 20].map((n) => [n, t('openings.plus', { n })])])}${select('opening-sort', 'openings.sort', ['n', 'winRate', 'delta', 'name'].map((k) => [k, t('openings.sort.' + k)]))}</div><div id="opening-table"></div><p class="table-note">${t('openings.note')}${r.openingsUnknown ? ' ' + t('openings.unknown', { n: r.openingsUnknown }) : ''}</p></article>`;
+    `<div class="section-title"><h2>${t('openings.title')}</h2><p>${speedName(state.speed)} · ${t('openings.subtitle')}</p></div>${sharesCard(r)}<article class="card"><div class="card-head"><div><h3>${t('openings.card')}</h3><p class="card-sub">${t('openings.cardSub')}</p></div><span class="pill" id="opening-count"></span></div><div class="controls"><input id="opening-filter" type="search" placeholder="${esc(t('openings.search'))}" value="${esc(state.openingFilter)}" aria-label="${esc(t('openings.searchLabel'))}">${select('opening-color', 'openings.color', ['all', 'white', 'black'].map((c) => [c, t('color.' + c)]))}${select('opening-min', 'openings.min', [[0, t('openings.any')], ...[5, 10, 20].map((n) => [n, t('openings.plus', { n })])])}${select('opening-sort', 'openings.sort', ['n', 'score', 'gap', 'name'].map((k) => [k, t('openings.sort.' + k)]))}</div><div id="opening-table"></div>${r.openingsUnknown ? `<p class="table-note">${t('openings.unknown', { n: r.openingsUnknown })}</p>` : ''}${explain('common.how', t('openings.method'), t('openings.note'))}</article>`;
   $('#opening-sort').value = state.openingSort;
   $('#opening-color').value = state.openingColor;
   $('#opening-min').value = String(state.openingMin);
@@ -437,9 +446,11 @@ function openingTable() {
       ? openingName(a.name).localeCompare(openingName(b.name), locale())
       : (b[state.openingSort] ?? -Infinity) - (a[state.openingSort] ?? -Infinity),
   );
-  const head = ['openings.name', 'openings.colorColumn', 'time.games', 'time.wins', 'time.expected', 'time.interval', 'openings.delta'];
+  const head = ['openings.name', 'openings.colorColumn', 'time.games', 'openings.wdl', 'record.score', 'time.expected', 'openings.gap', 'openings.opponent', 'openings.verdict'];
+  $('#opening-count').textContent = t('common.openings', { count: a.length });
+  const row = (x, i) => `<tr${x.n < LOW_SAMPLE ? ' class="low-n"' : ''}><td class="wrap"><strong>${esc(openingName(x.name) || t('openings.unnamed'))}</strong> <span class="muted">${esc(x.eco || '')}</span></td><td>${t('color.' + x.color)}</td><td>${num(x.n)} <span class="muted">${pct(x.share)}</span></td><td>${x.wins}/${x.draws}/${x.losses}</td><td>${pct(x.score)}</td><td>${pct(x.expectedScore)}</td><td class="${VERDICT_TONE[x.verdict] || ''}">${points(x.gap)}</td><td>${num(x.avgOpponent == null ? null : Math.round(x.avgOpponent))}</td><td class="wrap ${VERDICT_TONE[x.verdict] || 'muted'}">${x.verdict ? t('verdict.' + x.verdict) : '—'}</td><td><button class="text-button opening-detail" data-index="${i}" type="button" aria-expanded="false">${t('openings.gamesButton')}</button></td></tr>`;
   $('#opening-table').innerHTML =
-    `<div class="table-wrap"><table><thead><tr>${head.map((k) => `<th>${t(k)}</th>`).join('')}<th></th></tr></thead><tbody>${a.map((x, i) => `<tr><td><strong>${esc(openingName(x.name) || t('openings.unnamed'))}</strong> <span class="muted">${esc(x.eco || '')}</span></td><td>${t('color.' + x.color)}</td><td>${num(x.n)}</td><td>${pct(x.winRate)}</td><td>${pct(x.expected)}</td><td class="muted">${pct(x.low)} – ${pct(x.high)}</td><td class="${x.delta >= 0 ? 'positive' : 'negative'}">${x.delta == null ? '—' : t('openings.pp', { v: signed(Math.round(x.delta * 1000) / 10) })}</td><td><button class="text-button opening-detail" data-index="${i}" type="button" aria-expanded="false">${t('openings.gamesButton')}</button></td></tr>`).join('') || `<tr><td colspan="8">${t('openings.nothing')}</td></tr>`}</tbody></table></div><div id="opening-detail"></div>`;
+    `<div class="table-wrap"><table class="compact"><thead><tr>${head.map((k) => `<th>${t(k)}</th>`).join('')}<th></th></tr></thead><tbody>${a.map(row).join('') || `<tr><td colspan="10">${t('openings.nothing')}</td></tr>`}</tbody></table></div><div id="opening-detail"></div>`;
   const toggle = (button, x) => {
     const wasOpen = button.getAttribute('aria-expanded') === 'true';
     document.querySelectorAll('.opening-expanded').forEach((el) => el.remove());
@@ -453,7 +464,7 @@ function openingTable() {
       .join(' &nbsp; ');
     button.closest('tr').insertAdjacentHTML(
       'afterend',
-      `<tr class="opening-expanded"><td colspan="8"><div class="insight"><strong>${esc(t('openings.gamesTitle', { name: openingName(x.name) }))}</strong>${links || t('openings.noLinks')}${(x.ids || []).length > 30 ? ' · ' + t('openings.first30') : ''}</div></td></tr>`,
+      `<tr class="opening-expanded"><td colspan="10"><div class="insight"><strong>${esc(t('openings.gamesTitle', { name: openingName(x.name) }))}</strong>${links || t('openings.noLinks')}${(x.ids || []).length > 30 ? ' · ' + t('openings.first30') : ''}</div></td></tr>`,
     );
   };
   document.querySelectorAll('.opening-detail').forEach((button) => {
@@ -479,7 +490,7 @@ async function setData(data, request, keep = false) {
     analysis = await report('analyze', dataset, { speed });
   }
   // Prepare the open tab first, so a new batch does not flash a spinner.
-  if (keep && state.tab === 'dna' && dataset)
+  if (keep && (state.tab === 'dna' || (state.tab === 'overview' && isSimple())) && dataset)
     await report('dna', dataset, { window: viewState.dnaWindow, speed: viewState.dnaSpeed || null }).catch(() => {});
   if (request !== state.request) return;
   state.prediction++;
@@ -688,12 +699,18 @@ $('#import-form').addEventListener('submit', async (e) => {
     if (request === state.request) feedback(() => errorText(err), true);
   }
 });
+function paintOptions() {
+  const chosen = (id) => $(id).selectedOptions[0]?.textContent || '';
+  $('#options-summary').textContent = `${chosen('#speed')} · ${chosen('#max')}`;
+}
+for (const id of ['#speed', '#max']) $(id).addEventListener('change', paintOptions);
 function paintFileName() {
   $('#file-name').textContent = $('#file').files[0]?.name || t('import.choose');
 }
 function paintLanguage() {
   translatePage();
   paintFileName();
+  paintOptions();
   document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === language)));
 }
 // Switching redraws what is on screen from data already in memory: no reload, no new download.
@@ -710,8 +727,36 @@ document.querySelectorAll('[data-lang]').forEach(
     }),
 );
 paintLanguage();
+$('#clear-cache').onclick = async () => {
+  if ($('#search-button').disabled) {
+    $('#cache-status').textContent = t('cache.busy');
+    return;
+  }
+  try {
+    await clearSavedGames();
+    $('#cache-status').textContent = t('cache.cleared');
+  } catch {
+    $('#cache-status').textContent = t('cache.failed');
+  }
+};
+backend().then((server) => ($('#cache-note').hidden = server || !gameCache.available())).catch(() => {});
 (async () => {
   const request = ++state.request;
   await setData(SAMPLE_DATA, request);
   if (request === state.request && !$('#username').value) $('#username').value = SAMPLE_DATA.profile.username;
+})();
+
+(() => {
+  const button = document.getElementById('theme-toggle');
+  const apply = (light) => {
+    document.documentElement.dataset.theme = light ? 'light' : 'dark';
+    button.setAttribute('aria-pressed', String(light));
+    document.querySelector('meta[name="theme-color"]').content = light ? '#f7f7f4' : '#0d0f12';
+  };
+  apply(document.documentElement.dataset.theme === 'light');
+  button.addEventListener('click', () => {
+    const light = document.documentElement.dataset.theme !== 'light';
+    apply(light);
+    try { localStorage.setItem('lda-theme', light ? 'light' : 'dark'); } catch (e) {}
+  });
 })();

@@ -4,6 +4,7 @@ from collections import Counter, deque
 from math import sqrt
 from statistics import fmean, median
 
+from . import insights
 from .forecast import expected_win, fit_model, predict, prepare_split
 from .schema import COLORS, POINTS, mapping, number, select_games
 
@@ -350,9 +351,11 @@ def analyze(games, username, speed=None):
         history=history, colors=colors, hours=[_row(group, hour=hour) for hour, group in enumerate(hours)],
         opponents=[_row(group, key=key) for group, key in zip(opponents, ("weaker", "equal", "stronger"))],
         sessions=sessions, recent=recent, style=style, streaks=streaks, breaks=breaks,
-        openings=_openings(selected),
+        openings=insights.assess_openings(_openings(selected), selected),
         openingsUnknown=sum(not game.opening for game in selected), timeManagement=time, comebacks=comebacks,
         model=fit_model(selected, contexts, defaults),
+        speedSummary=insights.speed_summary(select_games(games, username, all_speeds=True)),
+        **insights.build(selected, contexts),
     )
     return summary
 

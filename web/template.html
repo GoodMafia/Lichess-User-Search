@@ -3,7 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#0c0e15" />
+    <meta name="theme-color" content="#0d0f12" />
+    <script>try{if(localStorage.getItem("lda-theme")==="light")document.documentElement.dataset.theme="light"}catch(e){}</script>
     <meta name="description" content="Interactive analysis of Lichess chess games" />
     <title>Lichess Data Analyzer — chess performance intelligence</title>
     <style>/*STYLES*/</style>
@@ -46,6 +47,7 @@
             <path d="M12 15V3m-4 4 4-4 4 4M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" /></svg
           ><span data-i18n="header.upload">Upload file</span>
         </button>
+        <button type="button" class="text-button" id="theme-toggle" aria-pressed="false" data-i18n-aria="header.theme" aria-label="Light theme"><span aria-hidden="true">◐</span></button>
         <div class="lang-switch" role="group" aria-label="Interface language" data-i18n-aria="header.language">
           <button type="button" data-lang="en" aria-pressed="true" lang="en">EN</button>
           <button type="button" data-lang="ru" aria-pressed="false" lang="ru">RU</button>
@@ -55,6 +57,7 @@
     <main class="shell">
       <h1 class="sr-only" data-i18n="app.h1">Lichess chess game analytics</h1>
       <section class="search-panel" aria-label="Choose a player" data-i18n-aria="search.region">
+        <div class="welcome"><h2 data-i18n="welcome.title">Understand your chess in a minute</h2><p data-i18n="welcome.text">Your style, your openings, how you play after losses and how you use the clock. Free, from your public Lichess games.</p></div>
         <form id="search-form" class="search-form">
           <label class="search-box"
             ><svg viewBox="0 0 24 24" aria-hidden="true">
@@ -69,25 +72,29 @@
               autocomplete="off"
               maxlength="30"
               required /></label
-          ><label class="select-wrap"
+          ><button class="primary" id="search-button" type="submit" data-i18n="search.submit">Analyze</button>
+          <details class="options"><summary><span data-i18n="options.title">Settings</span> <span class="muted" id="options-summary"></span></summary><div class="options-row"><label class="select-wrap"
             ><span class="sr-only" data-i18n="search.speed">Time control</span
             ><select id="speed">
               <option value="all" data-i18n="speed.all.option">All time controls</option>
               <option value="blitz" data-i18n="speed.blitz">Blitz</option>
               <option value="rapid" data-i18n="speed.rapid">Rapid</option>
               <option value="bullet" data-i18n="speed.bullet">Bullet</option>
+              <option value="ultraBullet" data-i18n="speed.ultraBullet">UltraBullet</option>
               <option value="classical" data-i18n="speed.classical">Classical</option>
             </select></label
           ><label class="select-wrap games-select"
             ><span class="sr-only" data-i18n="search.count">Number of games</span
             ><select id="max">
               <option value="100" data-i18n="search.games" data-count="100">100 games</option>
-              <option value="300" data-i18n="search.games" data-count="300">300 games</option>
-              <option value="500" selected data-i18n="search.games" data-count="500">500 games</option>
+              <option value="300" selected data-i18n="search.games" data-count="300">300 games</option>
+              <option value="500" data-i18n="search.games" data-count="500">500 games</option>
               <option value="1000" data-i18n="search.games" data-count="1000">1000 games</option>
               <option value="5000" data-i18n="search.games" data-count="5000">5000 games</option>
             </select></label
-          ><button class="primary" id="search-button" type="submit" data-i18n="search.submit">Analyze</button>
+          ></div>
+  <p class="search-hint" id="cache-note" hidden><span data-i18n="cache.note">Loaded games are saved in this browser, so the next visit downloads only new ones.</span> <button type="button" class="text-button" id="clear-cache" data-i18n="cache.clear">Clear saved games</button> <span id="cache-status" role="status"></span></p>
+  </details>
         </form>
         <form id="import-form" class="import-form" hidden>
           <div>

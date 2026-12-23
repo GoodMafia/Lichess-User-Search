@@ -66,6 +66,7 @@ function stopWorker(code) {
   worker = null;
   players.clear();
   reports.clear();
+  restored.clear();
   for (const task of tasks.values()) {
     clearTimeout(task.timer);
     task.reject(fail(code));
@@ -143,15 +144,19 @@ function lichessTurn(task, signal) {
   return Promise.race([run, aborted]);
 }
 
-let retryAt = 0;
+let retryAt = 0,
+  limited = 0; // 429 answers in a row
 async function request(url, signal, type, notFound) {
   const wait = () => fail('rateLimit', { seconds: Math.ceil((retryAt - Date.now()) / 1000) });
   if (Date.now() < retryAt) throw wait();
   const response = await fetch(url, { headers: { Accept: type }, signal, credentials: 'omit' });
   if (response.status === 429) {
-    retryAt = Date.now() + 60_000;
+    // Lichess asks for a full minute. Retry-After is usually hidden from other origins.
+    const asked = Number(response.headers.get('Retry-After')) || 0;
+    retryAt = Date.now() + Math.max(asked, 60 * 2 ** Math.min(limited++, 2)) * 1000;
     throw wait();
   }
+  limited = 0;
   if (response.status === 404) throw fail(notFound);
   if (!response.ok) throw fail('unavailable');
   return response;
@@ -315,6 +320,27 @@ async function serverStep(username, speed, max, signal, onProgress) {
 }
 
 const profiles = new Map();
+// Players whose saved games the current worker already holds (name → promise).
+const restored = new Map();
+
+function restore(id) {
+  if (!restored.has(id)) {
+    const task = gameCache
+      .load(id)
+      .then((saved) => saved && dispatch('restore', [id, saved.games, saved.segments]))
+      .catch((error) => console.warn('saved games were not restored', error));
+    restored.set(id, task);
+  }
+  return restored.get(id);
+}
+
+async function clearSavedGames() {
+  await gameCache.clear();
+  if (worker) await dispatch('forget', []);
+  restored.clear();
+  players.clear();
+  profiles.clear();
+}
 
 const browserStep = (username, speed, max, signal, onProgress) =>
   lichessTurn(() => fetchFromLichess(username, speed, max, signal, onProgress), signal);
@@ -344,6 +370,8 @@ async function fetchFromLichess(username, speed, max, signal, onProgress) {
       if (!found.username) throw fail('badProfile');
       profiles.set(id, (profile = found));
     }
+    await restore(id);
+    signal?.throwIfAborted();
     const before = await dispatch('plan', [key, id, speed, max]);
     if (!before.request) return shape(before);
     const query = new URLSearchParams({
@@ -359,7 +387,12 @@ async function fetchFromLichess(username, speed, max, signal, onProgress) {
     });
     for (const [name, value] of Object.entries(before.request)) query.set(name, String(value));
     const read = { text: '' };
-    const save = (clean) => dispatch('ingest', [key, id, speed, max, before.request, read.text, clean]);
+    const save = async (clean) => {
+      const state = await dispatch('ingest', [key, id, speed, max, before.request, read.text, clean]);
+      const text = clean ? read.text : read.text.slice(0, read.text.lastIndexOf('\n') + 1);
+      await gameCache.save(id, speed, text, state.segments);
+      return state;
+    };
     try {
       guard.kick();
       const res = await request(

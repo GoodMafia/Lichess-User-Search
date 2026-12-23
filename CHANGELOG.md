@@ -1,5 +1,37 @@
 # Changelog
 
+## [1.1.0]
+
+### Community UX
+- Simple (default) and Advanced views, switched instantly and remembered.
+- Plain-language versions of all seven tabs; the detailed tables and method notes stay in Advanced.
+- First screen: short description, username and Analyze; other settings are folded.
+- Loading shows three steps: loading games, analyzing, results ready.
+- Redrawn Wrapped and Chess DNA PNG cards with larger figures.
+- Plainer RU/EN wording; Russian addresses the reader as "ты".
+
+### Added
+- Opening weakness detector: score against rating expectation, compared with the same color and time control, with sample-size and multiple-testing rules. Top 5 openings and "other" per color.
+- Results after 1, 2 and 3+ losses within a session; session length, rating change and streaks.
+- Time management: average time left, losses on time, time per move by move number, results by exact time control.
+- Short insights on Overview with expandable explanations.
+- Static hosting: loaded games are saved in IndexedDB, with a button to clear them.
+- UltraBullet in the search form and the profile rating list.
+
+### Changed
+- The default sample is 300 games (was 500).
+- Model check and method notes are collapsed; warnings stay visible.
+- After HTTP 429 the browser honours `Retry-After` when readable and waits longer on repeats.
+
+### Fixed
+- Popovers could leave the window when there was no room on either side.
+- Russian number agreement in several sentences; "-0" in tables.
+- The selected tab stays visible after a window resize.
+- Results from fewer than 10 games are grayed out.
+- The opening counter follows the filters; Chess DNA says when its time-control filter differs from the profile card.
+
+The bundled example keeps its 1.0.0 statistics.
+
 ## [1.0.1]
 
 ### Fixed

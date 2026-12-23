@@ -62,7 +62,9 @@ function matchNotes(m, report, speed) {
   if (report.largeGap) warnings.push(t('matchup.warnGap', { gap: m.largeGap }));
   return (
     (warnings.length ? `<div class="notice warn mu-warn"><ul>${warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : '') +
-    `<ul class="mu-basis">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`
+    (isSimple()
+      ? `<details class="explain"><summary>${t('matchup.based')}</summary><ul class="mu-basis">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></details>`
+      : `<ul class="mu-basis">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`)
   );
 }
 
@@ -100,11 +102,12 @@ function drawMatchup(slot, m, compareSpeed) {
   const [a, b] = report.players;
   const field = (id, label, items, selected) =>
     `<label class="mu-field"><span>${esc(label)}</span><select id="${id}">${options(items, selected)}</select></label>`;
-  slot.innerHTML = `<article class="card matchup gap"><div class="hero-top"><h3>${t('matchup.title')}</h3><span class="profile-badge">${t('matchup.badge')}</span></div>
+  slot.innerHTML = `<article class="card matchup gap"><div class="hero-top"><h3>${t('matchup.title')}</h3><span class="profile-badge">${t(isSimple() ? 'matchup.simpleBadge' : 'matchup.badge')}</span></div>
     <div class="mu-players">${matchPlayer(a, 'a', speed)}<span class="mu-vs" aria-hidden="true">vs</span>${matchPlayer(b, 'b', speed)}</div>
     <div class="mu-settings">${field('mu-speed', t('search.speed'), MATCH_SPEEDS.map((s) => [s, speedName(s)]), speed)}${field('mu-color', t('matchup.color', { name: a.username }), ['white', 'black', 'random'].map((c) => [c, t('matchup.color.' + c)]), settings.color)}${field('mu-format', t('matchup.format'), m.formats.map((n) => [n, t('common.games', { count: n })]), settings.format)}</div>
     <div class="mu-result" aria-live="polite">${matchOutcome(report, settings)}</div>
     ${report.results ? matchNotes(m, report, speed) : ''}
+    ${isSimple() ? `<p class="table-note">${t('matchup.simpleNote')}</p>` : ''}
     <details class="mu-method"><summary>${t('matchup.how')}</summary><p>${t('matchup.how.elo')}</p><code>E(A) = 1 / (1 + 10^((R_B − R_A) / 400))</code><p>${t('matchup.how.draw')}</p><p>${t('matchup.how.series')}</p><p>${t('matchup.how.limits')}</p></details></article>`;
   for (const [id, key] of [['mu-speed', 'speed'], ['mu-color', 'color'], ['mu-format', 'format']])
     slot.querySelector('#' + id).onchange = (event) => {

@@ -255,7 +255,10 @@ function drawDna(d) {
     <div class="below-grid"><article class="card"><h3>${t('dna.preferences')}</h3>${simpleTable(recordHead(), recordRows(prefs))}</article>
     <article class="card"><h3>${t('dna.progression')}</h3>${simpleTable([t('search.speed'), t('record.games'), t('dna.from'), t('dna.to'), t('dna.change'), t('dna.trend')], d.progression.map((p) => `<tr><td>${esc(speedName(p.speed))}</td><td>${num(p.n)}</td><td>${num(p.start)}</td><td>${num(p.end)}</td><td>${signed(p.change)}</td><td>${signed(p.per100)}</td></tr>`).join(''))}<p class="table-note">${t('dna.trendNote')}</p></article></div>`;
   }
-  $('#tab-content').innerHTML = controls + body;
+  const note = !viewState.dnaSpeed && datasetSpeeds().length > 1 ? `<p class="table-note">${t('dna.ownFilter')}</p>` : '';
+  if (isSimple() && d.enough) body = simpleDnaBody(d);
+  $('#tab-content').innerHTML = controls + (isSimple() ? '' : note) + body;
+  bindSimple($('#tab-content'));
   $('#dna-window').onchange = (e) => {
     viewState.dnaWindow = Number(e.target.value);
     dnaView();
@@ -284,11 +287,14 @@ function drawDna(d) {
           speed: viewState.dnaSpeed ? speedName(viewState.dnaSpeed) : t('speed.all.inline'),
         }),
         badge: t('dna.badge'),
-        sections: ['style', 'performance'].map((key) => ({
+        sections: (isSimple() ? ['style'] : ['style', 'performance']).map((key) => ({
           title: t(`dna.group.${key}`),
-          bars: d.metrics.filter((m) => m.group === key).map(cardMetric),
+          bars: isSimple()
+            ? styleTraits(d).map((m) => ({ label: t('metric.' + m.key), sub: '', value: m.value, text: t('level.style.' + styleLevel(m.value)) }))
+            : d.metrics.filter((m) => m.group === key).map(cardMetric),
         })),
-        note: t('card.dnaNote', { record: `${d.record.wins} / ${d.record.draws} / ${d.record.losses}` }),
+        large: isSimple(),
+        note: isSimple() ? t('card.dnaSimpleNote') : t('card.dnaNote', { record: `${d.record.wins} / ${d.record.draws} / ${d.record.losses}` }),
       },
       `chess-dna-${state.dataset.username}.png`,
     );
@@ -359,26 +365,30 @@ function drawWrapped(w) {
     <article class="card"><h3>${t('wrapped.openings')}</h3>${simpleTable([t('openings.colorColumn'), t('openings.name'), t('record.games')], ['white', 'black'].flatMap((color) => w.openings[color].map((o) => `<tr><td>${t('color.' + color)}</td><td class="wrap">${esc(openingName(o.name))}</td><td>${num(o.n)}</td></tr>`)).join(''))}</article></div>
     <article class="card gap"><h3>${t('wrapped.ratings')}</h3>${simpleTable([t('search.speed'), t('dna.from'), t('dna.to'), t('dna.change'), t('wrapped.peak'), t('wrapped.historyColumn')], Object.entries(w.ratings).map(([s, r]) => `<tr><td>${esc(speedName(s))}</td><td>${num(r.start)}</td><td>${num(r.end)}</td><td>${signed(r.change)}</td><td>${num(r.peak)}</td><td>${sparkline(r.history.map((p) => p.rating))}</td></tr>`).join(''))}</article>
     <article class="card gap"><h3>${t('wrapped.monthly')}</h3>${simpleTable(recordHead(), recordRows(w.monthly.map((m) => [monthName(m.month), m])))}</article>`;
+    if (isSimple())
+      body = `<article class="card hero"><span class="eyebrow">LICHESS WRAPPED · ${esc(periodLabel(w.period).toLocaleUpperCase(locale()))}</span><h2>${t('wrapped.played', { count: w.n })}</h2><p>${date(w.first)} – ${date(w.last)}</p>${shareButtons()}</article>
+      <div class="kpi-grid gap">${tile(t('wrapped.time'), measured, w.time.measured < w.n ? t('wrapped.measured', { m: w.time.measured, n: w.n }) : '')}${tile(t('wrapped.favorite'), w.favoriteControl?.label || '—')}${tile(t('wrapped.streak'), num(w.winStreak.length))}${tile(t('wrapped.bestMonth'), best)}${tile(t('wrapped.winWhite'), pct(w.colors.white.winRate), gameCount(w.colors.white.n))}${tile(t('wrapped.winBlack'), pct(w.colors.black.winRate), gameCount(w.colors.black.n))}</div>
+      <div class="below-grid"><article class="card"><h3>${t('wrapped.openings')}</h3><div class="mini-list">${['white', 'black'].flatMap((color) => w.openings[color].slice(0, 2).map((o) => `<div class="mini-row"><span class="label">${esc(openingName(o.name))} <span class="muted">${t('color.' + color)}</span></span><strong>${gameCount(o.n)}</strong></div>`)).join('')}</div></article><article class="card"><h3>${t('wrapped.achievements')}</h3><div class="mini-list">${w.achievements.slice(0, 4).map(achievement).join('')}</div></article></div>
+      <div class="more-row">${goButton('wrapped:advanced', 'simple.allNumbers', 'primary')}</div>`;
     card = {
       kicker: 'Lichess Wrapped',
       title: periodLabel(w.period),
       subtitle: `${state.dataset.username}${complete ? '' : ' · ' + t('wrapped.partialSample')}`,
+      hero: [num(w.n), t('card.gamesPlayed', { count: w.n })],
       stats: [
-        [t('record.games'), num(w.n)],
-        [t('wrapped.time'), measured],
-        [t('wrapped.favorite'), w.favoriteControl?.label || '—'],
-        [t('wrapped.streak'), num(w.winStreak.length)],
         [t('wrapped.winWhite'), pct(w.colors.white.winRate)],
         [t('wrapped.winBlack'), pct(w.colors.black.winRate)],
-        [t('wrapped.mostPlayed'), top ? openingName(top) : '—'],
+        [t('wrapped.streak'), num(w.winStreak.length)],
+        [t('wrapped.time'), measured],
+        [t('wrapped.favorite'), w.favoriteControl?.label || '—'],
         [t('wrapped.bestMonth'), best],
-        [t('wrapped.longest'), longest],
-        [t('wrapped.activeDays'), num(w.achievements[0].value)],
       ],
+      banner: top ? [t('wrapped.mostPlayed'), openingName(top)] : null,
       note: t('wrapped.cardNote', { from: date(w.first), to: date(w.last) }) + (w.time.measured < w.n ? ' · ' + t('wrapped.cardMeasured', { n: w.time.measured }) : ''),
     };
   }
   $('#tab-content').innerHTML = controls + body;
+  bindSimple($('#tab-content'));
   $('#period').onchange = (e) => {
     viewState.period = e.target.value;
     wrappedView();
@@ -392,7 +402,7 @@ function sparkline(values) {
   const lo = Math.min(...values),
     span = Math.max(...values) - lo || 1;
   const points = values.map((v, i) => `${((i / (values.length - 1)) * 140).toFixed(1)},${(28 - ((v - lo) / span) * 26).toFixed(1)}`);
-  return `<svg class="spark" viewBox="0 0 140 30" aria-hidden="true"><polyline points="${points.join(' ')}" fill="none" stroke="#9d90ff" stroke-width="2"/></svg>`;
+  return `<svg class="spark" viewBox="0 0 140 30" aria-hidden="true"><polyline points="${points.join(' ')}" fill="none" style="stroke:var(--accent-text)" stroke-width="2"/></svg>`;
 }
 
 function compareView() {
@@ -429,7 +439,7 @@ function paintComparison() {
       job.pending = false;
       paintComparison();
     };
-  } else if (job.result) drawComparison(job.result);
+  } else if (job.result) (isSimple() && job.result.data.sampleSize ? simpleComparison : drawComparison)(job.result);
   else if (job.error === 'same') slot.innerHTML = `<div class="card empty">${t('compare.same')}</div>`;
   else if (job.error) slot.innerHTML = `<div class="card empty"><strong>${t('compare.failed')}</strong>${esc(errorText(job.error))}</div>`;
   else slot.innerHTML = `<div class="card empty">${t('status.cancelled')}</div>`;
@@ -477,7 +487,7 @@ async function runComparison() {
     const profiles = { a: mine.profile?.perfs || {}, b: rivalData.profile?.perfs || {} };
     const data = await report('compare', mine.dataset, { speed: speed || null, window: window_, profiles }, theirs);
     const table = await crosstable(me, theirs.username).catch(() => null);
-    job.result = { data, table, speed };
+    job.result = { data, table, speed, datasets: [mine.dataset, theirs] };
   } catch (error) {
     if (!controller.signal.aborted) job.error = error;
   }
