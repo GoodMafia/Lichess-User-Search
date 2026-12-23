@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.2.0] - Development preview
+
+### Added
+- Opponent Scout: openings, first moves, results by color, recent games and style of one opponent, with links to example games. Works from its own tab, from the first screen, or from a `?scout=NAME` link.
+
+### Changed
+- All tabs are visible on phones; "Performance" is now "Results"; the Analyze button is solid; the search field no longer holds the example's username.
+- Simple view: fewer empty or repeated cards, small samples marked, numbers behind a fold, expected points explained.
+
+No formulas of earlier reports changed and no dependencies were added.
+
+## [1.1.1] - Community Sharing Update
+
+### Added
+- Player links (`?user=NAME`, optional `speed` and `tab`) and comparison links (`?compare=A,B`). A link fills in the names and waits for a button press before anything is requested from Lichess.
+- Chess DNA challenge: a `?compare=NAME` link asks a friend for their username and shows both styles side by side. No winner is declared.
+- Copy link and Share buttons on the overview, Chess DNA and comparison views.
+
+### Changed
+- The redirect from the site root keeps the query string.
+
+Links open a new analysis; they are not saved copies of earlier results. No formulas changed and no dependencies were added.
+
 ## [1.1.0]
 
 ### Community UX

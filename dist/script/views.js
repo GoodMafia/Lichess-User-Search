@@ -257,8 +257,21 @@ function drawDna(d) {
   }
   const note = !viewState.dnaSpeed && datasetSpeeds().length > 1 ? `<p class="table-note">${t('dna.ownFilter')}</p>` : '';
   if (isSimple() && d.enough) body = simpleDnaBody(d);
-  $('#tab-content').innerHTML = controls + (isSimple() ? '' : note) + body;
+  // Imported files may not belong to a Lichess account, so they get no links.
+  const linkable = d.enough && state.dataset.origin !== 'file';
+  const challenge = linkable
+    ? linkBox(t('link.dnaTitle'), t('link.dnaNote'), `<button type="button" class="secondary" data-link="friend">${t('link.friend')}</button>`)
+    : '';
+  $('#tab-content').innerHTML = controls + (isSimple() ? '' : note) + body + (challenge && `<article class="card gap">${challenge}</article>`);
   bindSimple($('#tab-content'));
+  if (linkable) {
+    bindLinkBox($('#tab-content'), buildLink({ compare: [state.dataset.username], speed: viewState.dnaSpeed }), t('link.dnaTitle'));
+    $('[data-link="friend"]').onclick = () => {
+      state.tab = 'compare';
+      render();
+      $('#rival')?.focus();
+    };
+  }
   $('#dna-window').onchange = (e) => {
     viewState.dnaWindow = Number(e.target.value);
     dnaView();
@@ -425,7 +438,10 @@ function paintComparison() {
   const slot = $('#comparison'),
     job = viewState.comparison;
   if (!slot || state.tab !== 'compare') return;
-  if (!job || job.owner?.username !== state.dataset?.username) slot.innerHTML = '';
+  if (!job || job.owner?.username !== state.dataset?.username) {
+    slot.innerHTML = `<div class="card empty"><p>${t('compare.intro')}</p><button type="button" class="secondary" id="to-scout">${t('compare.toScout')}</button></div>`;
+    $('#to-scout').onclick = () => showScout();
+  }
   else if (job.pending) {
     const p = job.progress;
     const step = !p
@@ -536,6 +552,10 @@ function drawComparison({ data, table, speed }) {
   <article class="card gap">${table3(rows)}<p class="table-note">${t('compare.note')}</p></article>
   <div class="below-grid"><article class="card"><h3>${t('compare.bySpeed')}</h3>${table3(modeRows)}</article><article class="card"><h3>${t('compare.h2h')}</h3><div class="mini-list"><div class="mini-row"><span class="label">${t('compare.allTime')}</span><strong>${total}</strong></div><div class="mini-row"><span class="label">${t('compare.meetings')}</span><strong>${num(h.n)}</strong></div>${h.n ? `<div class="mini-row"><span class="label">${esc(t('compare.record', { name: a.username }))}</span><strong>${h.wins} / ${h.draws} / ${h.losses}</strong></div>` : ''}</div></article></div>
   <div class="below-grid">${[a, b].map((p) => `<article class="card"><h3>${esc(t('compare.repertoire', { name: p.username }))}</h3><p class="card-sub">${t('compare.asWhite')}</p><div class="mini-list">${openingList(p, 'white')}</div><p class="card-sub">${t('compare.asBlack')}</p><div class="mini-list">${openingList(p, 'black')}</div></article>`).join('')}</div>`;
+  if (state.dataset.origin !== 'file') {
+    slot.insertAdjacentHTML('beforeend', `<article class="card gap">${linkBox(t('link.shareCompare'), t('link.compareShareNote'))}</article>`);
+    bindLinkBox(slot, buildLink({ compare: [a.username, b.username], speed }), `${a.username} vs ${b.username}`);
+  }
   drawMatchup($('#matchup'), data.matchup, speed);
   bindShare(
     slot,

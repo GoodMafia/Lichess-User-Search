@@ -3,6 +3,7 @@
 from .analytics import analyze
 from .compare import compare
 from .dna import chess_dna
+from .scout import scout
 from .schema import SPEEDS, AppError, validate_username
 from .wrapped import wrapped
 
@@ -24,6 +25,8 @@ def build_report(kind, games, username, options=None, other=None):
         return analyze(games, username, speed)
     if kind == "dna":
         return chess_dna(games, username, speed, _window(options.get("window")))
+    if kind == "scout":
+        return scout(games, username, speed, _window(options.get("window")))
     if kind == "wrapped":
         requested = options.get("requested")
         return wrapped(

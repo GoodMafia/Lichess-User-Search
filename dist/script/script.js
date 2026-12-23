@@ -128,7 +128,7 @@ function profileHTML() {
   const loaded = state.games.length ? ` · ${t('profile.loaded', { n: state.games.length })}` : '';
   return `<div class="profile-card ${isSimple() ? 'compact' : ''}"><div class="avatar">${knight}</div><div class="profile-main"><div class="profile-name">${p.title ? `<span class="title-badge">${esc(p.title)}</span>` : ''}<h2>${esc(p.username || p.id || t('profile.player'))}</h2>${p.username ? `<a href="https://lichess.org/@/${encodeURIComponent(p.username)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t('profile.link'))}">↗</a>` : ''}<span class="badge">${esc(sourceLabel(state.source || 'Lichess'))}</span></div><div class="profile-sub">${mode}<span id="mode-status" role="status">${modeStatus(busy)}</span> · ${analyzed}${loaded}${p.createdAt ? ` · ${t('profile.since', { date: date(p.createdAt) })}` : ''}</div></div><div class="profile-stats"><div class="profile-stat"><span>${t('profile.rating', { speed: speedName(state.speed) })}</span><strong>${num(perf.rating)}</strong></div><div class="profile-stat"><span>${t('profile.games')}</span><strong>${num(p.count?.all)}</strong></div><div class="profile-stat"><span>${t('profile.rated')}</span><strong>${num(p.count?.rated)}</strong></div></div><details class="profile-details"><summary>${t('profile.all')}</summary><div>${ratings.map(([label, value]) => `<span>${label}: <strong>${num(value)}</strong></span>`).join('')}${counts.map(([label, value]) => `<span>${label}: <strong>${num(value)}</strong></span>`).join('')}</div></details></div>`;
 }
-const tabs = ['overview', 'dna', 'performance', 'openings', 'time', 'compare', 'wrapped'];
+const tabs = ['overview', 'dna', 'performance', 'openings', 'time', 'compare', 'wrapped', 'scout'];
 const datasetSpeeds = () => {
   const counts = {};
   for (const g of state.games) if (g.speed) counts[g.speed] = (counts[g.speed] || 0) + 1;
@@ -145,6 +145,11 @@ function render() {
   // The welcome text is for a first visit; once your games are on screen it only takes room.
   $('.welcome').hidden = !!state.dataset;
   if (!state.profile) {
+    if (pendingLink) return paintInvite();
+    if (scoutState.open) {
+      $('#content').innerHTML = `<section id="tab-content"></section>`;
+      return scoutView();
+    }
     $('#content').innerHTML =
       `<div class="loading-card">${t('empty.start')}</div>`;
     return;
@@ -177,16 +182,17 @@ function render() {
     document.querySelector(`[data-tab="${state.tab}"]`).focus();
   };
   if ($('#mode')) $('#mode').onchange = (e) => switchMode(e.target.value);
-  if (!state.report || !state.games.length) {
+  if (state.tab !== 'scout' && (!state.report || !state.games.length)) {
     $('#tab-content').innerHTML =
       `<div class="card empty"><strong>${t('empty.title')}</strong>${t('empty.text')}</div>`;
     return;
   }
   state.view++;
-  const views = { overview, dna: dnaView, performance: performanceView, openings, time: streaks, compare: compareView, wrapped: wrappedView };
+  const views = { overview, dna: dnaView, performance: performanceView, openings, time: streaks, compare: compareView, wrapped: wrappedView, scout: scoutView };
   if (isSimple()) Object.assign(views, { overview: simpleOverview, performance: simplePerformance, openings: simpleOpenings, time: simpleTime });
   views[state.tab]();
   bindSimple($('#tab-content'));
+  if (state.tab === 'overview') addPlayerLink();
 }
 function kpi(label, value, sub, icon) {
   const icons = {
@@ -658,8 +664,14 @@ $('#search-form').addEventListener('submit', (e) => {
     feedback(() => t('status.shortName'), true);
     return;
   }
+  // An analysis of your own starts on the overview, not on the opponent's page.
+  if (!state.profile && state.tab === 'scout') {
+    state.tab = 'overview';
+    scoutState.open = false;
+  }
   runSearch(name, $('#speed').value, Number($('#max').value));
 });
+$('#open-scout').onclick = () => showScout();
 $('#import-toggle').onclick = () => {
   $('#import-form').hidden = !$('#import-form').hidden;
   $('#import-toggle').setAttribute('aria-expanded', String(!$('#import-form').hidden));
@@ -711,6 +723,7 @@ function paintLanguage() {
   translatePage();
   paintFileName();
   paintOptions();
+  paintInvite();
   document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === language)));
 }
 // Switching redraws what is on screen from data already in memory: no reload, no new download.
@@ -722,7 +735,7 @@ document.querySelectorAll('[data-lang]').forEach(
       content.style.minHeight = `${content.offsetHeight}px`; // keeps the scroll position
       paintLanguage();
       paintFeedback();
-      if (state.profile) render();
+      if (state.profile || scoutState.open) render();
       setTimeout(() => (content.style.minHeight = ''), 500);
     }),
 );
@@ -741,9 +754,18 @@ $('#clear-cache').onclick = async () => {
 };
 backend().then((server) => ($('#cache-note').hidden = server || !gameCache.available())).catch(() => {});
 (async () => {
+  const link = parseLink(location.search);
+  if (link && link.type !== 'invalid') {
+    pendingLink = link;
+    $('#username').value = link.user || link.a || '';
+    if ([...$('#speed').options].some((o) => o.value === link.speed)) $('#speed').value = link.speed;
+    paintOptions();
+    paintInvite();
+    return;
+  }
+  if (link) feedback(() => t('link.invalid'), true);
   const request = ++state.request;
   await setData(SAMPLE_DATA, request);
-  if (request === state.request && !$('#username').value) $('#username').value = SAMPLE_DATA.profile.username;
 })();
 
 (() => {

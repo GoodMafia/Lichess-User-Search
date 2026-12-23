@@ -1,25 +1,36 @@
 # Lichess Data Analyzer
 
-A web dashboard that turns a player's rated Lichess games into readable statistics, plus a small Python experiment on predicting blitz results.
+Turns a player's rated Lichess games into readable statistics: openings, results after losses, clock use and playing style.
 
-Version: v1.1.0 · Author: **Daniil Makagonov** · Project development started: October 18, 2026.
+**[Live demo](https://goodmafia.github.io/Lichess-User-Search/)** · Version 1.2.0 · Author: **Daniil Makagonov**
 
-The project grew out of [Lichess User Search](https://github.com/GoodMafia/Lichess-User-Search), a small profile search page first committed in August 2023. That earlier code remains in the repository history.
+![Overview page showing a saved example of a public account](docs/screenshot.jpg)
 
-Static version on GitHub Pages: <https://goodmafia.github.io/Lichess-User-Search/>
+The project grew out of Lichess User Search, a small profile search page I first committed in August 2023. That earlier code remains in the repository history.
 
 This is an independent project. It is not affiliated with or endorsed by Lichess.
 
-## Two levels of detail
+## Why I built this
 
-- **Simple** (default): the main numbers, short answers in plain words, one thing to work on when the games point to it.
-- **Advanced**: every metric, table, chart, interval, sample size and method note.
+I have played chess for several years. At first I only looked at rating,
+wins and losses, but these numbers did not explain how I actually played.
+I wanted to know why I did better in some openings, how my results changed
+after consecutive losses, and whether playing style could be described
+with data. I was learning Python and Data Science, so I combined the two.
 
-Switching is instant, downloads nothing and is remembered in the browser. The tables below describe what is available; several items appear only in Advanced.
+I built it for myself, then added a simpler view for players without a
+technical background. The most interesting part was turning raw games into
+conclusions without making misleading claims.
 
-## Themes
+## The hardest problem: loading many games
 
-Dark (default) and Light, switched in the top bar and remembered in the browser. PNG cards are always dark.
+Large downloads from Lichess failed. All games came in one long request and were saved only at the end, so a stall or timeout could lose everything. Now games load in batches of up to 250, each batch is saved at once, and loading resumes from where it stopped. Details: [docs/GAME_LOADING.md](docs/GAME_LOADING.md).
+
+## What surprised me
+
+I expected losing streaks to hurt my next games. After one loss I scored
+66.1% over 28 games, against 73.9% in the other 136. The gap matched my
+assumption, but the sample was too small to show that losses caused it.
 
 ## Features
 
@@ -27,10 +38,11 @@ Dark (default) and Light, switched in the top bar and remembered in the browser.
 | --- | --- |
 | **Overview** | Short insights (openings, losses, time control), profile, rating history, results by color, opponents and recent games |
 | **Chess DNA** | Playing-style and performance metrics with ⓘ explanations, a rule-based archetype, and findings marked as confirmed, preliminary or descriptive ([methodology](docs/CHESS_DNA_METHODOLOGY.md)) |
-| **Performance** | Results by time control, next-game outcome forecast and model comparison |
+| **Results** | Results by time control, next-game outcome forecast and model comparison |
 | **Openings** | Top openings by color, W/D/L, score against expectation and a cautious weakness detector ([rules](docs/ANALYTICS_V1_1.md)) |
 | **Time & Tilt** | Results after 1, 2 and 3+ losses, playing sessions, clock use by move number and exact time control, breaks, hours and saved games ([rules](docs/ANALYTICS_V1_1.md)) |
 | **Compare** | Two players over the same number of latest games, repertoire and head-to-head |
+| **Opponent** | Opponent Scout: one player's recent openings, first moves, results by color and style, with example games |
 | **Matchup Predictor** | Part of Compare: Elo expected score, win/draw/loss when a draw rate can be measured, matches of 1, 3, 5 or 10 games ([model](docs/MATCHUP_PREDICTOR.md)) |
 | **Wrapped** | Monthly, yearly or loaded-history recap |
 
@@ -42,6 +54,46 @@ Dark (default) and Light, switched in the top bar and remembered in the browser.
 - Batched loading of up to 5,000 games with progress, cancel and resume.
 
 The bundled example holds summary statistics only, so Chess DNA, Compare and Wrapped need a loaded player or file.
+
+## Research
+
+**Do recent performance and breaks improve outcome predictions after accounting for rating difference and piece color?**
+
+The experiment uses a sample of 614 rated blitz games of one public account (491 earlier games for training, 123 later games for testing) and compares logistic regression with Random Forest and CatBoost. In this sample, the recent-form features did not improve on the rating-and-color baseline. This is an exploratory result, not a general claim about chess. See [research/METHODS.md](research/METHODS.md).
+
+`research/profile.json` and `dist/data/sample.json` contain public Lichess data of the account `DrNykterstein`, including opponent usernames. The raw game archive is not included.
+
+## Development and contributions
+
+**Daniil Makagonov** is the author of the project. He:
+
+- initiated the project and defined its concept;
+- defined the functional requirements and priorities;
+- tested the application on real Lichess accounts;
+- found errors in game loading, localization and the display of statistics;
+- checked how the analytics metrics should be interpreted;
+- took part in discussing architectural decisions, including caching and loading large samples.
+
+AI-assisted coding tools were used for implementation and iterative improvement.
+
+## Two levels of detail
+
+- **Simple** (default): the main numbers, short answers in plain words, one thing to work on when the games point to it.
+- **Advanced**: every metric, table, chart, interval, sample size and method note.
+
+Switching is instant, downloads nothing and is remembered in the browser. The Features table lists what is available; several items appear only in Advanced.
+
+## Themes
+
+Dark (default) and Light, switched in the top bar and remembered in the browser. PNG cards are always dark.
+
+## Technologies
+
+- **Server:** Python 3.11+, FastAPI, Uvicorn, HTTPX, SQLite.
+- **Analytics:** standard library and [python-chess](https://github.com/niklasf/python-chess).
+- **Interface:** HTML, CSS and JavaScript without a framework; PNG cards are drawn on a canvas.
+- **External frontend components:** static mode downloads [Pyodide](https://pyodide.org) 0.28.0 from jsDelivr and installs python-chess 2.0.0 with `micropip`. The [Manrope](https://github.com/sharanda/manrope) font is bundled (`dist/fonts/OFL.txt`).
+- **Research only:** scikit-learn and CatBoost (`research/requirements.txt`).
 
 ## Architecture
 
@@ -72,14 +124,6 @@ FastAPI server (server/)              Web Worker + Pyodide
 | `docs/` | Technical documentation |
 | `tests/` | Unit, API, translation, build and browser tests |
 | `index.html` | Redirect for GitHub Pages |
-
-## Technologies
-
-- **Server:** Python 3.11+, FastAPI, Uvicorn, HTTPX, SQLite.
-- **Analytics:** standard library and [python-chess](https://github.com/niklasf/python-chess).
-- **Interface:** HTML, CSS and JavaScript without a framework; PNG cards are drawn on a canvas.
-- **External frontend components:** static mode downloads [Pyodide](https://pyodide.org) 0.28.0 from jsDelivr and installs python-chess 2.0.0 with `micropip`. The [Manrope](https://github.com/sharanda/manrope) font is bundled (`dist/fonts/OFL.txt`).
-- **Research only:** scikit-learn and CatBoost (`research/requirements.txt`).
 
 ## Run on Windows
 
@@ -139,14 +183,6 @@ The server limits request sizes, handles at most eight report or import requests
 
 For static hosting, publish the `dist/` folder.
 
-## Research
-
-**Do recent performance and breaks improve outcome predictions after accounting for rating difference and piece color?**
-
-The experiment uses a sample of 614 rated blitz games of one public account (491 earlier games for training, 123 later games for testing) and compares logistic regression with Random Forest and CatBoost. In this sample, the recent-form features did not improve on the rating-and-color baseline. This is an exploratory result, not a general claim about chess. See [research/METHODS.md](research/METHODS.md).
-
-`research/profile.json` and `dist/data/sample.json` contain public Lichess data of the account `DrNykterstein`, including opponent usernames. The raw game archive is not included.
-
 ## Testing
 
 ```bash
@@ -184,19 +220,6 @@ These items are **not implemented**.
 
 - **V3:** Stockfish analysis, puzzle generator with a Training tab, style clustering, recommendations.
 - **V4:** scope not decided yet.
-
-## Development and contributions
-
-**Daniil Makagonov** is the author of the project. He:
-
-- initiated the project and defined its concept;
-- defined the functional requirements and priorities;
-- tested the application on real Lichess accounts;
-- found errors in game loading, localization and the display of statistics;
-- checked how the analytics metrics should be interpreted;
-- took part in discussing architectural decisions, including caching and loading large samples.
-
-AI-assisted coding tools were used for implementation and iterative improvement.
 
 ## License
 

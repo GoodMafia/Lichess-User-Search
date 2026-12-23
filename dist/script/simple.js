@@ -84,7 +84,7 @@ function observations(r) {
     verdict = speedVerdict(row);
   if (verdict === 'below' || verdict === 'above')
     add(1, 'speed', 'sure', speedName(row.speed), t('simple.speed.' + verdict));
-  if (r.timeManagement?.pressureRate != null && (r.clock?.n || 0) >= 30)
+  if (r.timeManagement?.pressureRate >= 0.05 && (r.clock?.n || 0) >= 30)
     add(4, 'clock', 'fact', t('simple.clock'), t('simple.trouble.text', { share: pct(r.timeManagement.pressureRate) }));
   const top = (r.openings || [])[0];
   if (top) add(5, 'top', 'fact', openingLabel(top), t('simple.opening.most', { n: num(top.n) }));
@@ -151,7 +151,7 @@ function simplePerformance() {
   const list = (r.speedSummary || [])
     .map((x) => `<div class="mini-row"><span class="label">${speedName(x.speed)} <span class="muted">${gameCount(x.n)}</span></span><strong>${pct(x.score)}</strong><span class="row-verdict">${t('simple.short.' + (speedVerdict(x) || 'few'))}</span></div>`)
     .join('');
-  $('#tab-content').innerHTML = `${overviewStats(r)}<article class="card answer gap"><h3>${t('simple.q.level', { speed: speedName(state.speed) })}</h3><p class="answer-head">${t(verdict ? 'simple.speed.' + verdict : state.dataset ? 'simple.fewGames' : 'simple.needLoad')}</p><p class="answer-text">${t('simple.expectedMeaning')}</p></article>
+  $('#tab-content').innerHTML = `${overviewStats(r)}<article class="card answer gap"><h3>${t('simple.q.level', { speed: speedName(state.speed) })}</h3><p class="answer-head">${t(verdict ? 'simple.speed.' + verdict : state.dataset ? 'simple.fewGames' : 'simple.needLoad')}</p><p class="answer-text">${t('simple.expectedMeaning')}</p><details class="explain"><summary>${t('simple.pointsVsWin')}</summary><p>${t('simple.pointsVsWin.text')}</p></details></article>
     ${list ? `<article class="card gap"><h3>${t('simple.bySpeed')}</h3><div class="mini-list">${list}</div></article>` : ''}
     <div class="more-row">${goButton('compare', 'simple.predictRival')}${goButton('performance:advanced', 'simple.forecastDetails')}</div>${scoringRule()}`;
 }
@@ -177,7 +177,7 @@ function simpleOpenings() {
     .map((x) => `<div class="color-score"><span>${t('color.' + x.color)}</span><strong>${pct(x.winRate)}</strong><small>${t('simple.winsOnly')} · ${gameCount(x.n)}</small></div>`)
     .join('');
   $('#tab-content').innerHTML = `<div class="section-title"><h2>${t('simple.openings.title')}</h2><p>${speedName(state.speed)}</p></div>
-    <div class="picks">${card('simple.opening.popular', top && { ...top, text: t('simple.opening.most', { n: num(top.n) }) }, t('common.noData'))}${card('simple.opening.good', good, none('strong'), good?.kind)}${card('simple.opening.study', weak, none('weak'), weak?.kind, weak ? `<p><strong>${t('simple.advice.opening')}</strong></p>${gameLinks(weak.ids)}` : '')}<article class="card pick"><h3>${t('simple.colors')}</h3><div class="color-scores">${colors}</div></article></div>
+    <div class="picks">${card('simple.opening.popular', top && { ...top, text: t('simple.opening.most', { n: num(top.n) }) }, t('common.noData'))}${good ? card('simple.opening.good', good, '', good.kind) : ''}${weak || good ? '' : card('simple.opening.verdicts', null, assessed && enough ? t('simple.opening.no.both') : none('weak'))}${weak ? card('simple.opening.study', weak, '', weak.kind, `<p><strong>${t('simple.advice.opening')}</strong></p>${gameLinks(weak.ids)}`) : ''}<article class="card pick"><h3>${t('simple.colors')}</h3><div class="color-scores">${colors}</div></article></div>
     ${sharesCard(r).replace('gap-bottom', 'gap')}
     <div class="more-row">${goButton('openings:advanced', 'simple.allOpenings', 'primary')}</div>`;
 }
@@ -192,9 +192,9 @@ function simpleTime() {
   const after = r.tilt.rows.find((x) => x.key === 'l1');
   const lossRows = `<div class="mini-list">${r.tilt.rows
     .filter((x) => x.n)
-    .map((x) => `<div class="mini-row"><span class="label">${t('tilt.after.' + x.key)} <span class="muted">${gameCount(x.n)}</span></span><strong>${pct(x.score)}</strong></div>`)
+    .map((x) => `<div class="mini-row"><span class="label">${t('tilt.after.' + x.key)} <span class="muted">${gameCount(x.n)}${x.n < LOW_SAMPLE ? ' · ' + t('simple.short.few') : ''}</span></span><strong>${pct(x.score)}</strong></div>`)
     .join('')}<div class="mini-row"><span class="label">${t('simple.otherGames')} <span class="muted">${gameCount(r.tilt.baselineN)}</span></span><strong>${pct(r.tilt.baselineScore)}</strong></div></div>`;
-  const losses = answer('simple.q.losses', t('simple.losses.' + r.tilt.verdict), t('simple.losses.note'), after?.n ? lossRows : '');
+  const losses = answer('simple.q.losses', t('simple.losses.' + r.tilt.verdict), t('simple.losses.note'), after?.n ? `<details class="explain"><summary>${t('simple.showNumbers')}</summary>${lossRows}</details>` : '');
 
   const positions = r.sessionStats?.positions || [];
   const first = positions.find((x) => x.key === 'p1'),
@@ -215,7 +215,7 @@ function simpleTime() {
       ? answer('simple.q.trouble', t('simple.noData'), t('clock.unavailable'))
       : answer(
           'simple.q.trouble',
-          t('simple.trouble.text', { share: pct(pressure) }),
+          pressure < 0.005 ? t('simple.trouble.never') : t('simple.trouble.text', { share: pct(pressure) }),
           `${t('simple.trouble.rule')}${c.timeoutLossShare == null ? '' : ' ' + t('simple.trouble.timeouts', { share: pct(c.timeoutLossShare) })}${c.n < c.games ? ' ' + t('simple.clockCoverage', { n: num(c.n), games: num(c.games) }) : ''}`,
         );
 
@@ -250,11 +250,10 @@ function simpleDnaBody(d) {
   const firm = findings.sort((x, y) => (x.level === 'confirmed' ? 0 : 1) - (y.level === 'confirmed' ? 0 : 1));
   const below = firm.find((x) => x.delta < 0),
     above = firm.find((x) => x.delta > 0);
+  // The three style cards already say what stands out; do not repeat the first one.
   const interesting = above
     ? { kind: above.level === 'confirmed' ? 'sure' : 'maybe', title: t('dna.subject.' + above.subject), text: t('simple.finding.above') }
-    : traits[0]
-      ? { kind: 'fact', title: t('metric.' + traits[0].key), text: t(`simple.trait.${traits[0].key}.${styleLevel(traits[0].value)}`) }
-      : null;
+    : null;
   const notes = [t('simple.styleNotStrength')];
   if (Object.keys(d.speeds).length > 1) notes.push(t('simple.mixed'));
   if (d.provisional) notes.push(t('simple.provisional'));
@@ -298,6 +297,10 @@ function simpleComparison({ data, table, speed, datasets }) {
     <article class="card gap"><h3>${t('simple.styleDiff')}</h3><div id="compare-dna"><p class="muted"><span class="spinner"></span> ${t('common.calculating')}</p></div></article>
     <div class="below-grid">${[a, b].map((p) => `<article class="card"><h3>${esc(t('compare.repertoire', { name: p.username }))}</h3><p class="card-sub">${t('compare.asWhite')}</p><div class="mini-list">${openings(p, 'white')}</div><p class="card-sub">${t('compare.asBlack')}</p><div class="mini-list">${openings(p, 'black')}</div></article>`).join('')}</div>
     <div class="more-row">${goButton('compare:advanced', 'simple.allNumbers', 'primary')}</div>${scoringRule()}`;
+  if (state.dataset.origin !== 'file') {
+    slot.insertAdjacentHTML('beforeend', `<article class="card gap">${linkBox(t('link.shareCompare'), t('link.compareShareNote'))}</article>`);
+    bindLinkBox(slot, buildLink({ compare: [a.username, b.username], speed }), `${a.username} vs ${b.username}`);
+  }
   drawMatchup($('#matchup'), data.matchup, speed);
   bindShare(
     slot,
