@@ -12,6 +12,7 @@
   --display:Bitter,Georgia,serif;
   --rival:#7fb0e0;
   --fast:150ms ease-out;
+  --glide:.32s cubic-bezier(.4,0,.2,1);
   accent-color:var(--accent);
 }
 :root[data-theme="light"]{
@@ -197,24 +198,32 @@ input[type=text],input[type=search],input[type=number],input:not([type]),select{
   html{scroll-padding-top:80px}
   .topbar{position:sticky;top:0;z-index:45}
   .topbar-inner{padding-left:14px}
+  .nav-pin{position:relative;margin-right:14px;transition:margin var(--glide)}
+  .nav-pin::after{content:"";position:absolute;left:57px;top:-10px;bottom:-10px;border-left:1px solid var(--line);transition:left var(--glide)}
+  .brand{margin-left:calc(12px + max(0px,(100% - 2042px)/2))}
+  /* The header column is one piece with the sidebar, however it was opened. */
+  body:has(.side:hover,.tabs :focus-visible) .nav-pin,.nav-open .nav-pin{margin-right:178px}
+  body:has(.side:hover,.tabs :focus-visible) .nav-pin::after,.nav-open .nav-pin::after{left:221px}
+  body:has(.side:hover,.tabs :focus-visible) .nav-pin{transition-delay:.08s}
+  body:has(.side:hover,.tabs :focus-visible) .nav-pin::after{transition-delay:.08s}
   .nav-pin{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none}
   .nav-pin:hover{background:var(--raised)}
   .nav-pin svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
-  .shell{padding-left:96px;transition:padding-left .2s ease}
+  .shell{padding-left:96px;transition:padding-left var(--glide)}
   .side{position:fixed;z-index:40;left:0;top:65px;bottom:0}
-  .tabs{width:72px;height:100%;padding:var(--s2);border:0;border-right:1px solid var(--line);border-radius:0;background:var(--bg);overflow:hidden auto;scrollbar-width:none;transition:width .2s ease}
+  .tabs{width:72px;height:100%;padding:var(--s2);border:0;border-right:1px solid var(--line);border-radius:0;background:var(--bg);overflow:hidden auto;scrollbar-width:none;transition:width var(--glide)}
   .side:hover .tabs,.tabs:has(:focus-visible),.nav-open .tabs{width:236px}
-  .side:hover .tabs,.tabs:has(:focus-visible){transition-delay:.12s}
+  .side:hover .tabs,.tabs:has(:focus-visible){transition-delay:.08s}
   .tab{padding-inline:15px}
-  .tab>span,.tab-group>span{opacity:0;transition:opacity .12s ease}
-  .side:hover .tab>span,.side:hover .tab-group>span,.tabs:has(:focus-visible) .tab>span,.tabs:has(:focus-visible) .tab-group>span,.nav-open .tab>span,.nav-open .tab-group>span{opacity:1;transition-delay:.16s}
+  .tab>span,.tab-group>span{opacity:0;transform:translateX(-8px);transition:opacity .24s ease,transform var(--glide)}
+  .side:hover .tab>span,.side:hover .tab-group>span,.tabs:has(:focus-visible) .tab>span,.tabs:has(:focus-visible) .tab-group>span,.nav-open .tab>span,.nav-open .tab-group>span{opacity:1;transform:none;transition-delay:.08s}
   .tab-group{height:32px;padding-inline:15px}
   .tab-group::before{content:"";position:absolute;left:12px;right:12px;top:4px;border-top:1px solid var(--line)}
   .tab-group:first-child{height:24px}
   .tab-group:first-child::before{display:none}
   /* Open over the page: the page steps back. Pinned open: the page makes room. */
-  .nav-dim{position:fixed;z-index:39;inset:65px 0 0;background:var(--dim);transition:opacity .2s ease}
-  .side:hover+.nav-dim,.side:has(:focus-visible)+.nav-dim{opacity:1;transition-delay:.12s}
+  .nav-dim{position:fixed;z-index:39;inset:65px 0 0;background:var(--dim);transition:opacity .32s ease}
+  .side:hover+.nav-dim,.side:has(:focus-visible)+.nav-dim{opacity:1;transition-delay:.08s}
   .nav-open .nav-dim{display:none}
   .nav-open .shell{padding-left:260px}
 }
@@ -700,7 +709,9 @@ select.dd-native{position:absolute!important;width:1px;height:1px;min-height:0;o
   .prediction strong{font-size:24px}
 }
 @media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  *,*::before,*::after{animation:none!important;scroll-behavior:auto!important}
+  /* The sidebar keeps its short slide: it answers the pointer, and a jump reads as a glitch. */
+  :not(.tabs,.tabs *,.nav-pin,.nav-dim,.shell),::before,:not(.nav-pin)::after{transition:none!important}
 }
 @media print{.topbar,.search-panel,.tabs,.share-actions{display:none}}
 #tab-content td a,.mini-row>a{display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:32px}

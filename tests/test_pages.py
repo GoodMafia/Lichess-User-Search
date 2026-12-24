@@ -47,6 +47,28 @@ class PageTests(unittest.TestCase):
     def query(self, page):
         return page.evaluate("decodeURIComponent(location.search)")
 
+    # -- the sidebar
+
+    def test_sidebar_and_header_slide_open_as_one_piece(self):
+        # Reduced motion on purpose: the slide must not turn into a jump there either.
+        page = self.open(reduced_motion="reduce", width=1440)
+        page.wait_for_selector("#tab-overview")
+        edges = """() => { const pin = $('#nav-pin');
+            return [$('#tabs').getBoundingClientRect().right,
+                    pin.getBoundingClientRect().left + parseFloat(getComputedStyle(pin, '::after').left) + 1]; }"""
+        page.mouse.move(900, 400)
+        self.assertEqual(page.evaluate(edges), [72, 72])
+        page.evaluate("""(edges) => { const read = eval(edges); window.seen = [];
+            const step = () => { window.seen.push(read()); if (window.seen.length < 60) requestAnimationFrame(step); };
+            $('#side').addEventListener('mouseenter', step, { once: true }); }""", edges)
+        page.mouse.move(30, 300)
+        page.wait_for_function("window.seen.length === 60")
+        seen = page.evaluate("window.seen")
+        self.assertEqual(seen[-1], [236, 236])
+        self.assertGreater(len({round(side) for side, _ in seen if 80 < side < 228}), 4)
+        for side, line in seen:
+            self.assertAlmostEqual(side, line, delta=2)
+
     # -- the address of what is on screen
 
     def test_player_link_opens_and_survives_a_reload(self):

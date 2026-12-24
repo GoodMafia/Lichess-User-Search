@@ -4,6 +4,7 @@
 
 - Visit and feature statistics with Umami.
 - The dark theme is black with neutral grey cards.
+- The sidebar slides open smoothly; the header has a column for its button and the logo lines up with the page.
 
 ## [1.3.0] - New design
 
