@@ -152,8 +152,8 @@ def _finished(game):
     return game.end if game.end is not None else game.start
 
 
-def post_loss(sessions):
-    """Results right after 1, 2 and 3+ losses in a row within one session."""
+def after_loss_groups(sessions):
+    """Games that started right after 1, 2 and 3+ losses in a row, and all the others."""
     groups = {"l1": [], "l2": [], "l3": []}
     baseline = []
     for session in sessions:
@@ -169,6 +169,12 @@ def post_loss(sessions):
                 run += 1
             (groups[f"l{min(run, 3)}"] if run else baseline).append(game)
             done.append(game)
+    return groups, baseline
+
+
+def post_loss(sessions):
+    """Results right after 1, 2 and 3+ losses in a row within one session."""
+    groups, baseline = after_loss_groups(sessions)
 
     base = _residuals(baseline)
     rows = []

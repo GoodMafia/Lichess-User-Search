@@ -51,6 +51,9 @@ class Lichess:
 
     def __init__(self, players):
         self.players, self.calls, self.status = players, [], 200
+        self.meetings = []     # games between players of a comparison, newest first
+        self.total = None      # what Lichess counts; None: as many as there are meetings
+        self.broken = ()       # kinds of requests about two players that fail: "crosstable", "vs"
 
     def __call__(self, route):
         url = urlsplit(route.request.url)
@@ -59,8 +62,23 @@ class Lichess:
         games = self.players.get(name.lower())
         if self.status != 200:
             return route.fulfill(status=self.status, headers=CORS)
-        if url.path.startswith("/api/crosstable/"):
-            return route.fulfill(json={"users": {}, "nbGames": 0}, headers=CORS)
+        query = dict(parse_qsl(url.query))
+        kind = "crosstable" if url.path.startswith("/api/crosstable/") else "vs" if "vs" in query else ""
+        if kind in self.broken:
+            return route.fulfill(status=500, headers=CORS)
+        pair = url.path.split("/")[-2:] if kind == "crosstable" else (name, query.get("vs", ""))
+        pair = {part.lower() for part in pair}
+        meetings = [g for g in self.meetings if {p["user"]["id"] for p in g["players"].values()} == pair]
+        if kind == "crosstable":
+            points = dict.fromkeys(pair, 0)
+            for game in meetings:
+                for color, player in game["players"].items():
+                    points[player["user"]["id"]] += 0.5 if "winner" not in game else game["winner"] == color
+            return route.fulfill(json={"users": points, "nbGames": len(meetings) if self.total is None else self.total}, headers=CORS)
+        if kind == "vs":
+            self.calls[-1] += "?vs"
+            return route.fulfill(body="".join(json.dumps(g) + "\n" for g in meetings[:int(query["max"])]),
+                                 content_type="application/x-ndjson", headers=CORS)
         if games is None:
             return route.fulfill(status=404, headers=CORS)
         if url.path.startswith("/api/user/"):
@@ -69,7 +87,6 @@ class Lichess:
             perfs = {s: {"games": sum(g["speed"] == s for g in games), "rating": 1500} for s in {g["speed"] for g in games}}
             return route.fulfill(json={"id": name.lower(), "username": real, "perfs": perfs,
                                        "count": {"all": len(games), "rated": len(games)}}, headers=CORS)
-        query = dict(parse_qsl(url.query))
         speeds = query["perfType"].split(",")
         found = [g for g in games if g["speed"] in speeds
                  and int(query.get("since", 0)) <= g["createdAt"] <= int(query.get("until", 10 ** 15))]
@@ -77,10 +94,12 @@ class Lichess:
                       content_type="application/x-ndjson", headers=CORS)
 
 
-def open_page(browser, players, *, width=1280, height=850, language="en", theme="dark", mode="simple", **options):
+def open_page(browser, players, *, width=1280, height=850, language="en", theme="dark", mode="simple", chesscom=None,
+              **options):
     context = browser.new_context(viewport={"width": width, "height": height}, accept_downloads=True, **options)
     lichess = Lichess(players)
     context.route("https://lichess.org/**", lichess)
+    context.route("https://api.chess.com/**", chesscom or (lambda route: route.abort()))
     context.route("https://cdn.jsdelivr.net/**", lambda route: route.abort())
     settings = {"lda-language": language, "lda-theme": theme, "lda-mode": mode}
     context.add_init_script(WORKER + f"for (const [k, v] of Object.entries({json.dumps(settings)}))"
@@ -89,6 +108,13 @@ def open_page(browser, players, *, width=1280, height=850, language="en", theme=
     page.errors = []
     page.on("pageerror", lambda error: page.errors.append(str(error)))
     return page, lichess
+
+
+def set_mode(page, mode):
+    """Below 1121 px the two buttons are in a menu."""
+    if page.is_visible("#mode-menu"):
+        page.click("#mode-menu")
+    page.click(f"[data-mode={mode}]")
 
 
 def open_tab(page, tab):

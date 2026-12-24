@@ -1,7 +1,29 @@
 # Changelog
 
-## [Unreleased]
+## [2.0.0] - 2026-12-24
 
+### Chess.com and sharing
+- **Chess.com** next to Lichess: search, profile, ratings and rated standard games through the public API, converted to the same format, so every section uses one engine. Separate cache per site. Comparison across sites without comparing ratings.
+- **Chess Identity**: four card layouts with preview, PNG download and copy. **Identity VS**: one card for two players with three differences.
+- **Opponent Blueprint**: three conclusions before a game, a line to prepare with a board, repertoire then and now, and a report to download.
+- **Coach progress**: saved plans, ticks, comparison of the same measures on later games, export and import. Plan days no longer repeat one task.
+- Links carry the site (`platform`, `vs`) and the time control shown in a section (`view`).
+- Fixed: with a computer clock set behind, a Chess.com load could ask for the same month again and again.
+
+### Earlier in this cycle
+- **Simple and Detailed are now clearly different.** Simple shows a few large blocks per section: three style traits, two openings with their first moves, one main thing to work on with three steps, three differences and one picture in Rivalry. Tables, method notes and the style history are in Detailed.
+- The view switch is named Simple / Detailed and the header stays in place on phones too.
+- Wrapped is six large cards instead of a story: each fits on screen without scrolling and downloads exactly as shown.
+- The detailed openings table shows twelve rows until you ask for all of them.
+- Style bars are filled by whole squares.
+- Comparing the same two players again within ten minutes asks Lichess for nothing new.
+- **How your style changes** in Chess DNA: the latest 100 games against the 100 before and the two halves of your history; a change is named only when it is larger than the usual swing.
+- **Wrapped**: latest 100 / 500 games as periods, the shortest game and the most frequent opponent, and your style in the period.
+- **Coach**: up to three priorities taken only from findings in your games, a seven-day plan and ticks kept in your browser. No engine, no AI.
+- **Opening tree and weak branches** in Openings: move by move from your games, with a board, links to the games, and branches that score clearly lower than your other games of that color.
+- **Chess Rivalry** in Compare: the two players' types, up to three differences that chance does not explain, all the games they played against each other, an opening clash and a new PNG card.
+- Both players are compared in the time control they share; styles are never compared across controls.
+- The Simple / Detailed switch sits in the header while a report is open.
 - Visit and feature statistics with Umami.
 - The dark theme is black with neutral grey cards.
 - The sidebar slides open smoothly; the header has a column for its button and the logo lines up with the page.

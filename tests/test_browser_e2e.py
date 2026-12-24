@@ -143,7 +143,7 @@ class BrowserTests(unittest.TestCase):
                 with open(download.value.path(), "rb") as stream:
                     header = stream.read(24)
                 self.assertEqual(header[:8], b"\x89PNG\r\n\x1a\n")
-                self.assertEqual(struct.unpack(">II", header[16:24]), (1080, 1350))
+                self.assertEqual(struct.unpack(">II", header[16:24]), (2160, 2700) if tab == "compare" else (1080, 1350))
                 overflow = page.evaluate("document.documentElement.scrollWidth - innerWidth")
                 self.assertLessEqual(overflow, 0, (tab, lang))
         self.assertEqual(len(downloads_of_games), loaded, "switching the language must not reload games")

@@ -50,6 +50,31 @@ class ScoutCountsTest(unittest.TestCase):
         result = scout(games, "me")
         self.assertEqual((result["n"], result["firstMoves"]["white"]["n"]), (3, 1))
 
+    def test_line_to_prepare_stops_where_games_split(self):
+        main = "e4 c5 Nf3 d6 d4 cxd4"
+        games = [game(i, moves=main + (" Nxd4 Nf6" if i % 2 else " Qxd4 Nc6")) for i in range(12)]
+        games += [game(20 + i, moves="d4 d5 c4 e6") for i in range(4)]
+        result = scout(games, "me")
+        line = result["lines"]["white"]
+        # Both continuations are played half the time, which is still a habit; the reply after it too.
+        self.assertEqual(line["moves"][:6], main.split())
+        self.assertEqual((result["prepare"], line["of"]), ("white", 16))
+        self.assertEqual(line["share"], line["n"] / 16)
+        self.assertTrue(set(line["ids"]) <= {f"game{i:04d}" for i in range(12)})
+        self.assertIsNone(result["lines"]["black"])
+
+    def test_no_line_or_shift_from_a_few_games(self):
+        result = scout([game(i) for i in range(4)], "me")
+        self.assertEqual(result["lines"], {"white": None, "black": None})
+        self.assertIsNone(result["prepare"])
+        self.assertEqual(result["shift"], {"white": None, "black": None})
+
+    def test_shift_compares_older_and_newer_openings(self):
+        games = [game(i, opening="French Defense") for i in range(12)]
+        games += [game(20 + i, opening="Caro-Kann Defense") for i in range(12)]
+        rows = {r["name"]: (r["earlier"], r["later"]) for r in scout(games, "me")["shift"]["white"]["rows"]}
+        self.assertEqual(rows, {"French Defense": (1.0, 0.0), "Caro-Kann Defense": (0.0, 1.0)})
+
     def test_report_dispatcher(self):
         self.assertEqual(build_report("scout", [game(1)], "Me", {"window": 100})["n"], 1)
 
@@ -92,6 +117,19 @@ class ScoutPageTest(unittest.TestCase):
         self.assertEqual(page.input_value("#scout-name"), "DrNykterstein")
         self.assertEqual(page.evaluate("[scoutState.job.name, scoutState.job.speed]"), ["DrNykterstein", "blitz"])
         self.assertTrue(page.evaluate("buildLink({scout: 'aa', speed: 'blitz'})").endswith("?scout=aa&speed=blitz"))
+
+    def test_blueprint_from_a_file_and_the_downloaded_report(self):
+        page = self.open()
+        page.wait_for_function("typeof scoutReport === 'function'")
+        data = scout([game(i, moves="e4 c5 Nf3 d6 d4 cxd4") for i in range(12)], "Me")
+        texts = page.evaluate("""(d) => ({
+            page: blueprintHTML(d),
+            report: scoutReport(d, { username: 'Me', platform: 'lichess' }),
+        })""", data)
+        self.assertEqual(texts["page"].count("bp-card "), 3)
+        self.assertIn("1.e4 c5 2.Nf3 d6 3.d4 cxd4", texts["page"])
+        self.assertIn("https://lichess.org/game0011", texts["report"])
+        self.assertNotRegex(texts["page"] + texts["report"], r"undefined|NaN|\[object|\{\w+\}")
 
 
 if __name__ == "__main__":

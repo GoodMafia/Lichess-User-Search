@@ -53,7 +53,7 @@ function cardMeter(ctx, x, y, w, h, value, color = ink.gold) {
     ctx.fillStyle = ink.track;
     ctx.fillRect(at, y, size, h);
     ctx.fillStyle = color;
-    ctx.fillRect(at, y, size * (value == null ? 0 : Math.max(0, Math.min(1, value / 10 - i))), h);
+    if (value != null && i < (value > 0 ? Math.max(1, Math.round(value / 10)) : 0)) ctx.fillRect(at, y, size, h);
   }
 }
 
@@ -74,12 +74,14 @@ function drawBars(ctx, spec) {
   cardText(ctx, spec.subtitle, 72, CARD_H - 176, { size: 24, color: ink.muted, max: 936 });
 }
 
-// spec: {kicker, title, subtitle, hero, stats, banner, note}, {…, bars} or {…, duel}
+// spec: {kicker, title, subtitle, hero, stats, banner, note}, {…, bars}, {…, duel} or {…, scene} (story.js)
 function drawCard(spec) {
   const canvas = document.createElement('canvas');
-  canvas.width = CARD_W;
-  canvas.height = CARD_H;
+  const scale = spec.scale || 1;
+  canvas.width = CARD_W * scale;
+  canvas.height = CARD_H * scale;
   const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
   ink = CARD_THEMES[document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'];
   ctx.fillStyle = ink.bg;
   ctx.fillRect(0, 0, CARD_W, CARD_H);
@@ -89,6 +91,10 @@ function drawCard(spec) {
     ctx.fillRect(i * 60, 0, 60, 14);
   }
 
+  if (spec.scene) {
+    SCENES[spec.scene](ctx, spec);
+    return canvas;
+  }
   if (spec.duel) {
     drawDuel(ctx, spec);
     cardFooter(ctx, spec);
@@ -133,54 +139,111 @@ function cardLines(ctx, value, x, y, { size = 26, color = ink.text, max = 936, l
   return y + out.length * size * leading;
 }
 
-// Two players face to face: ratings, how their styles differ, what stands out.
+// A username is never shortened: it shrinks a little, then takes a second line.
+function cardName(ctx, name, x, y, align, max) {
+  const fits = (lines, size) => (cardFont(ctx, 700, size, true), lines.every((line) => ctx.measureText(line).width <= max));
+  let lines = [name],
+    size = 58;
+  while (size > 40 && !fits(lines, size)) size -= 2;
+  if (!fits(lines, size)) {
+    // Break after a hyphen or an underscore if there is one near the middle.
+    const middle = name.length / 2,
+      marks = [...name].map((c, i) => (/[-_]/.test(c) ? i + 1 : 0)).filter((at) => at > name.length * 0.25 && at < name.length * 0.8);
+    const at = marks.sort((p, q) => Math.abs(p - middle) - Math.abs(q - middle))[0] || Math.ceil(middle);
+    lines = [name.slice(0, at), name.slice(at)];
+    size = 48;
+    while (size > 16 && !fits(lines, size)) size -= 2;
+  }
+  lines.forEach((line, i) => cardText(ctx, line, x, y + (i - (lines.length - 1) / 2) * size * 1.12 + size * 0.35, { size, display: true, align }));
+}
+
+// Chess Rivalry: names, ratings, types, the five style bars back to back, their own score.
+// Nothing is smaller than 26 px of 1080, so it can be read on a phone.
 function drawDuel(ctx, spec) {
-  cardText(ctx, spec.kicker.toLocaleUpperCase(locale()), 72, 90, { size: 26, weight: 800, color: ink.goldText, max: 936 });
-  cardText(ctx, spec.subtitle, 72, 130, { size: 24, color: ink.muted, max: 936 });
-  cardText(ctx, spec.names[0], 72, 214, { size: 50, display: true, max: 420 });
-  cardText(ctx, spec.names[1], 1008, 214, { size: 50, display: true, align: 'right', max: 420 });
-  cardText(ctx, 'VS', 540, 260, { size: 30, weight: 800, color: ink.faint, align: 'center' });
-  cardText(ctx, spec.rating[0], 72, 306, { size: 84, display: true, color: ink.goldText });
-  cardText(ctx, spec.rating[1], 1008, 306, { size: 84, display: true, color: ink.rival, align: 'right' });
-  cardText(ctx, spec.ratingLabel, 540, 306, { size: 22, color: ink.muted, align: 'center', max: 380 });
-  let y = 350;
-  for (const [left, label, right] of spec.rows) {
-    cardBox(ctx, 72, y, 936, 66);
-    cardText(ctx, left, 104, y + 43, { size: 30, weight: 800, max: 220 });
-    cardText(ctx, label, 540, y + 42, { size: 24, color: ink.muted, align: 'center', max: 440 });
-    cardText(ctx, right, 976, y + 43, { size: 30, weight: 800, align: 'right', max: 220 });
-    y += 76;
-  }
-  y += 22;
-  for (const [label, a, b] of spec.style) {
-    cardText(ctx, label, 540, y + 14, { size: 23, color: ink.label, align: 'center', max: 500 });
-    cardText(ctx, a == null ? '—' : num(Math.round(a)), 72, y + 44, { size: 30, weight: 800, color: ink.goldText });
-    cardText(ctx, b == null ? '—' : num(Math.round(b)), 1008, y + 44, { size: 30, weight: 800, color: ink.rival, align: 'right' });
-    cardMeter(ctx, 150, y + 24, 780, 12, a);
-    cardMeter(ctx, 150, y + 40, 780, 12, b, ink.rival);
-    y += 74;
-  }
-  y += 30;
-  for (const [left, label, right] of spec.top) {
-    cardText(ctx, label, 540, y, { size: 22, color: ink.muted, align: 'center', max: 936 });
-    cardText(ctx, left, 72, y + 34, { size: 25, weight: 800, max: 450 });
-    cardText(ctx, right, 1008, y + 34, { size: 25, weight: 800, align: 'right', max: 450 });
-    y += 74;
-  }
-  y += 12;
-  for (const f of spec.findings) {
-    if (y > 1120) break;
-    cardText(ctx, f.label, 72, y, { size: 22, weight: 800, color: ink.goldText, max: 936 });
-    y = cardLines(ctx, f.text, 72, y + 32, { size: 24 }) + 18;
+  const sides = [
+    { x: 72, align: 'left', color: ink.goldText, fill: ink.gold },
+    { x: 1008, align: 'right', color: ink.rival, fill: ink.rival },
+  ];
+  cardText(ctx, spec.kicker, 540, 92, { size: 44, display: true, color: ink.goldText, align: 'center', max: 936 });
+  sides.forEach(({ x, align, color }, i) => {
+    cardName(ctx, spec.names[i], x, 200, align, 385);
+    cardText(ctx, spec.ratings[i], x, 372, { size: 118, display: true, color, align, max: 400 });
+    if (spec.types[i]) cardText(ctx, spec.types[i], x, 434, { size: 34, weight: 800, color: ink.text, align, max: 456 });
+  });
+  ctx.save();
+  ctx.translate(540, 204);
+  ctx.rotate(Math.PI / 4);
+  ctx.fillStyle = ink.chip;
+  ctx.fillRect(-46, -46, 92, 92);
+  ctx.strokeStyle = ink.gold;
+  ctx.lineWidth = 4;
+  ctx.strokeRect(-46, -46, 92, 92);
+  ctx.restore();
+  cardText(ctx, 'VS', 540, 218, { size: 40, display: true, color: ink.goldText, align: 'center' });
+  cardText(ctx, spec.speed, 540, 350, { size: 30, weight: 800, color: ink.muted, align: 'center', max: 200 });
+
+  const top = 474,
+    drawn = spec.style.filter(([, a, b]) => a != null || b != null),
+    extra = spec.findings.filter((f) => f.kind !== 'style').map((f) => [f.left[0], f.title, f.right[0]]),
+    bottom = spec.meet || (drawn.length && extra.length) ? 1018 : 1176;
+  cardBox(ctx, 72, top, 936, bottom - top);
+  if (drawn.length) {
+    cardText(ctx, spec.styleTitle, 540, top + 50, { size: 28, color: ink.muted, align: 'center', max: 860 });
+    const step = (bottom - top - 84) / drawn.length;
+    drawn.forEach(([label, a, b, holds], row) => {
+      const y = top + 84 + row * step + step * 0.3,
+        clear = holds && Math.abs(a - b) >= 15;
+      cardText(ctx, label, 540, y - 4, { size: 30, weight: clear ? 800 : 500, color: clear ? ink.strong : ink.label, align: 'center', max: 620 });
+      [a, b].forEach((value, i) => {
+        const width = 312,
+          part = ((value ?? 0) / 100) * width;
+        ctx.fillStyle = ink.track;
+        ctx.fillRect(i ? 544 : 536 - width, y + 14, width, 24);
+        ctx.fillStyle = sides[i].fill;
+        ctx.fillRect(i ? 544 : 536 - part, y + 14, part, 24);
+        cardText(ctx, value == null ? '—' : num(Math.round(value)), i ? 976 : 104, y + 40, { size: 50, display: true, color: sides[i].color, align: sides[i].align, max: 110 });
+      });
+    });
+  } else cardRows(ctx, [...spec.records, ...extra], top, bottom);
+
+  if (spec.meet) {
+    cardBox(ctx, 72, 1038, 936, 138);
+    cardText(ctx, spec.meet.title, 104, 1098, { size: 36, weight: 800, max: 480 });
+    cardText(ctx, spec.meet.text, 104, 1144, { size: 27, color: ink.muted, max: 500 });
+    // Gold : blue, in the order of the names above.
+    const [left, right] = spec.meet.score;
+    cardText(ctx, right, 976, 1132, { size: 78, display: true, color: ink.rival, align: 'right', max: 160 });
+    const edge = 976 - ctx.measureText(right).width;
+    cardText(ctx, ':', edge - 24, 1126, { size: 66, display: true, color: ink.muted, align: 'center' });
+    cardText(ctx, left, edge - 48, 1132, { size: 78, display: true, color: ink.goldText, align: 'right', max: 160 });
+  } else if (bottom === 1018) {
+    cardBox(ctx, 72, 1038, 936, 138);
+    cardRows(ctx, extra.slice(0, 2), 1038, 1176);
   }
 }
 
-async function cardBlob(spec) {
-  // The canvas does not trigger web font downloads itself: request the needed subsets first.
+// Left value, what it is, right value.
+function cardRows(ctx, rows, top, bottom) {
+  const step = Math.min(120, (bottom - top) / rows.length),
+    start = (top + bottom - step * rows.length) / 2;
+  rows.forEach(([left, label, right], i) => {
+    const y = start + step * (i + 0.5) + 13;
+    cardText(ctx, left, 104, y, { size: 42, display: true, color: ink.goldText, max: 180 });
+    cardText(ctx, label, 540, y - 2, { size: 28, color: ink.label, align: 'center', max: 520 });
+    cardText(ctx, right, 976, y, { size: 42, display: true, color: ink.rival, align: 'right', max: 180 });
+  });
+}
+
+// The canvas does not trigger web font downloads itself: request the needed subsets first.
+async function cardFonts(spec) {
   const sample = JSON.stringify(spec) + t('card.noData') + CARD_SITE + 'Lichess Data Analyzer';
   await Promise.allSettled(
     ['500 32px Manrope', '800 32px Manrope', '700 32px Bitter'].map((font) => document.fonts?.load(font, sample)),
   );
+}
+
+async function cardBlob(spec) {
+  await cardFonts(spec);
   return new Promise((resolve, reject) =>
     drawCard(spec).toBlob((b) => (b ? resolve(b) : reject(Error(t('share.failed')))), 'image/png'),
   );

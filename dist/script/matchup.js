@@ -94,6 +94,20 @@ function matchOutcome(report, settings) {
     ${bar([['a', r.win], ['d', r.draw], ['b', r.loss]], `${labels[0]} ${win}, ${labels[1]} ${draw}, ${labels[2]} ${loss}`)}${score}`;
 }
 
+// One game with a random color, in a line: enough until the card is opened.
+function matchShort(m, compareSpeed) {
+  const report = m.speeds[defaultMatchSpeed(m, compareSpeed)],
+    [a, b] = report.players.map((p) => p.username),
+    r = report.results?.random['1'];
+  if (!r) return t('matchup.none');
+  if (r.win === undefined) {
+    const [x, y] = wholePercents([r.expected, 1 - r.expected]);
+    return t('matchup.shortPoints', { a, b, x, y });
+  }
+  const [x, d, y] = wholePercents([r.win, r.draw, r.loss]);
+  return t('matchup.short', { a, b, x, d, y });
+}
+
 function drawMatchup(slot, m, compareSpeed) {
   if (!slot || !m) return;
   const speed = matchSettings.speed || defaultMatchSpeed(m, compareSpeed);

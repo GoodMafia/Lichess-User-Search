@@ -19,13 +19,16 @@ import httpx
 from dist.engine.analytics import predict
 from dist.engine.ingest import MAX_BYTES, MAX_IMPORTED_GAMES, parse_export, parse_ndjson, strict_json_loads
 from dist.engine.reports import build_report
-from dist.engine import sync
+from dist.engine.rivalry import MAX_MEETINGS
+from dist.engine import chesscom, sync
 from dist.engine.schema import SPEEDS, AppError, validate_username
 from dist.engine.version import engine_id
 from server.cache import Cache
 from server.store import GameStore
 
 LICHESS = "https://lichess.org"
+CHESSCOM = "https://api.chess.com"
+PLATFORMS = ("lichess", "chesscom")
 USER_AGENT = "Lichess Data Analyzer/1.0 (https://github.com/GoodMafia/Lichess-User-Search)"
 MAX_LIVE_GAMES = 5000
 ALL_PERFS = ",".join(SPEEDS)
@@ -54,7 +57,11 @@ async def _lifespan(application):
     cache = Cache(cache_path)
     store = GameStore(os.environ.get("LDA_STORE") or (
         cache_path if cache_path == ":memory:" else str(Path(cache_path).with_name("library.sqlite"))))
-    async with httpx.AsyncClient(base_url=LICHESS, headers=headers, timeout=12) as client:
+    async with httpx.AsyncClient(base_url=LICHESS, headers=headers, timeout=12) as client, \
+            httpx.AsyncClient(base_url=CHESSCOM, headers={"User-Agent": USER_AGENT}, timeout=30) as other:
+        application.state.chesscom = other
+        application.state.chesscom_retry_at = 0
+        application.state.months = {}        # "chesscom:name" -> months with games
         application.state.lichess = client
         application.state.lichess_lock = asyncio.Lock()
         application.state.retry_at = 0
@@ -160,6 +167,79 @@ def _require_response(response, state, missing):
         raise RequestError("unavailable", "Lichess is unavailable right now. Please try again later.", 502)
 
 
+def _platform(value):
+    if value not in PLATFORMS:
+        raise RequestError("badRequest", "Unknown platform.", 400)
+    return value
+
+
+def _check_chesscom_limit(state):
+    left = state.chesscom_retry_at - asyncio.get_running_loop().time()
+    if left > 0:
+        raise RequestError("rateLimit", f"Chess.com is rate-limiting requests. Try again in {int(left) + 1} s.",
+                           429, seconds=int(left) + 1, site="Chess.com")
+
+
+async def _chesscom_json(state, path):
+    """One answer of the Chess.com public API. No key is needed or sent."""
+    response = await state.chesscom.get(path, headers={"Accept": "application/json"})
+    if response.status_code == 429:
+        state.chesscom_retry_at = asyncio.get_running_loop().time() + 60
+        _check_chesscom_limit(state)
+    if response.status_code in (404, 410):
+        raise RequestError("notFound", "Chess.com profile not found.", 404, site="Chess.com")
+    if not response.is_success:
+        raise RequestError("unavailable", "Chess.com is unavailable right now. Please try again later.", 502,
+                           site="Chess.com")
+    if len(response.content) > MAX_BYTES:
+        raise RequestError("exportTooLarge", "The Chess.com archive exceeds the size limit.", 502, site="Chess.com")
+    try:
+        return strict_json_loads(response.content.decode("utf-8"))
+    except (ValueError, RecursionError) as error:
+        raise RequestError("corrupted", "Chess.com returned corrupted game data.", 502, site="Chess.com") from error
+
+
+async def _chesscom_profile(state, name, user):
+    """Profile, statistics and the list of months, cached like a Lichess profile."""
+    base = f"/pub/player/{quote(name.casefold(), safe='')}"
+    player = await _chesscom_json(state, base)
+    stats = await _chesscom_json(state, base + "/stats")
+    archives = await _chesscom_json(state, base + "/games/archives")
+    profile, months = chesscom.profile(player, stats), chesscom.months_of(archives)
+    state.cache.put(f"months|{user}", months)
+    state.months[user] = months
+    return profile
+
+
+def _planner(state, user):
+    """Which planner says what to download next for this stored player."""
+    if not user.startswith("chesscom:"):
+        return sync.plan
+    months = state.months.get(user) or []
+    return lambda store, user_, scope, limit, now: chesscom.plan(store, user_, scope, limit, now, months)
+
+
+async def _chesscom_step(request, user, speed, limit, progress, timing):
+    """Fetch and store the next month. Months are saved whole or not at all."""
+    state = request.app.state
+    months = state.months.get(user) or []
+    wanted = chesscom.plan(state.store, user, speed, limit, time.time(), months)
+    if wanted is None:
+        return 0
+    held = sync.held(state.store, user, speed, sync.coverage(state.store, user, "all"))
+    progress.update(stage="games", count=min(held, limit), max=limit)
+    started = time.perf_counter()
+    async with asyncio.timeout(STEP_TIMEOUT):
+        data = await _chesscom_json(state, f"/pub/player/{quote(user.split(':', 1)[1], safe='')}/games/{wanted['month']}")
+    records = await asyncio.to_thread(chesscom.convert_month, data)
+    fetched = time.perf_counter()
+    added, _ = chesscom.ingest(state.store, user, speed, wanted, records, time.time(), months)
+    timing.update(exportMs=round((fetched - started) * 1000), saveMs=round((time.perf_counter() - fetched) * 1000),
+                  received=len(records), added=added)
+    log.info("chess.com %s %s %s %s", user, speed, wanted, timing)
+    return max(added, 1)     # a month without new games is still progress
+
+
 @app.get("/api/health")
 async def health():
     return {"status": "ok", "engine": ENGINE_ID}
@@ -172,7 +252,8 @@ def dataset_key(name, speed, limit):
 def _payload(state, key, view, cached=False, profile=None, **extra):
     """What is stored for a dataset right now, or None when there is nothing."""
     user, speed, limit = key.split("|")
-    held = sync.snapshot(state.store, user, speed, int(limit), time.time(), full=view != "summary")
+    held = sync.snapshot(state.store, user, speed, int(limit), time.time(), full=view != "summary",
+                         planner=_planner(state, user))
     profile = profile or state.store.profile(user)
     if profile is None:
         return None
@@ -260,19 +341,21 @@ async def _step(request, user, speed, limit, progress, timing):
     return added
 
 
-def _player_query(name, speed, max):
+def _player_query(name, speed, max, platform="lichess"):
     name = validate_username(name)
+    _platform(platform)
     if speed not in SPEEDS and speed != "all":
         raise RequestError("speed", "Choose a supported time control.", 400)
     if not max.isascii() or not max.isdigit() or len(max) > 4 or not 1 <= int(max) <= MAX_LIVE_GAMES:
         raise RequestError("gameCount", f"The number of games must be between 1 and {MAX_LIVE_GAMES}.",
                            400, max=MAX_LIVE_GAMES)
-    return name, int(max), dataset_key(name, speed, int(max))
+    stored = f"chesscom:{name}" if platform == "chesscom" else name
+    return name, int(max), dataset_key(stored, speed, int(max))
 
 
 @app.get("/api/player/{name}")
 async def get_player(request: Request, name: str, speed: str = "blitz", max: str = "1000",
-                     view: str = "full"):
+                     view: str = "full", platform: str = "lichess"):
     """One step of a download: at most one batch of games. Repeat until ``done``."""
     state, key, profile = request.app.state, None, None
 
@@ -287,28 +370,35 @@ async def get_player(request: Request, name: str, speed: str = "blitz", max: str
         return JSONResponse(body, status_code=status or getattr(error, "status", 400))
 
     try:
-        name, limit, key = _player_query(name, speed, max)
-        user = name.casefold()
+        name, limit, key = _player_query(name, speed, max, platform)
+        user = key.split("|", 1)[0]
+        chess = platform == "chesscom"
         state.store.expire(user)
         hit = state.cache.get(f"profile|{user}")
         profile = hit and hit[0]
-        if profile and sync.plan(state.store, user, speed, limit, time.time()) is None:
+        if chess:
+            months = state.cache.get(f"months|{user}")
+            if months:
+                state.months[user] = months[0]
+            else:
+                profile = None           # the list of months is read together with the profile
+        if profile and _planner(state, user)(state.store, user, speed, limit, time.time()) is None:
             return await asyncio.to_thread(_payload, state, key, view, True, profile, added=0, timing={})
         progress = {"stage": "queued", "count": 0, "max": limit}
         state.progress.setdefault(key, progress)
         timing = {}
         try:
             async with _lichess_turn(request):
-                _check_rate_limit(state)
+                (_check_chesscom_limit if chess else _check_rate_limit)(state)
                 state.progress[key] = progress
                 if profile is None:
                     progress.update(stage="profile")
                     started = time.perf_counter()
-                    profile = await _profile(state, name)
+                    profile = await (_chesscom_profile(state, name, user) if chess else _profile(state, name))
                     timing["profileMs"] = round((time.perf_counter() - started) * 1000)
                     state.cache.put(f"profile|{user}", profile)
                     state.store.set_profile(user, profile)
-                added = await _step(request, user, speed, limit, progress, timing)
+                added = await (_chesscom_step if chess else _step)(request, user, speed, limit, progress, timing)
         finally:
             if state.progress.get(key) is progress:
                 del state.progress[key]
@@ -316,40 +406,42 @@ async def get_player(request: Request, name: str, speed: str = "blitz", max: str
     except RequestError as error:
         return failed(error)
     except (TimeoutError, httpx.TimeoutException):
-        return failed(AppError("timeout", "Lichess did not respond in time. Please try again later."), 504)
+        site = "Chess.com" if platform == "chesscom" else "Lichess"
+        return failed(AppError("timeout", f"{site} did not respond in time. Please try again later.", site=site), 504)
     except httpx.HTTPError:
-        return failed(AppError("network", "Could not reach Lichess. Check the connection and try again."), 502)
+        site = "Chess.com" if platform == "chesscom" else "Lichess"
+        return failed(AppError("network", f"Could not reach {site}. Check the connection and try again.", site=site), 502)
     except ValueError as error:
         return _error(error, 400)
 
 
 @app.get("/api/progress/{name}")
-async def get_progress(request: Request, name: str, speed: str = "blitz", max: str = "1000"):
+async def get_progress(request: Request, name: str, speed: str = "blitz", max: str = "1000",
+                       platform: str = "lichess"):
     """Where a running download stands: idle, queued, profile or games (with a count)."""
     try:
-        _, _, key = _player_query(name, speed, max)
+        _, _, key = _player_query(name, speed, max, platform)
     except ValueError as error:
         return _error(error)
     return request.app.state.progress.get(key, {"stage": "idle"})
 
 
-@app.get("/api/crosstable/{first}/{second}")
-async def get_crosstable(request: Request, first: str, second: str):
-    """All-time score between two accounts, as reported by Lichess."""
+async def _between(request, kind, first, second, path, read, accept="application/json"):
+    """One cached Lichess answer about two accounts. ``read`` turns its text into data."""
     try:
         first, second = validate_username(first), validate_username(second)
         state = request.app.state
-        key = f"crosstable|{first.casefold()}|{second.casefold()}"
+        key = f"{kind}|{first.casefold()}|{second.casefold()}"
         if hit := state.cache.get(key):
             return hit[0]
         async with _lichess_turn(request):
             _check_rate_limit(state)
             async with asyncio.timeout(DOWNLOAD_TIMEOUT):
-                response = await state.lichess.get(
-                    f"/api/crosstable/{quote(first, safe='')}/{quote(second, safe='')}")
+                response = await state.lichess.get(path.format(quote(first, safe=""), quote(second, safe="")),
+                                                   headers={"Accept": accept})
             _require_response(response, state, ("notFound", "Player not found."))
         try:
-            data = strict_json_loads(response.content.decode("utf-8"))
+            data = read(response.content.decode("utf-8"))
         except (ValueError, RecursionError) as error:
             raise RequestError("unavailable", "Lichess returned an unknown format.", 502) from error
         state.cache.put(key, data)
@@ -360,6 +452,21 @@ async def get_crosstable(request: Request, first: str, second: str):
         return _error(AppError("network", "Could not reach Lichess."), 502)
     except ValueError as error:
         return _error(error, 400)
+
+
+@app.get("/api/crosstable/{first}/{second}")
+async def get_crosstable(request: Request, first: str, second: str):
+    """All-time score between two accounts, as reported by Lichess."""
+    return await _between(request, "crosstable", first, second, "/api/crosstable/{}/{}", strict_json_loads)
+
+
+@app.get("/api/meetings/{first}/{second}")
+async def get_meetings(request: Request, first: str, second: str):
+    """The latest games the two accounts played against each other."""
+    return await _between(
+        request, "meetings", first, second,
+        "/api/games/user/{}?vs={}&max=" + str(MAX_MEETINGS) + "&moves=false&opening=true",
+        lambda text: {"games": parse_ndjson(text)}, "application/x-ndjson")
 
 
 def _stored(state, key):
@@ -408,11 +515,11 @@ async def get_report(request: Request):
         kind, options = data.get("kind"), data.get("options") or {}
         games, identity = await asyncio.to_thread(_source, state, data.get("source"))
         other, other_identity, other_name = None, None, data.get("otherUsername")
-        if kind == "compare":
+        if kind in ("compare", "meetings"):
             other_games, other_identity = await asyncio.to_thread(_source, state, data.get("other"))
             other = (other_games, other_name)
         memo = None
-        if identity and (kind != "compare" or other_identity):
+        if identity and (kind not in ("compare", "meetings") or other_identity):
             # Hashed: the key must not grow with whatever the caller put in the options.
             memo = sha256(repr((kind, data.get("username"), sorted(options.items()),
                                 identity, other_identity)).encode("utf-8", "surrogatepass")).digest()

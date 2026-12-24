@@ -11,7 +11,7 @@ from math import exp, log, sqrt
 from statistics import fmean, stdev
 
 from .analytics import _wilson
-from .features import (expected_score, has_endgame_support, move_features, opening_family)
+from .features import (expected_score, game_moves, has_endgame_support, move_features, opening_family)
 from .forecast import expected_win
 from .schema import SPEEDS, mapping, select_games
 
@@ -319,6 +319,37 @@ def _traits(style):
     return sorted(rows, key=lambda row: TRAITS.index(row["key"]))
 
 
+FACT_STREAK, FACT_MATE, FACT_LONG = 5, 20, 80
+
+
+def _fact(games):
+    """One thing that happened in these games, for the profile card: counted, never estimated.
+
+    A long run of wins, else a quick mate, else a very long game; each with the
+    game that shows it. None when the sample has no move lists and no run of wins.
+    """
+    best, run = [], []
+    for game in games:
+        run = run + [game] if game.result == "win" else []
+        if len(run) > len(best):
+            best = run
+    plies = [(len(game_moves(g)), g) for g in games if game_moves(g)]
+    mates = [(n, g) for n, g in plies if g.result == "win" and g.raw.get("status") == "mate" and n >= 3]
+    found = []
+    if len(best) >= 2:
+        found.append(("streak", len(best), best[-1], len(best) >= FACT_STREAK))
+    if mates:
+        n, game = min(mates, key=lambda item: item[0])
+        found.append(("mate", (n + 1) // 2, game, (n + 1) // 2 <= FACT_MATE))
+    if plies:
+        n, game = max(plies, key=lambda item: item[0])
+        found.append(("long", (n + 1) // 2, game, (n + 1) // 2 >= FACT_LONG))
+    if not found:
+        return None
+    key, value, game, _ = next((item for item in found if item[3]), found[-1])
+    return {"key": key, "value": value, "id": game.id, "date": game.start}
+
+
 def chess_dna(games, username, speed=None, window=500):
     """Profile the latest ``window`` games, optionally for one time control."""
     selected = select_games(games, username, speed=speed, limit=window, all_speeds=True)
@@ -348,8 +379,80 @@ def chess_dna(games, username, speed=None, window=500):
         "archetype": archetype, "metrics": metrics, "record": overall,
         "colors": {c: _record(rows) for c, rows in by_color.items()},
         "lengths": _lengths(selected, by_game), "openings": _preferences(selected),
-        "progression": progression, "traits": _traits(style),
+        "progression": progression, "traits": _traits(style), "fact": _fact(selected),
         "endgames": {**_record(reached), "reached": len(reached), "known": known_endgame},
         **_insights(by_color, reached,
                     sum(g.timed_loss for g in selected) / losses if losses else 0, losses),
+    }
+
+
+# -- evolution ---------------------------------------------------------------
+
+RECENT_BLOCK = 100        # latest games against the same number before them
+JACKKNIFE = 10            # blocks left out in turn to estimate the usual swing
+MIN_CHANGE = 5            # points on the 0–100 scale; less is not worth naming
+EVOLUTION_CAP = 2000      # halves of the latest games; replaying 5000 takes too long in a browser
+
+
+def _values(games, by_game):
+    return {m["key"]: m["value"] for m in _style(games, by_game)}
+
+
+def _swing(games, by_game):
+    """Standard error of each style value: leave one block of games out at a time."""
+    n = len(games)
+    runs = []
+    for block in range(JACKKNIFE):
+        keep = [i for i in range(n) if i * JACKKNIFE // n != block]
+        runs.append(_values([games[i] for i in keep], [by_game[i] for i in keep]))
+    errors = {}
+    for key in runs[0]:
+        values = [run[key] for run in runs if run[key] is not None]
+        if len(values) == JACKKNIFE:
+            mean = fmean(values)
+            errors[key] = sqrt((JACKKNIFE - 1) / JACKKNIFE * sum((v - mean) ** 2 for v in values))
+    return errors
+
+
+def _period(games, by_game):
+    values = _values(games, by_game)
+    found = _archetype(values) if len(games) >= MIN_GAMES else None
+    return {"n": len(games), "from": games[0].start, "to": games[-1].start,
+            "speeds": dict(Counter(g.speed for g in games if g.speed)),
+            "archetype": found["key"] if found else None}, values, _swing(games, by_game)
+
+
+def _compare_periods(older, newer):
+    first, before, first_error = _period(*older)
+    second, after, second_error = _period(*newer)
+    traits = []
+    for key, a in before.items():
+        b = after[key]
+        known = a is not None and b is not None and key in first_error and key in second_error
+        delta = round(b - a, 1) if a is not None and b is not None else None
+        clear = bool(known and abs(delta) >= MIN_CHANGE
+                     and abs(delta) > Z95 * sqrt(first_error[key] ** 2 + second_error[key] ** 2))
+        traits.append({"key": key, "before": a, "after": b, "delta": delta, "clear": clear})
+    return {"older": first, "newer": second, "traits": traits}
+
+
+def dna_evolution(games, username, speed=None):
+    """How the five style values differ between two periods. Style only, never results."""
+    selected = select_games(games, username, speed=speed, all_speeds=True)
+    loaded = len(selected)
+    selected = selected[-EVOLUTION_CAP:]
+    total = len(selected)
+    by_game = [move_features(g) for g in selected]
+
+    def part(start, end):
+        return selected[start:end], by_game[start:end]
+
+    half = total // 2
+    return {
+        "n": total, "loaded": loaded,
+        "recent": _compare_periods(part(total - 2 * RECENT_BLOCK, total - RECENT_BLOCK),
+                                   part(total - RECENT_BLOCK, total))
+        if total >= 2 * RECENT_BLOCK else {"need": 2 * RECENT_BLOCK},
+        "halves": _compare_periods(part(0, half), part(total - half, total))
+        if half >= MIN_GAMES else {"need": 2 * MIN_GAMES},
     }

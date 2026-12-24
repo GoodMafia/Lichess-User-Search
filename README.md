@@ -1,14 +1,14 @@
 # Lichess Data Analyzer
 
-Turns a player's rated Lichess games into readable statistics: openings, results after losses, clock use and playing style.
+Turns a player's rated Lichess or Chess.com games into readable statistics: openings, results after losses, clock use and playing style.
 
-**[Live demo](https://goodmafia.github.io/Lichess-User-Search/)** · Version 1.3.0 · Author: **Daniil Makagonov**
+**[Live demo](https://goodmafia.github.io/Lichess-User-Search/)** · Version 2.0.0 · Author: **Daniil Makagonov**
 
 ![Overview page of a public account](docs/screenshot.jpg)
 
 The project grew out of Lichess User Search, a small profile search page I first committed in August 2023. That earlier code remains in the repository history.
 
-This is an independent project. It is not affiliated with or endorsed by Lichess.
+This is an independent project. It is not affiliated with or endorsed by Lichess or Chess.com.
 
 ## Why I built this
 
@@ -37,16 +37,19 @@ assumption, but the sample was too small to show that losses caused it.
 | Section | What it shows |
 | --- | --- |
 | **Overview** | Short insights (openings, losses, time control), profile, rating history, results by color, opponents and recent games |
-| **Chess DNA** | Playing-style and performance metrics with ⓘ explanations, a rule-based archetype, and findings marked as confirmed, preliminary or descriptive ([methodology](docs/CHESS_DNA_METHODOLOGY.md)) |
+| **Chess DNA** | Playing-style and performance metrics with ⓘ explanations, a rule-based archetype, and findings marked as confirmed, preliminary or descriptive, and how the style differs between two periods ([methodology](docs/CHESS_DNA_METHODOLOGY.md)) |
 | **Results** | Results by time control, next-game outcome forecast and model comparison |
-| **Openings** | Top openings by color, W/D/L, score against expectation and a cautious weakness detector ([rules](docs/ANALYTICS_V1_1.md)) |
+| **Openings** | Top openings by color, W/D/L, score against expectation, a cautious weakness detector ([rules](docs/ANALYTICS_V1_1.md)), and an opening tree with a board that flags branches scoring clearly lower than your other games of that color |
 | **Time & Tilt** | Results after 1, 2 and 3+ losses, playing sessions, clock use by move number and exact time control, breaks, hours and saved games ([rules](docs/ANALYTICS_V1_1.md)) |
-| **Compare** | Two players over the same number of latest games, repertoire and head-to-head |
-| **Opponent** | Opponent Scout: one player's recent openings, first moves, results by color and style, with example games |
+| **Coach** | Up to three training priorities from your own findings and a seven-day plan, saved plans with a before and after comparison, export and import. Everything stays in this browser |
+| **Compare** | Chess Rivalry: two players in their shared time control over the same number of games, with ratings, styles, repertoires, common opening lines and every game Lichess lists between them |
+| **Opponent** | Opponent Blueprint: what they usually play with each color and one line to prepare with a board and example games; in Detailed also the repertoire, older against newer games, and a downloadable report |
 | **Matchup Predictor** | Part of Compare: Elo expected score, win/draw/loss when a draw rate can be measured, matches of 1, 3, 5 or 10 games ([model](docs/MATCHUP_PREDICTOR.md)) |
-| **Wrapped** | Monthly, yearly or loaded-history recap |
+| **Wrapped** | Monthly, yearly or loaded-history recap as six cards, each downloaded or copied exactly as shown |
 
-- PNG share cards for Chess DNA, Compare and Wrapped.
+- **Lichess and Chess.com**: pick the site before searching; the page shows where the games came from, and two players from different sites can be compared (their ratings are not compared).
+- **Chess Identity**: a card with a player's archetype, three traits, favorite openings, one fact and the sample behind it, in four layouts. **Identity VS** puts two players on one card. Both download as PNG and copy to the clipboard where the browser allows it.
+- PNG share cards for Chess DNA, Chess Rivalry and Wrapped.
 - English (default) and Russian interface; switching does not download games again.
 - Player search, or import of a PGN/NDJSON file.
 - UltraBullet is a separate time control everywhere.
@@ -55,7 +58,7 @@ assumption, but the sample was too small to show that losses caused it.
 
 The start page links to a saved example on real games of one public account. Everything else needs a loaded player or file; Compare and Opponent Scout also work without an analysis of your own.
 
-The address always describes what is on screen: `?user=NAME&tab=dna`, `?compare=A,B`, `?scout=NAME` (optional `speed` and `games`).
+The address always describes what is on screen: `?user=NAME&tab=dna`, `?compare=A,B`, `?scout=NAME` (optional `speed`, `games`, `view` for the time control shown in a section, `platform=chesscom`, and `vs` when the second player is on the other site). A link without `platform` means Lichess.
 
 ## Research
 
@@ -80,10 +83,10 @@ AI-assisted coding tools were used for implementation and iterative improvement.
 
 ## Two levels of detail
 
-- **Simple** (default): the main numbers, short answers in plain words, one thing to work on when the games point to it.
-- **Advanced**: every metric, table, chart, interval, sample size and method note.
+- **Simple** (default): a few large numbers and pictures with one short thought each, one thing to work on when the games point to it.
+- **Detailed**: every metric, table, chart, interval, sample size and method note.
 
-Switching is instant, downloads nothing and is remembered in the browser. The Features table lists what is available; several items appear only in Advanced.
+The switch is in the top bar while a report is open. Switching is instant, downloads nothing and is remembered in the browser. The Features table lists what is available; several items appear only in Detailed.
 
 ## Themes
 
@@ -104,11 +107,11 @@ Browser (dist/index.html)
    │  server mode                          static mode (file:// or static hosting)
    ▼                                        ▼
 FastAPI server (server/)              Web Worker + Pyodide
-   │  one queued Lichess request            │
+   │  one queued request per site           │
    ├─ SQLite response cache                 ├─ games saved in IndexedDB
    └─ SQLite game library                   │
    ▼                                        ▼
-         Python analytics engine (dist/engine/)  ◄──  Lichess public API
+         Python analytics engine (dist/engine/)  ◄──  Lichess and Chess.com public APIs
 ```
 
 - The same engine code computes statistics on the server and in the browser.
@@ -133,7 +136,7 @@ Statistics are off until a Website ID is set in `dist/script/analytics.js`. With
 
 **Sent:** a page view; the events `analysis_started`, `analysis_completed`, `analysis_failed`, `comparison_completed`, `wrapped_exported`, `dna_exported`, `mode_changed`, `language_changed` and `theme_changed`; with them only fixed words (kind of analysis, error code, mode, language, theme), the page path without its query, the origin of the referring site, and the browser language and screen size.
 
-**Never sent:** Lichess usernames, games, PGN, file names or addresses with `?user=` or `?compare=`.
+**Never sent:** Lichess or Chess.com usernames, games, PGN, file names or addresses with `?user=` or `?compare=`.
 
 Umami receives the IP address and browser name with every request, as any web server does. It derives a country from them and an anonymous visitor hash that changes every month; it does not store the IP address with the statistics. Nothing is counted for local copies, other hosts, automated browsers or browsers with Do Not Track.
 
@@ -158,16 +161,17 @@ For a fixed port: `python -m uvicorn server.app:app --host 127.0.0.1 --port 8000
 
 After updating the files, restart the server: the page reports an error if an older server process is still running.
 
-`dist/index.html` also opens directly in a browser. It then needs an internet connection for Pyodide and python-chess, and calls Lichess from the browser.
+`dist/index.html` also opens directly in a browser. It then needs an internet connection for Pyodide and python-chess, and calls Lichess or Chess.com from the browser.
 
 ## Usage
 
 **In the browser**
 
-1. Enter a Lichess username and press **Analyze**. Time control and number of games are under **Settings**.
-2. Move between the sections in the sidebar; they all use the same download. Choose **Advanced** under the player's name for all numbers.
+1. Choose **Lichess** or **Chess.com**, enter a username and press **Analyze**. Time control and number of games are under **Settings**.
+2. Move between the sections in the sidebar; they all use the same download. Choose **Detailed** in the top bar for all numbers.
 3. In **Compare**, enter a second username to see both players and the matchup estimate.
-4. Use the PNG button on Chess DNA, Compare or Wrapped to save a card.
+4. Pick a card layout in Chess DNA or Compare and press the PNG button; Wrapped cards download as shown.
+5. In **Coach**, save a plan, play, load the games again and see the comparison. **Export progress** keeps a copy outside the browser.
 
 **Through the API** (server on port 8000)
 
@@ -201,7 +205,7 @@ For static hosting, publish the `dist/` folder.
 python -m unittest discover -s tests -v
 ```
 
-- Tests use synthetic games and a mocked Lichess and do not check the real Lichess API. Unit, API and server-mode browser tests need no network.
+- Tests use synthetic games and mocked Lichess and Chess.com; they do not check the real APIs. Unit, API and server-mode browser tests need no network.
 - Static (GitHub Pages) browser tests run with `LDA_STATIC_TESTS=1`; Pyodide comes from the CDN, or from `LDA_PYODIDE_DIR`.
 - Translation tests need Node.js. Browser tests need Playwright: `pip install playwright && playwright install chromium`. Both are skipped when unavailable.
 - Six archive tests are skipped because `research/games.ndjson.gz` is not included.
@@ -211,6 +215,10 @@ After editing `web/`, `dist/script/`, `dist/style/` or `dist/engine/`, rebuild t
 ## Known limitations
 
 - Only rated standard games are analyzed.
+- Chess.com publishes less than Lichess: no computer analysis per move, no UltraBullet or Classical, and ratings after each game rather than before it, so the rating change of the oldest loaded game is unknown. Its Blitz and Rapid boundaries differ from Lichess's.
+- Chess.com is read one month at a time, at most 60 months back. Games between two players are found only among loaded games.
+- Saved Coach plans live in one browser; clearing site data removes them unless they were exported.
+- A comparison of two periods shows a difference, not its cause.
 - "All loaded history" means the latest 100–5,000 games; the page marks partial coverage.
 - Lichess throttles exports, so loading 5,000 games takes several minutes.
 - Opening, post-loss and session results are patterns, not causes. No engine judges any move.
@@ -238,4 +246,4 @@ No license has been chosen yet, so no permission to reuse the project's own code
 
 ## Credits
 
-Built on the [public Lichess API](https://lichess.org/api). Thanks to [Tevajs](https://github.com/Tevajs) for the inspiration behind the original search page.
+Built on the [public Lichess API](https://lichess.org/api) and the [Chess.com Published-Data API](https://www.chess.com/news/view/published-data-api). Thanks to [Tevajs](https://github.com/Tevajs) for the inspiration behind the original search page.

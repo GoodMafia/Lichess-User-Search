@@ -3,12 +3,14 @@
 from collections import Counter
 from datetime import datetime, timezone
 
-from .dna import _record
-from .features import clock_initial, duration_seconds, game_moves, opening_family
+from .dna import MIN_GAMES, _archetype, _record, _style
+from .features import clock_initial, duration_seconds, game_moves, move_features, opening_family
 from .schema import SPEEDS, AppError, select_games
 
 DAY = 86_400_000
 MIN_MONTH_GAMES = 20
+LATEST = {"last100": 100, "last500": 500}
+STYLE_SAMPLE = 500        # the Chess DNA section's default window
 
 
 def _stamp(ms):
@@ -63,6 +65,34 @@ def _best_month(months):
     return None
 
 
+def _style_of(games):
+    """The Chess DNA type of the latest games of the period. Style only, never results."""
+    sample = games[-STYLE_SAMPLE:]
+    if len(sample) < MIN_GAMES:
+        return None
+    metrics = _style(sample, [move_features(g) for g in sample])
+    archetype = _archetype({m["key"]: m["value"] for m in metrics})
+    if archetype is None:
+        return None
+    return {"key": archetype["key"], "n": len(sample),
+            "metrics": [{"key": m["key"], "value": m["value"]} for m in metrics]}
+
+
+def _rival(games):
+    """The opponent met most often, from three games up."""
+    groups = {}
+    for game in games:
+        if game.opponent:
+            groups.setdefault(game.opponent, []).append(game)
+    if not groups:
+        return None
+    name, rows = max(groups.items(), key=lambda item: (len(item[1]), item[0]))
+    if len(rows) < 3:
+        return None
+    return {"name": name, **{k: _record(rows)[k] for k in ("n", "wins", "draws", "losses")},
+            "ids": [g.id for g in reversed(rows) if g.id][:3]}
+
+
 def wrapped(games, username, period="all", speed=None, requested=None, truncated=False, source_speed=None):
     """Summarize one period.
 
@@ -70,16 +100,22 @@ def wrapped(games, username, period="all", speed=None, requested=None, truncated
     is never presented as complete. ``source_speed`` is the download filter.
     """
     everything = select_games(games, username, speed=speed, all_speeds=True)
-    start, end = _period_bounds(period)
+    latest = LATEST.get(period)
+    start, end = (None, None) if latest else _period_bounds(period)
     chosen = [g for g in everything if start is None or start <= g.start < end]
+    if latest:
+        chosen = chosen[-latest:]
     available = sorted({_stamp(g.start).strftime("%Y-%m") for g in everything})
 
     oldest = min((g.start for g in select_games(games, username, all_speeds=True)), default=None)
-    complete = not truncated or (start is not None and oldest is not None and oldest < start)
+    # The latest N are complete when N games are there, however long the history is.
+    complete = (not truncated or (start is not None and oldest is not None and oldest < start)
+                or (latest is not None and len(chosen) == latest))
     coverage = {
         "complete": complete, "truncated": truncated, "oldest": oldest,
         "loaded": len(everything), "limit": requested,
         "speedFilter": speed or (source_speed if source_speed in SPEEDS else None),
+        "latest": latest,
     }
     base = {"period": period, "months": available, "coverage": coverage, "n": len(chosen)}
     if not chosen:
@@ -150,6 +186,9 @@ def wrapped(games, username, period="all", speed=None, requested=None, truncated
         longestDuration=_game_ref(slowest[1], seconds=slowest[0])
         if (slowest := max(durations, key=lambda item: item[0], default=None)) else None,
         achievements=achievements,
+        shortestGame=_game_ref(shortest[1], moves=(shortest[0] + 1) // 2)
+        if (shortest := min((x for x in with_moves if x[0] >= 2), key=lambda item: item[0], default=None)) else None,
+        rival=_rival(chosen), style=_style_of(chosen),
         first=chosen[0].start, last=chosen[-1].start,
     )
     return base

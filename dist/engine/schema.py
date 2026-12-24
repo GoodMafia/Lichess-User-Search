@@ -19,7 +19,8 @@ CAN_DRAW = {
 }
 DRAW_STATUSES = {"draw", "stalemate", "insufficientMaterialClaim"}
 USERNAME = re.compile(r"[A-Za-z0-9_-]{2,30}")
-GAME_ID = re.compile(r"[A-Za-z0-9]{8}")
+# A Lichess id, or "ccl…" / "ccd…" for a live or daily Chess.com game (see chesscom.py).
+GAME_ID = re.compile(r"[A-Za-z0-9]{8}|cc[ld][0-9a-f]{4,32}")
 
 
 class AppError(ValueError):
@@ -145,6 +146,20 @@ def normalize_game(raw, username):
     )
 
 
+def _rating_changes(games):
+    """Chess.com gives the rating after a game. Lichess records carry the rating before
+    it and the change, so both are derived from the previous rated game of the same
+    time control. The first one keeps only the rating after, without a change.
+    """
+    after = [g for g in games if g.raw.get("ratingAfter") and g.raw.get("rated") is not False and g.rating is not None]
+    previous = {}
+    for game in sorted(after, key=lambda g: g.end or g.start):
+        post = game.rating
+        if game.speed in previous:
+            game.rating, game.rating_delta = previous[game.speed], post - previous[game.speed]
+        previous[game.speed] = post
+
+
 def select_games(raw_games, username, speed=None, limit=None, require_speed=False, all_speeds=False):
     """Normalize without modifying raw data, ordered by start.
 
@@ -171,5 +186,6 @@ def select_games(raw_games, username, speed=None, limit=None, require_speed=Fals
         if counts:
             speed = max(counts, key=counts.get)
             selected = [game for game in selected if game.speed == speed]
+    _rating_changes(selected)
     selected.sort(key=lambda game: game.start)
     return selected[-limit:] if limit is not None else selected

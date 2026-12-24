@@ -200,7 +200,9 @@ def _pgn_game(tags, movetext):
     }
     if RESULT_TEXT[result] is not None:
         game["winner"] = RESULT_TEXT[result]
-    game_id = _game_id(tags.get("Site", ""))
+    if tags.get("Site", "").casefold() == "chess.com":
+        _chesscom_tags(game, tags)
+    game_id = game.get("id") or _game_id(tags.get("Site", ""))
     if game_id and GAME_ID.fullmatch(game_id):
         game["id"] = game_id
     if re.search(r"\b(?:casual|unrated)\b", event):
@@ -210,7 +212,7 @@ def _pgn_game(tags, movetext):
     end, precise_end = _date(tags, "End")
     if end is not None and precise_end and end >= start:
         game["lastMoveAt"] = end
-    if tags.get("Opening"):
+    if tags.get("Opening") and "opening" not in game:
         game["opening"] = {"name": tags["Opening"], "eco": tags.get("ECO")}
     if clock:
         game["clock"] = clock
@@ -222,6 +224,21 @@ def _pgn_game(tags, movetext):
     if any(analyses):
         game["analysis"] = analyses
     return game
+
+
+def _chesscom_tags(game, tags):
+    """What a PGN downloaded from Chess.com says in its own way."""
+    from .chesscom import SOURCE, game_id, opening_name  # chesscom imports this module
+
+    game.update(source=SOURCE, ratingAfter=True)
+    identifier = game_id(tags.get("Link", ""))
+    if identifier:
+        game["id"] = identifier
+    if tags.get("Termination", "").casefold().endswith(" on time"):
+        game["status"] = "outoftime"
+    name = opening_name(tags.get("ECOUrl"))
+    if name:
+        game["opening"] = {"name": name, "eco": tags.get("ECO")}
 
 
 def _parse_pgn(text):

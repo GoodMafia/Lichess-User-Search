@@ -1,5 +1,6 @@
 """What a visitor does, on the built page: links, reload, Back, the first screen, every section and size."""
 
+import base64
 import struct
 import unittest
 
@@ -8,10 +9,10 @@ try:
 except ImportError:
     sync_playwright = None
 
-from tests.page_bench import open_page, open_tab, serve
+from tests.page_bench import open_page, open_tab, serve, set_mode
 from tests.synthetic import make_games
 
-TABS = ("overview", "dna", "performance", "openings", "time", "compare", "scout", "wrapped")
+TABS = ("overview", "dna", "performance", "openings", "time", "coach", "compare", "scout", "wrapped")
 WIDTHS = (320, 375, 390, 768, 1024, 1440, 1920)
 READY = "state.job?.stage === 'complete' && !document.querySelector('#tab-content .spinner')"
 
@@ -46,6 +47,74 @@ class PageTests(unittest.TestCase):
 
     def query(self, page):
         return page.evaluate("decodeURIComponent(location.search)")
+
+    # -- the opening tree
+
+    def test_opening_tree_and_board_in_both_views(self):
+        page = self.open("?user=Danya-Chan", width=375)
+        page.wait_for_function(READY)
+        open_tab(page, "openings")
+        page.wait_for_selector("#best-card")
+        self.assertEqual(page.locator("#study-card").count(), 1)
+        self.assertEqual(page.locator("#opening-table, .explorer").count(), 0)
+        set_mode(page, "advanced")
+        page.wait_for_selector(".explorer .board")
+        self.assertEqual(page.locator(".sq").count(), 64)
+        self.assertEqual(page.locator(".sq[data-piece]").count(), 32)
+        page.locator(".branch").first.click()
+        self.assertEqual(page.locator(".sq.moved").count(), 2)
+        page.click("[data-step=back]")
+        self.assertEqual(page.locator(".sq.moved").count(), 0)
+        page.click("[data-step=next]")
+        self.assertEqual(page.locator(".sq.moved").count(), 2)
+        page.click("[data-tree-color=black]")
+        self.assertEqual(page.locator(".crumbs button").count(), 1)
+        self.assertEqual(page.evaluate("document.documentElement.scrollWidth - innerWidth"), 0)
+        self.assertEqual(page.errors, [])
+
+    def test_style_evolution_compares_two_periods(self):
+        page = self.open("?user=Danya-Chan&tab=dna&games=500", width=375)
+        page.wait_for_selector(".strand")
+        self.assertEqual(page.locator(".strand").count(), 3)
+        self.assertEqual(page.locator("#evolution-slot").count(), 0)
+        set_mode(page, "advanced")
+        page.wait_for_selector("#evolution .evo-trait")
+        self.assertEqual(page.locator("#evolution .evo-trait").count(), 5)
+        latest = page.locator("#evolution .periods").inner_text()
+        page.click("[data-evolution=halves]")
+        self.assertNotEqual(page.locator("#evolution .periods").inner_text(), latest)
+        self.assertEqual(page.evaluate("document.documentElement.scrollWidth - innerWidth"), 0)
+        self.assertEqual(page.errors, [])
+
+    def test_wrapped_is_six_cards_that_download_as_shown(self):
+        for width, columns in ((1440, 3), (1024, 2), (375, 1), (320, 1)):
+            page = self.open("?user=Danya-Chan&tab=wrapped&games=500", width=width)
+            page.wait_for_function("document.querySelectorAll('.gallery canvas').length === 6")
+            self.assertEqual(page.evaluate(
+                "new Set([...document.querySelectorAll('.gallery li')].map(li => li.offsetLeft)).size"), columns, width)
+            self.assertEqual(page.evaluate(
+                "[...document.querySelectorAll('.gallery, .gallery li, .gallery-view')]"
+                ".filter(e => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1).length"), 0, width)
+            self.assertEqual(page.evaluate("document.documentElement.scrollWidth - innerWidth"), 0, width)
+            shown = page.evaluate("document.querySelector('.gallery canvas').toDataURL()")
+            with page.expect_download() as download:
+                page.click(".gallery li[data-card='0'] [data-share=download]")
+            with open(download.value.path(), "rb") as file:
+                saved = base64.b64encode(file.read()).decode()
+            self.assertEqual(shown.split(",", 1)[1], saved, width)
+            self.assertEqual(page.errors, [])
+
+    def test_tabs_and_views_ask_lichess_nothing_again(self):
+        page = self.open("?user=Danya-Chan&games=500")
+        page.wait_for_function("state.job && state.job.stage === 'complete'")
+        asked = []
+        page.on("request", lambda r: asked.append(r.url) if "lichess.org" in r.url else None)
+        for tab in ("dna", "openings", "coach", "wrapped", "overview"):
+            open_tab(page, tab)
+            set_mode(page, "advanced")
+            set_mode(page, "simple")
+        self.assertEqual(asked, [])
+        self.assertEqual(page.errors, [])
 
     # -- the sidebar
 
@@ -227,7 +296,7 @@ class PageTests(unittest.TestCase):
         for language in ("en", "ru"):
             page.click(f"[data-lang={language}]")
             for mode in ("simple", "advanced"):
-                page.click(f".mode-switch [data-mode={mode}]")
+                set_mode(page, mode)
                 for tab in TABS:
                     page.set_viewport_size({"width": 1440, "height": 800})
                     open_tab(page, tab)
@@ -281,7 +350,7 @@ class PageTests(unittest.TestCase):
         for width in (1340, 375):
             page = self.open("?compare=Danya-Chan,Bravo_Longer-Name", width=width)
             page.wait_for_selector(".duel .findings:not(:has(.spinner))")
-            page.click("details.fold summary")
+            set_mode(page, "advanced")
             for name in ("speed", "color", "format"):
                 field = page.locator(f"#mu-{name}-dd")
                 for block in ("start", "center", "end"):
@@ -320,10 +389,13 @@ class PageTests(unittest.TestCase):
         page.wait_for_function(READY)
         self.assertFalse(page.is_visible("#tabs"))
         page.evaluate("scrollTo(0, 600)")
-        self.assertAlmostEqual(page.locator("#side").bounding_box()["y"], 0, delta=1)
+        # The header with the view switch stays on top, the section menu right under it.
+        header = page.locator(".topbar").bounding_box()
+        self.assertAlmostEqual(header["y"], 0, delta=1)
+        self.assertAlmostEqual(page.locator("#side").bounding_box()["y"], header["height"], delta=1)
         page.click("#nav-toggle")
         self.assertEqual(page.get_attribute("#nav-toggle", "aria-expanded"), "true")
-        self.assertEqual(page.locator(".tab:visible").count(), 8)
+        self.assertEqual(page.locator(".tab:visible").count(), 9)
         page.keyboard.press("Escape")
         self.assertFalse(page.is_visible("#tabs"))
         open_tab(page, "time")
@@ -338,17 +410,75 @@ class PageTests(unittest.TestCase):
         for tab in TABS:
             open_tab(page, tab)
             box = page.locator(".mode-switch").bounding_box()
-            places.add((round(box["x"]), round(box["y"] + page.evaluate("scrollY"))))
+            places.add((round(box["x"]), round(box["y"])))
             for mode in ("advanced", "simple"):
-                page.click(f"[data-mode={mode}]")
+                set_mode(page, mode)
         self.assertEqual(len(places), 1)
         self.assertEqual(len(self.lichess.calls), before)
+
+    def test_the_mode_is_in_the_header_only_while_a_report_is_open(self):
+        for width in (375, 768, 1440):
+            page = self.open(width=width, language="ru")
+            page.wait_for_selector(".at-home .is-home")
+            self.assertFalse(page.is_visible("#mode-box"), width)
+            for tool in ("compare", "scout"):
+                page.click("[data-goal=compare]" if tool == "compare" else "#open-scout")
+                self.assertTrue(page.is_visible("#mode-box"), (width, tool))
+                page.click("#go-home")
+                page.wait_for_selector(".at-home .is-home")
+                self.assertFalse(page.is_visible("#mode-box"), (width, tool))
+            self.analyze(page)
+            set_mode(page, "advanced")
+            for tab in TABS:
+                open_tab(page, tab)
+                self.assertTrue(page.is_visible(".topbar #mode-box"), (width, tab))
+                self.assertEqual(page.locator("[data-mode]").count(), 2, (width, tab))
+                self.assertEqual(page.evaluate("[uiMode, state.tab]"), ["advanced", tab])
+                self.assertEqual(page.locator("[data-mode][aria-pressed=true]").evaluate("(b) => b.textContent"), "Подробный")
+            page.click(".brand")
+            page.wait_for_selector(".at-home .is-home")
+            self.assertFalse(page.is_visible("#mode-box"), width)
+            self.assertEqual(page.errors, [])
+
+    def test_the_mode_menu_by_keyboard(self):
+        page = self.open("?user=Danya-Chan&tab=openings", width=375)
+        page.wait_for_function(READY)
+        focused = "document.activeElement.id || document.activeElement.dataset.mode"
+        page.focus("#mode-menu")
+        self.assertEqual(page.get_attribute("#mode-menu", "aria-label"), "Level of detail: Simple")
+        page.keyboard.press("Enter")
+        self.assertEqual((page.get_attribute("#mode-menu", "aria-expanded"), page.evaluate(focused)), ("true", "simple"))
+        page.keyboard.press("Escape")
+        self.assertEqual((page.is_visible("#mode-switch"), page.evaluate(focused)), (False, "mode-menu"))
+        page.keyboard.press("Enter")
+        page.keyboard.press("Tab")
+        page.keyboard.press("Enter")
+        self.assertEqual(page.evaluate("[uiMode, state.tab]"), ["advanced", "openings"])
+        self.assertEqual((page.is_visible("#mode-switch"), page.evaluate(focused)), (False, "mode-menu"))
+        self.assertEqual(page.get_attribute("#mode-menu", "aria-label"), "Level of detail: Detailed")
+        page.click("#mode-menu")
+        page.mouse.click(10, 600)
+        self.assertFalse(page.is_visible("#mode-switch"))
+
+    def test_the_header_never_overlaps_itself(self):
+        page = self.open("?user=Danya-Chan")
+        page.wait_for_function(READY)
+        for language in ("en", "ru"):
+            page.click(f"[data-lang={language}]")
+            for width in (320, 361, 375, 390, 641, 768, 1001, 1121, 1440):
+                page.set_viewport_size({"width": width, "height": 800})
+                gaps = page.evaluate("""() => { const boxes = [...document.querySelectorAll('.brand > *, .topbar-inner > :not(.brand)')]
+                    .map((e) => e.getBoundingClientRect()).filter((r) => r.width).sort((a, b) => a.left - b.left);
+                    return boxes.slice(1).map((r, i) => r.left - boxes[i].right).concat(innerWidth - boxes.at(-1).right); }""")
+                self.assertGreaterEqual(min(gaps), 0, (language, width, gaps))
 
     def test_comparison_has_one_link_and_one_picture_button(self):
         for mode in ("simple", "advanced"):
             page = self.open("?compare=Danya-Chan,Bravo_Longer-Name", mode=mode)
             page.wait_for_selector(".duel .findings:not(:has(.spinner))")
-            self.assertEqual(page.locator(".duel-actions button").all_inner_texts(), ["Copy link", "Download PNG"])
+            self.assertEqual(page.locator(".duel-actions button").all_inner_texts(), ["Copy link"])
+            # The picture is chosen and taken under it: one button there too.
+            self.assertEqual(page.locator(".duel [data-share=download]").count(), 1)
         self.assertTrue(page.is_visible("#cmp-details"))
 
     def test_explanations_float_and_never_move_the_page(self):
@@ -373,7 +503,8 @@ class PageTests(unittest.TestCase):
                 with page.expect_download() as download:
                     page.click("[data-share=download]")
                 with open(download.value.path(), "rb") as stream:
-                    self.assertEqual(struct.unpack(">II", stream.read(24)[16:24]), (1080, 1350))
+                    size = (2160, 2700) if tab == "compare" else (1080, 1350)
+                    self.assertEqual(struct.unpack(">II", stream.read(24)[16:24]), size)
             self.assertEqual(page.errors, [])
 
     # -- little or no data

@@ -15,7 +15,7 @@ except ImportError:
     sync_playwright = None
 
 from dist.engine.browser import call_engine
-from tests.page_bench import DIST, Lichess, WORKER, open_tab
+from tests.page_bench import DIST, Lichess, WORKER, open_tab, set_mode
 from tests.synthetic import make_games
 from tools.build import build
 
@@ -104,8 +104,8 @@ class AnalyticsTests(unittest.TestCase):
         with page.expect_download():
             page.click("[data-share=download]")
         page.wait_for_function("window.sent.length === 4")
-        page.click("[data-mode=advanced]")
-        page.click("[data-mode=advanced]")
+        set_mode(page, "advanced")
+        set_mode(page, "advanced")
         page.click("[data-lang=ru]")
         page.click("[data-lang=ru]")
         page.click("#theme-toggle")

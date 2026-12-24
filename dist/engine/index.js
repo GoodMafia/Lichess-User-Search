@@ -130,20 +130,42 @@ const post = (body, signal) => ({
   signal,
 });
 
-// Without a server the browser talks to Lichess itself: one request at a time.
-let lichessQueue = Promise.resolve();
-function lichessTurn(task, signal) {
-  const run = lichessQueue.then(() => {
-    signal?.throwIfAborted();
-    return task();
-  });
-  lichessQueue = run.catch(() => {});
-  if (!signal) return run;
-  const aborted = new Promise((_, reject) =>
-    signal.addEventListener('abort', () => reject(signal.reason), { once: true }),
-  );
-  return Promise.race([run, aborted]);
+// Where games come from. A file has no platform of its own.
+const PLATFORMS = { lichess: 'Lichess', chesscom: 'Chess.com' };
+const isLive = (dataset) => Boolean(PLATFORMS[dataset?.origin]);
+const siteName = (platform) => PLATFORMS[platform] || PLATFORMS.lichess;
+const profileUrl = (username, platform) =>
+  platform === 'chesscom'
+    ? `https://www.chess.com/member/${encodeURIComponent(username)}`
+    : `https://lichess.org/@/${encodeURIComponent(username)}`;
+// The address of a game. Chess.com ids are "ccl…" (live) or "ccd…" (daily), longer
+// than the 8 characters of a Lichess id.
+function gameUrl(id, color) {
+  const chess = id.length > 8 && /^cc([ld])([0-9a-f]+)$/.exec(id);
+  if (!chess) return `https://lichess.org/${encodeURIComponent(id)}${color === 'black' ? '/black' : ''}`;
+  const key = chess[2].length === 32 ? chess[2].replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-') : chess[2];
+  return `https://www.chess.com/game/${chess[1] === 'l' ? 'live' : 'daily'}/${key}`;
 }
+
+// Without a server the browser talks to Lichess and Chess.com itself: one request
+// at a time to each.
+function queue() {
+  let tail = Promise.resolve();
+  return (task, signal) => {
+    const run = tail.then(() => {
+      signal?.throwIfAborted();
+      return task();
+    });
+    tail = run.catch(() => {});
+    if (!signal) return run;
+    const aborted = new Promise((_, reject) =>
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true }),
+    );
+    return Promise.race([run, aborted]);
+  };
+}
+const lichessTurn = queue(),
+  chesscomTurn = queue();
 
 let retryAt = 0,
   limited = 0; // 429 answers in a row
@@ -190,32 +212,34 @@ async function readArchive(response, into, progress, kick) {
   into.text += decoder.decode();
 }
 
-const playerKey = (name, speed, max) => `${name.trim().toLowerCase()}|${speed}|${max}`;
-const cachedPlayer = (name, speed, max) => {
-  const hit = players.get(playerKey(name, speed, max));
+const playerKey = (name, speed, max, platform = 'lichess') =>
+  `${platform === 'lichess' ? '' : platform + ':'}${name.trim().toLowerCase()}|${speed}|${max}`;
+const cachedPlayer = (name, speed, max, platform) => {
+  const hit = players.get(playerKey(name, speed, max, platform));
   return hit && Date.now() - hit.at < PLAYER_TTL ? hit.data : null;
 };
 
-async function loadPlayer(name, { speed = 'all', max = 500, signal, onProgress, onBatch } = {}) {
+async function loadPlayer(name, { speed = 'all', max = 500, signal, onProgress, onBatch, platform = 'lichess' } = {}) {
   const username = name.trim();
   if (!/^[a-z0-9_-]{2,30}$/i.test(username))
     throw fail('username');
   max = Math.min(5000, Math.max(1, Number(max) || 500));
-  const cached = cachedPlayer(username, speed, max);
+  const cached = cachedPlayer(username, speed, max, platform);
   if (cached) return cached;
-  const data = await fetchPlayer(username, speed, max, signal, onProgress, onBatch);
-  if (data.done) remember(players, playerKey(username, speed, max), { at: Date.now(), data }, 8);
+  const data = await fetchPlayer(username, speed, max, signal, onProgress, onBatch, platform);
+  if (data.done) remember(players, playerKey(username, speed, max, platform), { at: Date.now(), data }, 8);
   return data;
 }
 
-function asDataset(data, username, speed, max, ref) {
+function asDataset(data, username, speed, max, ref, platform = 'lichess') {
   return {
     ref,
     username: data.profile.username || username,
     sourceSpeed: speed,
     requested: max,
     truncated: Boolean(data.truncated),
-    origin: 'lichess',
+    origin: platform,
+    platform,
   };
 }
 
@@ -242,7 +266,7 @@ function sleep(seconds, signal) {
 
 // Runs steps until the dataset is complete. ``onBatch(data)`` sees every partial
 // result. A final failure carries what was loaded in ``error.partial``.
-async function fetchPlayer(username, speed, max, signal, onProgress, onBatch) {
+async function fetchPlayer(username, speed, max, signal, onProgress, onBatch, platform = 'lichess') {
   const step = (await backend()) ? serverStep : browserStep;
   let data = null,
     failures = 0,
@@ -251,7 +275,7 @@ async function fetchPlayer(username, speed, max, signal, onProgress, onBatch) {
   for (let steps = 0; steps < 400; steps++) {
     signal?.throwIfAborted();
     try {
-      const next = await step(username, speed, max, signal, onProgress);
+      const next = await step(username, speed, max, signal, onProgress, platform);
       failures = 0;
       empty = next.added ? 0 : empty + 1;
       data = next;
@@ -279,8 +303,9 @@ async function fetchPlayer(username, speed, max, signal, onProgress, onBatch) {
   return data;
 }
 
-async function serverStep(username, speed, max, signal, onProgress) {
+async function serverStep(username, speed, max, signal, onProgress, platform = 'lichess') {
   const params = new URLSearchParams({ max: String(max), speed });
+  if (platform !== 'lichess') params.set('platform', platform);
   const route = encodeURIComponent(username) + '?';
   // Each answered progress poll proves the server is alive. The limit is generous
   // because browsers slow down timers in background tabs.
@@ -306,7 +331,7 @@ async function serverStep(username, speed, max, signal, onProgress) {
     done: data.done,
     added: data.added,
     fetchedAt: data.fetchedAt,
-    dataset: asDataset(data, username, speed, max, { key: data.key, rev: data.rev }),
+    dataset: asDataset(data, username, speed, max, { key: data.key, rev: data.rev }, platform),
   });
   try {
     return shape(await api('player/' + route + params + '&view=summary', { signal: guard.signal }));
@@ -341,10 +366,82 @@ async function clearSavedGames() {
   restored.clear();
   players.clear();
   profiles.clear();
+  chesscomProfiles.clear();
 }
 
-const browserStep = (username, speed, max, signal, onProgress) =>
-  lichessTurn(() => fetchFromLichess(username, speed, max, signal, onProgress), signal);
+const browserStep = (username, speed, max, signal, onProgress, platform = 'lichess') =>
+  platform === 'chesscom'
+    ? chesscomTurn(() => fetchFromChesscom(username, speed, max, signal, onProgress), signal)
+    : lichessTurn(() => fetchFromLichess(username, speed, max, signal, onProgress), signal);
+
+// ---- Chess.com public API: profile, statistics, a list of months, one month at a time
+const chesscomProfiles = new Map();
+let chesscomRetryAt = 0;
+async function chesscomJson(path, signal) {
+  const wait = () => fail('rateLimit', { seconds: Math.ceil((chesscomRetryAt - Date.now()) / 1000) });
+  if (Date.now() < chesscomRetryAt) throw wait();
+  const response = await fetch('https://api.chess.com/pub/player/' + path, { signal, credentials: 'omit' });
+  if (response.status === 429) {
+    chesscomRetryAt = Date.now() + Math.max(Number(response.headers.get('Retry-After')) || 0, 60) * 1000;
+    throw wait();
+  }
+  if (response.status === 404 || response.status === 410) throw fail('notFound');
+  if (!response.ok) throw fail('unavailable');
+  const text = await response.text();
+  if (text.length > 32 * 1024 * 1024) throw fail('exportTooLarge');
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw fail('corrupted');
+  }
+}
+
+async function fetchFromChesscom(username, speed, max, signal, onProgress) {
+  const guard = watchdog(signal, 60_000);
+  const id = username.toLowerCase(),
+    user = 'chesscom:' + id, // keeps the two platforms apart in every cache
+    key = playerKey(username, speed, max, 'chesscom'),
+    path = encodeURIComponent(id);
+  let known = chesscomProfiles.get(id);
+  const shape = (state) => ({
+    profile: known.profile,
+    games: state.games,
+    count: state.count,
+    done: state.done,
+    added: state.added,
+    fetchedAt: state.fetchedAt,
+    dataset: asDataset({ profile: known.profile, ...state }, username, speed, max, { local: key, rev: state.rev }, 'chesscom'),
+  });
+  try {
+    // The list of months changes with time, so the profile is read again after 5 minutes.
+    if (!known || Date.now() - known.at > 300_000) {
+      onProgress?.({ stage: 'profile', max });
+      const player = await chesscomJson(path, guard.signal);
+      const stats = await chesscomJson(path + '/stats', guard.signal);
+      const archives = await chesscomJson(path + '/games/archives', guard.signal);
+      chesscomProfiles.set(id, (known = { at: Date.now(), ...(await dispatch('chesscomProfile', [player, stats, archives])) }));
+    }
+    await restore(user);
+    signal?.throwIfAborted();
+    const before = await dispatch('plan', [key, user, speed, max, known.months]);
+    if (!before.request) return shape(before);
+    onProgress?.({ stage: 'games', count: before.count, max });
+    guard.kick();
+    const data = await chesscomJson(`${path}/games/${before.request.month}`, guard.signal);
+    const state = await dispatch('month', [key, user, speed, max, before.request, data, known.months]);
+    await gameCache.save(user, 'all', state.records, state.segments);
+    onProgress?.({ stage: 'games', count: Math.min(max, state.count), max });
+    return shape(state);
+  } catch (error) {
+    if (error.name === 'AbortError') throw error;
+    const failure = error instanceof TypeError ? fail('network') : error;
+    failure.params = { ...failure.params, site: 'Chess.com' };
+    if (known) failure.profile = known.profile;
+    throw failure;
+  } finally {
+    guard.done();
+  }
+}
 
 async function fetchFromLichess(username, speed, max, signal, onProgress) {
   const base = 'https://lichess.org/api/';
@@ -483,18 +580,48 @@ async function runReport(kind, dataset, options, other, retried = false) {
     // The server cache expired: download those games once more.
     if (error.status !== 410 || retried) throw error;
     players.clear();
-    for (const d of [dataset, other]) if (d?.ref.key) await fetchPlayer(d.username, d.sourceSpeed, d.requested);
+    for (const d of [dataset, other])
+      if (d?.ref.key) await fetchPlayer(d.username, d.sourceSpeed, d.requested, undefined, undefined, undefined, d.platform);
     return runReport(kind, dataset, options, other, true);
   }
+}
+
+// Answers about two players, kept as long as a player's games, so that comparing
+// the same pair again asks Lichess nothing. A failed request is not kept.
+const pairs = new Map();
+
+async function pairAnswer(path, load) {
+  const key = path.toLowerCase(),
+    hit = pairs.get(key);
+  if (hit && Date.now() - hit.at < PLAYER_TTL) return hit.data;
+  const data = await load();
+  remember(pairs, key, { at: Date.now(), data }, 8);
+  return data;
 }
 
 // All-time score between two accounts.
 async function crosstable(first, second) {
   const path = `crosstable/${encodeURIComponent(first)}/${encodeURIComponent(second)}`;
-  if (await backend()) return api(path);
-  return lichessTurn(async () =>
-    (await request('https://lichess.org/api/' + path, AbortSignal.timeout(20_000), 'application/json', 'notFound')).json(),
-  );
+  return pairAnswer(path, async () => {
+    if (await backend()) return api(path);
+    return lichessTurn(async () =>
+      (await request('https://lichess.org/api/' + path, AbortSignal.timeout(20_000), 'application/json', 'notFound')).json(),
+    );
+  });
+}
+
+// The latest games two accounts played against each other, casual ones included.
+// Keep the number in step with MAX_MEETINGS in rivalry.py.
+async function meetingGames(first, second) {
+  const path = `meetings/${encodeURIComponent(first)}/${encodeURIComponent(second)}`;
+  return pairAnswer(path, async () => {
+    if (await backend()) return (await api(path)).games;
+    return lichessTurn(async () => {
+      const url = `https://lichess.org/api/games/user/${encodeURIComponent(first)}?vs=${encodeURIComponent(second)}&max=200&moves=false&opening=true`;
+      const text = await (await request(url, AbortSignal.timeout(45_000), 'application/x-ndjson', 'notFound')).text();
+      return text.split('\n').filter((line) => line.trim()).map((line) => JSON.parse(line));
+    });
+  });
 }
 
 // Load Python once while the cached dashboard is visible. The page works

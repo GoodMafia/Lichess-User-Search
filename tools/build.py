@@ -17,9 +17,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from dist.engine.version import engine_id  # noqa: E402
 DIST = ROOT / "dist"
-ENGINE = ("schema", "ingest", "sync", "forecast", "features", "insights", "analytics", "dna", "wrapped", "scout",
-          "matchup", "compare", "reports", "browser")
-SCRIPTS = ("script/i18n.js", "script/analytics.js", "engine/cache.js", "engine/index.js", "script/share.js", "script/tips.js", "script/select.js", "script/matchup.js", "script/insights.js", "script/simple.js", "script/chart.js", "script/views.js", "script/compare.js", "script/links.js", "script/scout.js", "script/script.js", "script/version.js")
+ENGINE = ("schema", "ingest", "sync", "chesscom", "forecast", "features", "insights", "analytics", "dna", "wrapped", "scout",
+          "matchup", "rivalry", "tree", "coach", "compare", "reports", "browser")
+SCRIPTS = ("script/i18n.js", "script/analytics.js", "engine/cache.js", "engine/index.js", "script/share.js", "script/tips.js", "script/select.js", "script/matchup.js", "script/insights.js", "script/simple.js", "script/chart.js", "script/views.js", "script/compare.js", "script/tree.js", "script/coach.js", "script/story.js", "script/identity.js", "script/evolution.js", "script/links.js", "script/scout.js", "script/script.js", "script/version.js")
 
 
 def read(path):

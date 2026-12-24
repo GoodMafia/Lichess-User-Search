@@ -6,27 +6,43 @@ const PUBLIC_URL = 'https://goodmafia.github.io/Lichess-User-Search/dist/index.h
 const LINK_USER = /^[a-z0-9_-]{2,30}$/i;
 const LINK_GAMES = [100, 300, 500, 1000, 5000];
 const LINK_SPEEDS = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence'];
+// Sections whose numbers follow the time control picked above them.
+const MODE_TABS = ['overview', 'performance', 'openings', 'time', 'coach'];
+// The time control a section is showing, when it is not the one a fresh load would.
+function linkView(tab) {
+  if (tab === 'dna') return viewState.dnaSpeed || '';
+  const speeds = datasetSpeeds();
+  return MODE_TABS.includes(tab) && speeds.length > 1 && state.speed !== speeds[0] ? state.speed : '';
+}
+// Links without "platform" are Lichess ones, as every link made before Chess.com was.
+const linkSite = (value) => (value === 'chesscom' ? 'chesscom' : 'lichess');
 
 function parseLink(search) {
   const params = new URLSearchParams(search);
-  const speed = LINK_SPEEDS.includes(params.get('speed')) ? params.get('speed') : '';
+  const speed = LINK_SPEEDS.includes(params.get('speed')) ? params.get('speed') : '',
+    platform = linkSite(params.get('platform')),
+    vs = params.has('vs') ? linkSite(params.get('vs')) : platform;
   if (params.has('scout')) {
     const b = params.get('scout').trim();
-    return LINK_USER.test(b) ? { type: 'scout', b, speed } : { type: 'invalid' };
+    return LINK_USER.test(b) ? { type: 'scout', b, speed, platform } : { type: 'invalid' };
   }
   if (params.has('compare')) {
     const names = params.get('compare').split(',').map((n) => n.trim());
-    const ok = names.length <= 2 && names.every((n) => LINK_USER.test(n)) && names[0].toLowerCase() !== names[1]?.toLowerCase();
+    // The same name on two sites is two players.
+    const ok = names.length <= 2 && names.every((n) => LINK_USER.test(n)) && (names[0].toLowerCase() !== names[1]?.toLowerCase() || platform !== vs);
     if (!ok) return { type: 'invalid' };
     // One name is a challenge: the visitor adds their own.
     const games = [100, 300, 500].includes(Number(params.get('games'))) ? Number(params.get('games')) : 500;
-    return names.length === 2 ? { type: 'compare', a: names[0], b: names[1], speed, games } : { type: 'challenge', b: names[0], speed };
+    return names.length === 2
+      ? { type: 'compare', a: names[0], b: names[1], speed, games, platform, vs }
+      : { type: 'challenge', b: names[0], speed, platform, vs: platform };
   }
   if (params.has('user')) {
     const user = params.get('user').trim();
     if (!LINK_USER.test(user)) return { type: 'invalid' };
     const games = LINK_GAMES.includes(Number(params.get('games'))) ? Number(params.get('games')) : 300;
-    return { type: 'player', user, speed, games, tab: tabs.includes(params.get('tab')) ? params.get('tab') : '' };
+    const view = LINK_SPEEDS.includes(params.get('view')) ? params.get('view') : '';
+    return { type: 'player', user, speed, games, platform, view, tab: tabs.includes(params.get('tab')) ? params.get('tab') : '' };
   }
   if (ownTools.includes(params.get('tab'))) return { type: 'tool', tab: params.get('tab') };
   return null;
@@ -36,14 +52,18 @@ function parseLink(search) {
 // made there lead to the published site, whose version may differ (see linkBox).
 const isLocal = () => !/^https?:$/.test(location.protocol) || /^(localhost|127\.|0\.0\.0\.0|\[::1\])/.test(location.hostname);
 
-function linkQuery({ user, compare, scout, speed, tab, games }) {
+function linkQuery({ user, compare, scout, speed, tab, games, platform, vs, view }) {
   const params = [];
   if (scout) params.push(`scout=${encodeURIComponent(scout)}`);
   else if (compare) params.push(`compare=${compare.map(encodeURIComponent).join(',')}`);
   else params.push(`user=${encodeURIComponent(user)}`);
+  const first = platform || 'lichess';
+  if (first !== 'lichess') params.push(`platform=${first}`);
+  if (compare && vs && vs !== first) params.push(`vs=${vs}`);
   if (speed && speed !== 'all') params.push(`speed=${encodeURIComponent(speed)}`);
   if (games && games !== (compare ? 500 : 300)) params.push(`games=${games}`);
   if (tab && user) params.push(`tab=${encodeURIComponent(tab)}`);
+  if (view && user) params.push(`view=${encodeURIComponent(view)}`);
   return `?${params.join('&')}`;
 }
 const buildLink = (what) => (isLocal() ? PUBLIC_URL : location.origin + location.pathname) + linkQuery(what);
@@ -53,13 +73,13 @@ function currentQuery() {
   const d = state.dataset,
     job = viewState.comparison,
     scouted = scoutState.job?.result;
-  if (d?.origin === 'lichess') {
+  if (isLive(d)) {
     if (state.tab === 'compare' && job && job.error !== 'same' && job.owner?.username === d.username)
-      return linkQuery({ compare: [d.username, job.result?.datasets[1].username || job.rival], speed: job.speed, games: job.games });
-    return linkQuery({ user: d.username, speed: d.sourceSpeed, games: d.requested, tab: state.tab === 'overview' ? '' : state.tab });
+      return linkQuery({ compare: [d.username, job.result?.datasets[1].username || job.rival], speed: job.speed, games: job.games, platform: d.platform, vs: job.vs });
+    return linkQuery({ user: d.username, speed: d.sourceSpeed, games: d.requested, tab: state.tab === 'overview' ? '' : state.tab, platform: d.platform, view: linkView(state.tab) });
   }
   if (d || !ownTools.includes(state.tab)) return '';
-  return state.tab === 'scout' && scouted ? linkQuery({ scout: scouted.dataset.username, speed: scoutState.job.speed }) : `?tab=${state.tab}`;
+  return state.tab === 'scout' && scouted ? linkQuery({ scout: scouted.dataset.username, speed: scoutState.job.speed, platform: scoutState.job.platform }) : `?tab=${state.tab}`;
 }
 let arriving = true, // the first address only tidies up the one the visitor came with
   restoring = false; // Back and Forward must not add new entries
@@ -86,15 +106,37 @@ window.addEventListener('popstate', () => {
   };
   if (!link || link.type === 'invalid') goHome();
   else if (link.type === 'tool' && !d) show(link.tab);
-  else if (link.type === 'player' && d?.origin === 'lichess' && same(link.user, d.username) && (link.speed || 'all') === d.sourceSpeed && link.games === d.requested) show(link.tab || 'overview');
-  else if (link.type === 'compare' && same(link.a, d?.username) && same(link.b, viewState.comparison?.result?.datasets[1].username)) show('compare');
+  else if (link.type === 'player' && d?.origin === link.platform && same(link.user, d.username) && (link.speed || 'all') === d.sourceSpeed && link.games === d.requested) {
+    show(link.tab || 'overview');
+    restoreView(link);
+  }
+  else if (
+    link.type === 'compare' && same(link.a, d?.username) && d.platform === link.platform &&
+    same(link.b, viewState.comparison?.result?.datasets[1].username) && viewState.comparison.vs === link.vs
+  ) show('compare');
   else location.reload();
 });
 
 let pendingLink = null;
 
+// Picks the time control a link was made with, if these games have it.
+async function restoreView(link) {
+  const tab = link.tab || 'overview';
+  if (tab === 'dna') {
+    if (viewState.dnaSpeed === link.view || (link.view && !datasetSpeeds().includes(link.view))) return;
+    viewState.dnaSpeed = link.view;
+    return render();
+  }
+  const speeds = datasetSpeeds(),
+    view = link.view || speeds[0];
+  if (!MODE_TABS.includes(tab) || !speeds.includes(view) || view === state.speed) return;
+  switchMode(view);
+  await modeTask;
+}
+
 function paintInvite() {
   if (!pendingLink || state.profile) return;
+  $('#mode-box').hidden = true; // nothing to show in more or less detail yet
   const link = pendingLink;
   $('.welcome').hidden = $('.goals').hidden = $('.hero-board').hidden = true;
   $('.search-panel').classList.remove('is-home');
@@ -105,10 +147,11 @@ function paintInvite() {
     return;
   }
   const challenge = link.type === 'challenge';
+  const site = siteName(link.platform);
   const title = challenge ? t('link.challenge', { name: link.b }) : t('link.compare', { a: link.a, b: link.b });
   const typed = $('#invite-name')?.value || '';
   $('#content').innerHTML = `<form id="invite" class="card invite"><h2>${esc(title)}</h2><p class="muted">${esc(t('link.compareNote'))}</p>${
-    challenge ? `<input id="invite-name" type="text" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false" required placeholder="${esc(t('search.placeholder'))}" aria-label="${esc(t('search.username'))}" value="${esc(typed)}">` : ''
+    challenge ? `<input id="invite-name" type="text" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false" required placeholder="${esc(t('search.placeholder', { site }))}" aria-label="${esc(t('search.username', { site }))}" value="${esc(typed)}">` : ''
   }<button type="submit" class="primary">${esc(t('link.runCompare'))}</button><p class="invite-error" role="alert"></p><button type="button" class="text-button" id="go-home">${esc(t('home.back'))}</button></form>`;
   $('#go-home').onclick = () => goHome();
   $('#invite').onsubmit = (e) => {
@@ -121,12 +164,13 @@ async function openLink(link) {
   if (link.type === 'scout') {
     pendingLink = null;
     $('#username').value = '';
-    Object.assign(scoutState, { name: link.b, speed: link.speed });
+    Object.assign(scoutState, { name: link.b, speed: link.speed, platform: link.platform });
     showScout(false);
     return runScout();
   }
   const me = link.type === 'challenge' ? $('#invite-name').value.trim() : link.a || link.user;
-  if (link.type !== 'player' && (!LINK_USER.test(me) || me.toLowerCase() === link.b.toLowerCase())) {
+  const sameSite = (link.platform || 'lichess') === (link.vs || link.platform || 'lichess');
+  if (link.type !== 'player' && (!LINK_USER.test(me) || (me.toLowerCase() === link.b.toLowerCase() && sameSite))) {
     $('.invite-error').textContent = t(LINK_USER.test(me) ? 'compare.same' : 'link.badName');
     return;
   }
@@ -142,21 +186,25 @@ async function openLink(link) {
     state.tab = 'compare';
     viewState.compareWindow = max;
     viewState.rival = link.b;
+    viewState.rivalPlatform = link.vs || '';
     viewState.compareSpeed = link.speed;
     viewState.linkPending = { a: me, b: link.b };
     pendingLink = { ...link, a: me, type: 'compare', auto: true };
   }
   $('.search-panel').hidden = false;
   paintInvite();
-  const loading = runSearch(me, speed, max),
+  const loading = runSearch(me, speed, max, false, link.platform || 'lichess'),
     request = state.request;
   await loading;
   if (request !== state.request) return; // the visitor started something else
   viewState.linkPending = null;
-  const loaded = state.dataset?.username.toLowerCase() === me.toLowerCase();
+  const loaded = state.dataset?.username.toLowerCase() === me.toLowerCase() && state.dataset.platform === (link.platform || 'lichess');
   if (player) {
     pendingLink = null;
-    if (loaded) return syncAddress(true);
+    if (loaded) {
+      await restoreView(link);
+      return syncAddress(true);
+    }
     if (state.profile || state.job) return; // no games, or a paused download with its own button
     // Nothing was found: the first screen, with the reason under the search field.
     const { message } = state;
@@ -217,8 +265,8 @@ function bindLinkBox(container, url, title) {
 // "Share this analysis" under the overview. Imported files and the example get no link.
 function addPlayerLink(tab) {
   if (!state.dataset || state.dataset.origin === 'file') return;
-  const { username, sourceSpeed, requested } = state.dataset;
+  const { username, sourceSpeed, requested, platform } = state.dataset;
   const target = $('#tab-content');
   target.insertAdjacentHTML('beforeend', linkBox(t('link.shareAnalysis'), t('link.playerShareNote')));
-  bindLinkBox(target, buildLink({ user: username, speed: sourceSpeed, games: requested, tab }), username);
+  bindLinkBox(target, buildLink({ user: username, speed: sourceSpeed, games: requested, tab, platform, view: linkView(tab) }), username);
 }

@@ -14,7 +14,7 @@ import threading
 import unittest
 from urllib.parse import parse_qsl, urlsplit
 
-from tests.page_bench import open_tab
+from tests.page_bench import open_tab, set_mode
 from tests.synthetic import make_games
 
 try:
@@ -96,11 +96,11 @@ class StaticPagesTests(unittest.TestCase):
     def test_simple_view_and_switching_download_nothing(self):
         page = self.open()
         self.load(page)
-        page.click(".mode-switch [data-mode=simple]")
+        set_mode(page, "simple")
         page.wait_for_selector("#teaser h2", timeout=60_000)
         self.exports.clear()
         for mode in ("advanced", "simple"):
-            page.click(f".mode-switch [data-mode={mode}]")
+            set_mode(page, mode)
             for tab in ("openings", "time", "overview"):
                 open_tab(page, tab)
         self.assertEqual(self.exports, [])

@@ -63,6 +63,11 @@ class FakeLichess:
                                              "count": {"all": len(games), "rated": len(games)}})
         if path.startswith("/api/games/user/"):
             params = dict(request.url.params)
+            if "vs" in params:      # the games of two players against each other
+                rival = params["vs"].lower()
+                found = [g for g in self.history(path.rsplit("/", 1)[1])
+                         if any(p["user"]["id"] == rival for p in g["players"].values())]
+                return httpx.Response(200, text="".join(json.dumps(g) + "\n" for g in found[::-1][:int(params["max"])]))
             self.calls.append(params)
             lines = [json.dumps(g) for g in self.select(path.rsplit("/", 1)[1], params)]
             if self.failures:

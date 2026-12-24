@@ -1,9 +1,12 @@
 """One dispatcher for every dataset report, used by the server and Pyodide."""
 
 from .analytics import analyze
+from .coach import coach
 from .compare import compare
-from .dna import chess_dna
+from .dna import chess_dna, dna_evolution
+from .rivalry import MAX_MEETINGS, meetings
 from .scout import scout
+from .tree import opening_tree
 from .schema import SPEEDS, AppError, validate_username
 from .wrapped import wrapped
 
@@ -25,6 +28,15 @@ def build_report(kind, games, username, options=None, other=None):
         return analyze(games, username, speed)
     if kind == "dna":
         return chess_dna(games, username, speed, _window(options.get("window")))
+    if kind == "tree":
+        return opening_tree(games, username, speed)
+    if kind == "coach":
+        since, watch = options.get("since"), options.get("watch")
+        return coach(games, username, speed,
+                     since if type(since) in (int, float) else None,
+                     watch if isinstance(watch, list) else None)
+    if kind == "evolution":
+        return dna_evolution(games, username, speed)
     if kind == "scout":
         return scout(games, username, speed, _window(options.get("window")))
     if kind == "wrapped":
@@ -34,9 +46,13 @@ def build_report(kind, games, username, options=None, other=None):
             requested if type(requested) is int else None,
             options.get("truncated") is True, options.get("sourceSpeed"),
         )
-    if kind == "compare":
+    if kind in ("compare", "meetings"):
         if other is None:
             raise AppError("secondPlayer", "A second player is required.")
-        return compare(games, username, other[0], validate_username(other[1]),
-                       speed, _window(options.get("window")), options.get("profiles"))
+        rival = validate_username(other[1])
+        if kind == "meetings":
+            extra = options.get("games")
+            return meetings(games, username, other[0], rival, extra[:MAX_MEETINGS] if isinstance(extra, list) else ())
+        return compare(games, username, other[0], rival, speed, _window(options.get("window")),
+                       options.get("profiles"), options.get("shared") is True)
     raise AppError("reportType", "Unknown report type.")

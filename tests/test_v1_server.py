@@ -78,6 +78,14 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["a"]["n"], response.json()["b"]["n"])
         self.assertEqual(self.client.get("/api/crosstable/Alpha/Beta").json()["nbGames"], 3)
+        before = len(self.calls)
+        games = self.client.get("/api/meetings/Alpha/Beta").json()["games"]
+        self.assertEqual(self.client.get("/api/meetings/Alpha/Beta").json()["games"], games)  # from the cache
+        self.assertEqual(len(self.calls), before + 1)
+        response = self.report(kind="meetings", username="Alpha", source={"key": a},
+                               otherUsername="Beta", other={"key": b}, options={"games": games})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(self.client.get("/api/meetings/Alpha/a").status_code, 400)
 
     def test_inline_games_and_errors(self):
         games = make_games("Alpha", 20)

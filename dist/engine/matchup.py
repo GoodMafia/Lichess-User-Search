@@ -157,7 +157,7 @@ def forecast(expected, color, games, shift=0.0, draw_rate=None):
     return {key: fmean(row[key] for row in options) for key in options[0]}
 
 
-def _speed_report(speed, sides, now):
+def _speed_report(speed, sides, now, comparable=True):
     players = []
     for username, games, perfs in sides:
         info = player_rating(perfs, games, speed)
@@ -167,7 +167,7 @@ def _speed_report(speed, sides, now):
     report = {"players": players, "draw": draw_estimate(rows), "color": color_estimate(rows),
               "expected": None, "results": None}
     a, b = (p["rating"] for p in players)
-    if a is None or b is None:
+    if a is None or b is None or not comparable:
         return report
     expected = elo_expected(a, b)
     shift, rate = report["color"]["shift"], report["draw"]["rate"]
@@ -179,13 +179,13 @@ def _speed_report(speed, sides, now):
     return report
 
 
-def matchup(games_a, user_a, games_b, user_b, profiles=None, now=None):
+def matchup(games_a, user_a, games_b, user_b, profiles=None, now=None, comparable=True):
     """Forecasts for every time control, color choice and match length."""
     now = time.time() * 1000 if now is None else now
     profiles = mapping(profiles)
     sides = ((user_a, games_a, mapping(profiles.get("a"))), (user_b, games_b, mapping(profiles.get("b"))))
     return {
-        "speeds": {speed: _speed_report(speed, sides, now) for speed in MATCH_SPEEDS},
+        "speeds": {speed: _speed_report(speed, sides, now, comparable) for speed in MATCH_SPEEDS},
         "formats": list(FORMATS),
         "closeGap": CLOSE_GAP, "inactiveDays": INACTIVE_DAYS, "largeGap": LARGE_GAP,
     }

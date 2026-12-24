@@ -83,7 +83,7 @@ function chartCard(r) {
       : '';
   // Say why a period cannot be chosen, and offer the way out when there is one.
   const short = total > 1 && CHART_RANGES.find((n) => total <= n);
-  const more = state.dataset?.origin === 'lichess' && state.dataset.truncated && state.dataset.requested < 5000 ? (state.dataset.requested < 1000 ? 1000 : 5000) : 0;
+  const more = isLive(state.dataset) && state.dataset.truncated && state.dataset.requested < 5000 ? (state.dataset.requested < 1000 ? 1000 : 5000) : 0;
   const note = short
     ? `<p class="chart-short">${esc(t('chart.few', { n: total }))}${more ? ` <button type="button" class="text-button" data-more="${more}">${esc(t('chart.more', { n: more }))}</button>` : ''}</p>`
     : '';
@@ -124,7 +124,7 @@ function setupChart(history) {
     guide.setAttribute('x2', p.x);
     tip.hidden = false;
     tip.classList.toggle('pinned', pinned);
-    tip.innerHTML = `<strong>${num(p.rating)}</strong>${p.diff ? ` <b class="${p.diff > 0 ? 'positive' : 'negative'}">${signed(p.diff)}</b>` : ''}<span>${esc(date(p.date))}</span><span>${esc(t('chart.game', { i: index + 1, n: points.length }))}</span>${pinned && p.id ? `<a href="https://lichess.org/${encodeURIComponent(p.id)}" target="_blank" rel="noopener noreferrer">${t('chart.open')}</a>` : ''}`;
+    tip.innerHTML = `<strong>${num(p.rating)}</strong>${p.diff ? ` <b class="${p.diff > 0 ? 'positive' : 'negative'}">${signed(p.diff)}</b>` : ''}<span>${esc(date(p.date))}</span><span>${esc(t('chart.game', { i: index + 1, n: points.length }))}</span>${pinned && p.id ? `<a href="${gameUrl(p.id)}" target="_blank" rel="noopener noreferrer">${t('chart.open')}</a>` : ''}`;
     // Beside the point, on the side with more room, never over the selected point.
     const w = plot.clientWidth,
       h = plot.clientHeight,

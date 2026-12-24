@@ -19,20 +19,7 @@ function setMode(mode, tab) {
   render();
 }
 
-const modeSwitch = () =>
-  `<div class="mode-switch" role="group" aria-label="${esc(t('mode.label'))}">${['simple', 'advanced']
-    .map((m) => `<button type="button" data-mode="${m}" aria-pressed="${uiMode === m}" title="${esc(t(`mode.${m}.note`))}">${t('mode.' + m)}</button>`)
-    .join('')}</div>`;
-
 function bindSimple(container) {
-  container.querySelectorAll('[data-mode]').forEach(
-    (b) =>
-      (b.onclick = () => {
-        const mode = b.dataset.mode;
-        setMode(mode);
-        document.querySelector(`.mode-switch [data-mode="${mode}"]`)?.focus({ preventScroll: true });
-      }),
-  );
   container.querySelectorAll('[data-go]').forEach(
     (b) =>
       (b.onclick = () => {
@@ -57,7 +44,7 @@ const gameLinks = (ids) =>
   (ids || []).length
     ? `<p class="game-links">${t('simple.lookAt')} ${ids
         .slice(-3)
-        .map((id, i) => `<a href="https://lichess.org/${encodeURIComponent(id)}" target="_blank" rel="noopener noreferrer">${t('simple.gameN', { n: i + 1 })} ↗</a>`)
+        .map((id, i) => `<a href="${gameUrl(id)}" target="_blank" rel="noopener noreferrer">${t('simple.gameN', { n: i + 1 })} ↗</a>`)
         .join(' ')}</p>`
     : '';
 
@@ -123,19 +110,17 @@ function simpleOverview() {
     target = $('#tab-content');
   if (!state.dataset) {
     // The saved example: the same first screen, with the style numbers saved next to it.
-    target.innerHTML = `${overviewStats(r)}<div class="split">${chartCard(r)}${teaser(t('archetype.' + EXAMPLE_DNA.archetype), t(`archetype.${EXAMPLE_DNA.archetype}.text`), EXAMPLE_DNA.metrics)}</div>`;
+    target.innerHTML = `${overviewStats(r)}<div class="split">${chartCard(r)}${teaser(t('archetype.' + EXAMPLE_DNA.archetype), t(`archetype.${EXAMPLE_DNA.archetype}.text`), topTraits(EXAMPLE_DNA.metrics.map((m) => ({ ...m, group: 'style' }))))}</div>`;
     bindChart(r);
     return;
   }
   const next = improvement(r);
-  const seen = observations(r)
-    .filter((x) => x.id !== next?.id)
-    .slice(0, 3);
+  const seen = observations(r).find((x) => x.id !== next?.id);
   target.innerHTML = `${overviewStats(r)}<div class="split">${chartCard(r)}${teaser(t('common.calculating'), '')}</div>
-    <div class="split"><section><h2 class="block-title">${t('simple.noticed')}</h2><div class="notes">${seen.map((x) => `<article class="note"><h3>${esc(x.title)}</h3>${tag(x.kind)}<p>${esc(x.text)}</p></article>`).join('') || `<p class="muted">${t('simple.fewGames')}</p>`}</div></section>
+    <div class="picks duo gap"><section><h2 class="block-title">${t('simple.noticed')}</h2>${seen ? `<article class="note"><h3>${esc(seen.title)}</h3>${tag(seen.kind)}<p>${esc(seen.text)}</p></article>` : `<p class="muted">${t('simple.fewGames')}</p>`}</section>
     <section><h2 class="block-title">${t('simple.improve')}</h2>${
       next
-        ? `<article class="card next"><h3>${esc(next.title)}</h3>${tag(next.kind)}<p>${esc(next.text)}</p><p><strong>${esc(next.advice)}</strong></p>${next.extra || ''}${goButton(next.tab, 'simple.more')}</article>`
+        ? `<article class="card next"><h3>${esc(next.title)}</h3>${tag(next.kind)}<p><strong>${esc(next.advice)}</strong></p>${goButton(next.tab, 'simple.more')}</article>`
         : `<article class="card next none"><p>${t('simple.improve.none')}</p>${goButton('openings:advanced', 'simple.allOpenings')}</article>`
     }</section></div>
     <div class="more-row">${goButton('overview:advanced', 'simple.detailed')}</div>`;
@@ -145,7 +130,7 @@ function simpleOverview() {
     .then((d) => {
       if (token !== state.view) return;
       const a = d.enough && d.archetype;
-      $('#teaser').outerHTML = teaser(a ? t(`archetype.${a.key}`) : t('dna.noArchetype'), a ? t(`simple.archetype.${a.key}`) : d.enough ? t('dna.noArchetypeText') : t('dna.tooFew', { min: d.minGames, n: d.n }), a && d.metrics.filter((m) => m.group === 'style'));
+      $('#teaser').outerHTML = teaser(a ? t(`archetype.${a.key}`) : t('dna.noArchetype'), a ? t(`simple.archetype.${a.key}`) : d.enough ? t('dna.noArchetypeText') : t('dna.tooFew', { min: d.minGames, n: d.n }), a && topTraits(d.metrics));
       bindSimple($('#tab-content'));
     })
     .catch((error) => {
@@ -160,36 +145,52 @@ function simplePerformance() {
   const list = (r.speedSummary || [])
     .map((x) => `<div class="mini-row"><span class="label">${speedName(x.speed)} <span class="muted">${gameCount(x.n)}</span></span><strong>${pct(x.score)}</strong><span class="row-verdict">${t('simple.short.' + (speedVerdict(x) || 'few'))}</span></div>`)
     .join('');
-  $('#tab-content').innerHTML = `<div class="split">${chartCard(r)}<div class="stack"><article class="card answer"><h3>${t('simple.q.level', { speed: speedName(state.speed) })}</h3><p class="answer-head">${t(verdict ? 'simple.speed.' + verdict : state.dataset ? 'simple.fewGames' : 'simple.needLoad')}</p>${explain('common.how', t('simple.expectedMeaning'), t('simple.pointsVsWin.text'))}</article>
+  $('#tab-content').innerHTML = `<div class="split">${chartCard(r)}<div class="stack"><article class="card answer"><h3>${t('simple.q.level', { speed: speedName(state.speed) })}</h3><p class="answer-head">${t(verdict ? 'simple.speed.' + verdict : state.dataset ? 'simple.fewGames' : 'simple.needLoad')}</p></article>
     ${list ? `<article class="card"><h3>${t('simple.bySpeed')}</h3><div class="mini-list">${list}</div></article>` : ''}</div></div>
-    <div class="more-row">${goButton('compare', 'simple.predictRival')}${goButton('performance:advanced', 'simple.forecastDetails')}</div>${scoringRule()}`;
+    <div class="more-row">${goButton('compare', 'simple.predictRival')}${goButton('performance:advanced', 'simple.forecastDetails')}</div>`;
   bindChart(r);
 }
 
+// Two openings with their first moves: the one that goes best and the one to study.
 function simpleOpenings() {
   const r = state.report,
     openings = r.openings || [];
-  const card = (title, x, empty, kind, extra = '') =>
-    `<article class="card pick"><h3>${t(title)}</h3>${x ? `<p class="answer-head">${esc(openingLabel(x))}</p>${kind ? tag(kind) : ''}<p class="answer-text">${esc(x.text)}</p>${extra}` : `<p class="answer-text">${esc(empty)}</p>`}</article>`;
-  const top = openings[0];
+  const enough = openings.filter((x) => x.n >= LOW_SAMPLE);
   const assessed = openings.some((x) => x.verdict !== undefined);
-  const enough = openings.some((x) => x.n >= LOW_SAMPLE);
-  const none = (side) => t(!assessed ? 'simple.needLoad' : enough ? `simple.opening.no.${side}` : 'simple.opening.few');
-  const judged = (side) => {
-    const x = pickOpening(openings, side);
-    return x && { ...x, text: openingText(x), kind: x.verdict === side ? 'sure' : 'maybe' };
-  };
-  const good = judged('strong'),
-    weak = judged('weak');
-  const colors = ['white', 'black']
-    .map((c) => (r.colors || []).find((x) => x.color === c))
-    .filter(Boolean)
-    .map((x) => `<div class="color-score"><span>${t('color.' + x.color)}</span><strong>${pct(x.winRate)}</strong><small>${t('overview.winsOf', { wins: Math.round(x.winRate * x.n), count: x.n })}</small></div>`)
-    .join('');
+  const strong = pickOpening(openings, 'strong'),
+    weak = pickOpening(openings, 'weak');
+  // Without a clear strength the highest score is shown, and said to be no more than that.
+  const best = strong || [...enough].filter((x) => x !== weak).sort((a, b) => b.score - a.score || b.n - a.n)[0];
+  const none = (side) => t(!assessed ? 'simple.needLoad' : enough.length ? `simple.opening.no.${side}` : 'simple.opening.few');
+  const card = (id, title, x, kind, text, empty, extra = '') =>
+    `<article class="card pick opening-pick" id="${id}"><h3>${t(title)}</h3>${x ? `<p class="answer-head">${esc(openingLabel(x))}</p>${kind ? tag(kind) : ''}<p class="answer-text">${esc(text)}</p><div class="mini-board" data-line="${id}"></div>${extra}` : `<p class="answer-text">${esc(empty)}</p>`}</article>`;
   $('#tab-content').innerHTML = `<div class="section-title"><h2>${t('simple.openings.title')}</h2><p>${speedName(state.speed)}</p></div>
-    <div class="picks">${card('simple.opening.popular', top && { ...top, text: t('simple.opening.most', { n: num(top.n) }) }, t('common.noData'))}${good ? card('simple.opening.good', good, '', good.kind) : ''}${weak || good ? '' : card('simple.opening.verdicts', null, assessed && enough ? t('simple.opening.no.both') : none('weak'))}${weak ? card('simple.opening.study', weak, '', weak.kind, `<p><strong>${t('simple.advice.opening')}</strong></p>${gameLinks(weak.ids)}`) : ''}<article class="card pick"><h3>${t('simple.colors')}</h3><div class="color-scores">${colors}</div></article></div>
-    ${sharesCard(r).replace('gap-bottom', 'gap')}
+    <div class="picks duo">${card('best-card', strong ? 'simple.opening.good' : 'simple.opening.best', best, strong ? (strong.verdict === 'strong' ? 'sure' : 'maybe') : '', strong ? openingText(strong) : best && t('simple.opening.bestText', { score: pct(best.score), n: num(best.n) }), none('strong'))}
+    ${card('study-card', 'simple.opening.toStudy', weak, weak && (weak.verdict === 'weak' ? 'sure' : 'maybe'), weak && openingText(weak), none('weak'), weak ? `<p><strong>${t('simple.advice.opening')}</strong></p>${gameLinks(weak.ids)}` : '')}</div>
     <div class="more-row">${goButton('openings:advanced', 'simple.allOpenings')}</div>`;
+  if (!state.dataset) return;
+  const token = state.view;
+  loadTree()
+    .then((tree) => {
+      const study = $('#study-card');
+      if (token !== state.view || !study?.isConnected) return;
+      // No whole opening stands out, but one line of moves may.
+      if (!weak && tree.leaks[0]) {
+        const leak = tree.leaks[0],
+          x = { name: leak.name || '', color: leak.color };
+        study.innerHTML = `<h3>${t('simple.opening.toStudy')}</h3><p class="answer-head">${esc(moveText(leak.moves))}</p>${leakTag(leak.level)}<p class="answer-text">${esc([t('color.' + x.color), x.name && openingName(x.name)].filter(Boolean).join(' · '))}. ${esc(t('leak.fact', { score: pct(leak.s), drop: num(Math.round(Math.abs(leak.drop) * 100)) }))}</p><div class="mini-board" data-line="study-card"></div><button type="button" class="secondary" data-leak="0">${t('leak.show')}</button>`;
+        drawLine(study, { node: treeNode(tree, leak.color, leak.moves), path: leak.moves }, leak.color);
+        study.querySelector('[data-leak]').onclick = () => {
+          showLeak(tree, 0);
+          setMode('advanced', 'openings');
+          loadTree().then(() => requestAnimationFrame(() => $('#explorer-title')?.scrollIntoView({ block: 'start' })));
+        };
+      } else if (weak) drawLine(study, openingLine(tree, weak.name, weak.color), weak.color);
+      if (best) drawLine($('#best-card'), openingLine(tree, best.name, best.color), best.color);
+    })
+    .catch((error) => {
+      if (token === state.view) document.querySelectorAll('.mini-board').forEach((box) => (box.textContent = errorText(error)));
+    });
 }
 
 function simpleTime() {
@@ -200,11 +201,12 @@ function simpleTime() {
     return;
   }
   const after = r.tilt.rows.find((x) => x.key === 'l1');
+  // Only the first row after a loss: the full ladder is in the detailed view.
   const lossRows = `<div class="mini-list">${r.tilt.rows
-    .filter((x) => x.n)
+    .filter((x) => x.n && x.key === 'l1')
     .map((x) => `<div class="mini-row"><span class="label">${t('tilt.after.' + x.key)} <span class="muted">${gameCount(x.n)}${x.n < LOW_SAMPLE ? ' · ' + t('simple.short.few') : ''}</span></span><strong>${pct(x.score)}</strong></div>`)
     .join('')}<div class="mini-row"><span class="label">${t('simple.otherGames')} <span class="muted">${gameCount(r.tilt.baselineN)}</span></span><strong>${pct(r.tilt.baselineScore)}</strong></div></div>`;
-  const losses = answer('simple.q.losses', t('simple.losses.' + r.tilt.verdict), '', after?.n ? `<details class="explain"><summary>${t('simple.showNumbers')}</summary>${lossRows}<p>${t('simple.losses.note')}</p></details>` : '');
+  const losses = answer('simple.q.losses', t('simple.losses.' + r.tilt.verdict), '', after?.n ? lossRows : '');
 
   const positions = r.sessionStats?.positions || [];
   const first = positions.find((x) => x.key === 'p1'),
@@ -212,24 +214,14 @@ function simpleTime() {
   const longEnough = late && late.n >= 30 && first && first.n >= 30;
   const sessions = !r.sessionStats?.n
     ? answer('simple.q.sessions', t('simple.noData'), t('session.noTimes'))
-    : answer(
-        'simple.q.sessions',
-        longEnough ? t('simple.sessions.values', { first: pct(first.score), late: pct(late.score) }) : t('simple.sessions.few'),
-        '',
-        explain('common.how', t(longEnough ? 'simple.sessions.note' : 'simple.sessions.fewNote', { n: num(late?.n || 0) })),
-      );
+    : answer('simple.q.sessions', longEnough ? t('simple.sessions.values', { first: pct(first.score), late: pct(late.score) }) : t('simple.sessions.few'));
 
   const c = r.clock,
     pressure = r.timeManagement?.pressureRate;
   const trouble =
     !c?.n || pressure == null
       ? answer('simple.q.trouble', t('simple.noData'), t('clock.unavailable'))
-      : answer(
-          'simple.q.trouble',
-          pressure < 0.005 ? t('simple.trouble.never') : t('simple.trouble.text', { share: pct(pressure) }),
-          '',
-          explain('common.how', `${t('simple.trouble.rule')}${c.timeoutLossShare == null ? '' : ' ' + t('simple.trouble.timeouts', { share: pct(c.timeoutLossShare) })}${c.n < c.games ? ' ' + t('simple.clockCoverage', { n: num(c.n), games: num(c.games) }) : ''}`),
-        );
+      : answer('simple.q.trouble', pressure < 0.005 ? t('simple.trouble.never') : t('simple.trouble.text', { share: pct(pressure) }));
 
   const stages = (c?.stages || []).filter((x) => x.share != null);
   const biggest = [...stages].sort((a, b) => b.share - a.share)[0];
@@ -252,22 +244,17 @@ function simpleDnaBody(d) {
     .filter(completeInsight)
     .filter((x) => x.subject !== 'timeLosses');
   const firm = findings.sort((x, y) => (x.level === 'confirmed' ? 0 : 1) - (y.level === 'confirmed' ? 0 : 1));
-  const below = firm.find((x) => x.delta < 0),
-    above = firm.find((x) => x.delta > 0);
-  const interesting = above
-    ? { kind: above.level === 'confirmed' ? 'sure' : 'maybe', title: t('dna.subject.' + above.subject), text: t('simple.finding.above') }
-    : null;
+  const below = firm.find((x) => x.delta < 0);
   const notes = [];
   if (Object.keys(d.speeds).length > 1) notes.push(t('simple.mixed'));
   if (d.provisional) notes.push(t('simple.provisional'));
   return `<div class="split"><article class="card dna-hero"><p class="hero-player">${esc(state.dataset.username)}</p><h2>${esc(a ? t(`archetype.${a.key}`) : t('dna.noArchetype'))}</h2><p class="hero-text">${esc(a ? t(`simple.archetype.${a.key}`) : t('dna.noArchetypeText'))}</p>
-      <p class="hero-sub">${gameCount(d.n)} · ${date(d.from)} – ${date(d.to)}</p>${a?.closeCall ? `<p class="hero-sub">${esc(t('dna.closeCall', { name: t('archetype.' + a.runnerUp) }))}</p>` : ''}${dnaStrands(d)}${shareButtons()}</article>
-    <div class="stack">${interesting ? `<article class="card answer"><h3>${t('simple.interesting')}</h3>${tag(interesting.kind)}<p class="answer-head">${esc(interesting.title)}</p><p>${esc(interesting.text)}</p></article>` : ''}
-    <article class="card answer"><h3>${t('simple.study')}</h3>${
+      <p class="hero-sub">${gameCount(d.n)} · ${date(d.from)} – ${date(d.to)}</p>${dnaStrands(d, topTraits(d.metrics))}</article>
+    <div class="stack"><article class="card answer"><h3>${t('simple.study')}</h3>${
       below
         ? `${tag(below.level === 'confirmed' ? 'sure' : 'maybe')}<p class="answer-head">${esc(t('dna.subject.' + below.subject))}</p><p>${t('simple.finding.below')}</p>`
         : `<p>${t('simple.study.none')}</p>`
     }${goButton('openings', 'simple.openOpenings')}</article></div></div>
-    ${notes.length ? explain('simple.limits', ...notes) : ''}
+    ${notes.map((note) => `<p class="table-note">${esc(note)}</p>`).join('')}
     <div class="more-row">${goButton('dna:advanced', 'simple.allMetrics')}</div>`;
 }

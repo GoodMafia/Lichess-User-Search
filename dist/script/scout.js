@@ -1,9 +1,9 @@
 // Opponent Scout: preparation against one player. It loads through the same
 // loader and caches as every other view and only counts what was played.
-const scoutState = { name: '', speed: '', window: 300, job: null };
+const scoutState = { name: '', platform: '', speed: '', window: 300, job: null };
+const scoutPlatform = () => scoutState.platform || state.platform;
 const SCOUT_MIN = 10; // fewer games than this make no observation
 
-const gameUrl = (id, color) => `https://lichess.org/${encodeURIComponent(id)}${color === 'black' ? '/black' : ''}`;
 const exampleLinks = (ids, color) =>
   (ids || []).length
     ? `<span class="scout-links">${ids.map((id, i) => `<a href="${gameUrl(id, color)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t('scout.example', { n: i + 1 }))}">${i + 1}↗</a>`).join('')}</span>`
@@ -17,11 +17,16 @@ function showScout(focus = true) {
 
 function scoutView() {
   state.view++;
-  const speeds = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence'];
+  const speeds = PLATFORM_SPEEDS[scoutPlatform()];
+  if (!speeds.includes(scoutState.speed)) scoutState.speed = '';
   $('#tab-content').innerHTML = `<div class="section-title"><h2>${t('scout.title')}</h2>${isSimple() ? '' : `<p>${t('scout.subtitle')}</p>`}</div>
-    <form id="scout-form" class="controls"><input id="scout-name" type="text" maxlength="30" required autocomplete="off" placeholder="${esc(t('scout.name'))}" aria-label="${esc(t('scout.name'))}" value="${esc(scoutState.name)}"><select id="scout-speed" aria-label="${esc(t('search.speed'))}">${options([['', t('speed.all')], ...speeds.map((s) => [s, speedName(s)])], scoutState.speed)}</select><select id="scout-window" aria-label="${esc(t('search.count'))}">${options([100, 300, 500, 1000].map((n) => [n, t('compare.upTo', { n })]), scoutState.window)}</select><button class="primary" type="submit">${t('scout.submit')}</button></form><div id="scout-result"></div>`;
+    <form id="scout-form" class="controls"><input id="scout-name" type="text" maxlength="30" required autocomplete="off" placeholder="${esc(t('scout.name'))}" aria-label="${esc(t('scout.name'))}" value="${esc(scoutState.name)}"><select id="scout-platform" aria-label="${esc(t('platform.rival'))}">${options(Object.entries(PLATFORMS), scoutPlatform())}</select><select id="scout-speed" aria-label="${esc(t('search.speed'))}">${options([['', t('speed.all')], ...speeds.map((s) => [s, speedName(s)])], scoutState.speed)}</select><select id="scout-window" aria-label="${esc(t('search.count'))}">${options([100, 300, 500, 1000].map((n) => [n, t('compare.upTo', { n })]), scoutState.window)}</select><button class="primary" type="submit">${t('scout.submit')}</button></form><div id="scout-result"></div>`;
   $('#scout-name').oninput = (e) => (scoutState.name = e.target.value.trim());
   $('#scout-speed').onchange = (e) => (scoutState.speed = e.target.value);
+  $('#scout-platform').onchange = (e) => {
+    scoutState.platform = e.target.value;
+    scoutView(); // the time controls differ
+  };
   $('#scout-window').onchange = (e) => (scoutState.window = Number(e.target.value));
   $('#scout-form').onsubmit = (e) => {
     e.preventDefault();
@@ -34,11 +39,13 @@ function scoutView() {
 async function runScout() {
   scoutState.job?.controller.abort();
   const { name, speed, window: size } = scoutState;
-  const job = (scoutState.job = { controller: new AbortController(), pending: true, name, speed });
+  const platform = scoutPlatform();
+  const job = (scoutState.job = { controller: new AbortController(), pending: true, name, speed, platform });
   paintScout();
   track('analysis_started', { type: 'scout' });
   try {
     const data = await loadPlayer(name, {
+      platform,
       speed: speed || 'all',
       max: size,
       signal: job.controller.signal,
@@ -68,7 +75,7 @@ function paintScout() {
     slot.innerHTML = `<div class="card empty"><strong>${t('scout.empty.title')}</strong>${t('scout.empty.text')}</div>`;
   } else if (job.pending) {
     const p = job.progress;
-    const step = !p ? '' : p.stage === 'games' ? t('status.games', { n: p.count || 0, max: p.max }) : p.stage === 'retrying' ? t('load.retrying', { seconds: p.seconds }) : t('status.' + p.stage);
+    const step = !p ? '' : p.stage === 'games' ? t('status.games', { n: p.count || 0, max: p.max }) : p.stage === 'retrying' ? t('load.retrying', { seconds: p.seconds }) : t('status.' + p.stage, { site: siteName(job.platform) });
     slot.innerHTML = `<div class="card empty" role="status"><span class="spinner"></span> ${esc(t('compare.loadingName', { name: job.name }))}<p class="muted">${esc(step)}</p><button type="button" class="secondary" id="scout-cancel">${t('common.cancel')}</button></div>`;
     $('#scout-cancel').onclick = () => {
       job.controller.abort();
@@ -80,31 +87,96 @@ function paintScout() {
   } else if (job.result) drawScout(slot, job);
 }
 
-// Short statements of fact, each only with enough games behind it.
-function scoutNotes(d, short) {
-  const notes = [];
-  const add = (text, ids, color) => notes.push({ text, ids, color });
-  const share = (x) => pct(x.share);
-  const white = d.firstMoves.white;
-  if (white.n >= SCOUT_MIN) {
-    const top = white.rows[0];
-    add(t('scout.note.white', { move: '1.' + top.name, share: share(top), n: num(white.n) }), top.ids, 'white');
-  }
-  for (const [key, first] of [['vsE4', '1.e4'], ['vsD4', '1.d4']]) {
-    const replies = d.firstMoves[key];
-    if (replies.n < SCOUT_MIN) continue;
-    const top = replies.rows[0];
-    add(t('scout.note.reply', { first, move: top.name, share: share(top), n: num(replies.n) }), top.ids, 'black');
-  }
-  for (const color of ['black', 'white']) {
+// "1.e4 c5 2.Nf3" from a list of moves.
+const lineText = (moves) => moves.map((m, i) => (i % 2 ? m : `${i / 2 + 1}.${m}`)).join(' ');
+
+// The three things to know before the game, each only with enough games behind it.
+// One description serves the page and the downloaded report.
+function scoutBlueprint(d) {
+  const top = (color) => {
     const side = d.openings[color];
-    if (short || side.n < SCOUT_MIN) continue;
-    const top = side.rows[0];
-    add(t(`scout.note.opening.${color}`, { name: openingName(top.name), share: share(top), n: num(side.n) }), top.ids, color);
+    if (side.n < SCOUT_MIN || !side.rows.length) return null;
+    return { text: t('scout.bp.opening', { name: openingName(side.rows[0].name), share: pct(side.rows[0].share) }), ids: side.rows[0].ids, color };
+  };
+  const moves = {
+    white: [['white', (x, n) => t('scout.bp.first', { move: '1.' + x.name, share: pct(x.share), n: num(n) }), 'white']],
+    black: [['vsE4', '1.e4'], ['vsD4', '1.d4']].map(([key, first]) => [
+      key, (x, n) => t('scout.bp.reply', { first, move: '1…' + x.name, share: pct(x.share), n: num(n) }), 'black']),
+  };
+  const cards = ['white', 'black'].map((color) => {
+    const rows = moves[color]
+      .filter(([key]) => d.firstMoves[key].n >= SCOUT_MIN)
+      .map(([key, say, side]) => ({ text: say(d.firstMoves[key].rows[0], d.firstMoves[key].n), ids: d.firstMoves[key].rows[0].ids, color: side }));
+    if (top(color)) rows.push(top(color));
+    if (!rows.length) rows.push({ text: t('scout.bp.few', { n: d.colors[color].n }), ids: [] });
+    return { key: color, title: t('scout.bp.' + color), rows };
+  });
+  const color = d.prepare,
+    line = color && d.lines[color];
+  cards.push({
+    key: 'prepare',
+    title: t('scout.bp.prepare'),
+    line: line ? { ...line, color } : null,
+    rows: line
+      ? [
+          { text: t('scout.bp.line.' + color, { n: num(line.n), of: num(line.of), share: pct(line.share), score: pct(line.score) }), ids: line.ids, color },
+          { text: t('scout.bp.meet.' + color), ids: [] },
+        ]
+      : [{ text: t('scout.bp.noLine'), ids: [] }],
+  });
+  return cards;
+}
+
+// The position after the line, seen from the side the reader will sit on.
+const lineBoard = (line) =>
+  line.fen ? boardHTML(line.fen, line.sq, line.color === 'white', t('tree.position', { line: lineText(line.moves) })) : '';
+
+function blueprintHTML(d) {
+  return `<div class="blueprint scout-notes">${scoutBlueprint(d)
+    .map(
+      (card) => `<article class="card bp-card bp-${card.key}"><h3>${card.title}</h3>${
+        card.line
+          ? `<p class="bp-line">${esc(lineText(card.line.moves))}</p>${card.line.name ? `<p class="bp-name">${esc(openingName(card.line.name))}</p>` : ''}${lineBoard(card.line)}`
+          : ''
+      }${card.rows.map((row) => `<p>${esc(row.text)} ${exampleLinks(row.ids, row.color)}</p>`).join('')}</article>`,
+    )
+    .join('')}</div>`;
+}
+
+// A short text report: the same three conclusions and the repertoire, with full links.
+function scoutReport(d, dataset) {
+  const links = (ids, color) => (ids || []).map((id) => `  - ${gameUrl(id, color)}`);
+  const out = [`# ${t('scout.reportTitle', { name: dataset.username })}`, '',
+    `${siteName(dataset.platform)} · ${gameCount(d.n)} · ${date(d.from)} – ${date(d.to)}`, ''];
+  for (const card of scoutBlueprint(d)) {
+    out.push(`## ${card.title}`);
+    if (card.line) out.push(`${lineText(card.line.moves)}${card.line.name ? ` (${openingName(card.line.name)})` : ''}`);
+    for (const row of card.rows) out.push(`- ${row.text}`, ...links(row.ids, row.color));
+    out.push('');
   }
-  if (d.n >= SCOUT_MIN && d.speeds.length > 1)
-    add(t('scout.note.speed', { speed: speedName(d.speeds[0].speed), count: num(d.speeds[0].n), n: num(d.n) }));
-  return notes.slice(0, 5);
+  for (const color of ['white', 'black']) {
+    if (!d.openings[color].rows.length) continue;
+    out.push(`## ${t('scout.openings.' + color)}`);
+    for (const o of d.openings[color].rows)
+      out.push(`- ${openingName(o.name)} — ${pct(o.share)}. ${t('scout.openingFacts', { n: num(o.n), score: pct(o.score) })}`);
+    out.push('');
+  }
+  out.push(t('scout.caution'), '', `Lichess Data Analyzer — ${CARD_SITE}`, '');
+  return out.join('\n');
+}
+
+function shiftTable(d) {
+  const blocks = ['white', 'black']
+    .filter((color) => d.shift[color])
+    .map((color) => {
+      const side = d.shift[color];
+      return `<h4>${t('color.' + color)}</h4>${simpleTable(
+        [t('openings.name'), `${t('scout.earlier')} (${num(side.earlier)})`, `${t('scout.later')} (${num(side.later)})`],
+        side.rows.map((r) => `<tr><td>${esc(openingName(r.name))}</td><td>${pct(r.earlier)}</td><td>${pct(r.later)}</td></tr>`).join(''),
+      )}`;
+    })
+    .join('');
+  return blocks ? `<article class="card gap"><h3>${t('scout.shift')}</h3>${blocks}<p class="table-note">${t('scout.shiftNote')}</p></article>` : '';
 }
 
 function drawScout(slot, job) {
@@ -115,8 +187,6 @@ function drawScout(slot, job) {
   }
   const main = job.speed || d.speeds[0]?.speed;
   const rating = profile?.perfs?.[main]?.rating ?? d.ratings.find((r) => r.speed === main)?.rating;
-  // The opening lists below already name the favourite openings.
-  const notes = scoutNotes(d, isSimple());
   const stat = (label, value, sub) => bigStat(label, value, sub);
   const colorStat = (color) => stat(t('color.' + color), pct(d.colors[color].score), `${t('scout.points')} · ${gameCount(d.colors[color].n)}`);
   const moveRows = (block, color, prefix) =>
@@ -128,7 +198,7 @@ function drawScout(slot, job) {
   const openings = (color) =>
     `<article class="card"><h3>${t('scout.openings.' + color)}</h3><p class="card-sub">${gameCount(d.openings[color].n)}</p>${
       d.openings[color].rows
-        .map((o) => `<details class="scout-opening"><summary><span>${esc(openingName(o.name))}</span><strong>${pct(o.share)}</strong></summary><p class="muted">${esc(t('scout.openingFacts', { n: num(o.n), score: pct(o.score) }))} ${exampleLinks(o.ids, color)}</p>${o.variations.map((v) => `<div class="mini-row"><span class="label">${esc(v.name)}</span><strong>${gameCount(v.n)}</strong>${exampleLinks(v.ids, color)}</div>`).join('')}</details>`)
+        .map((o) => `<details class="scout-opening"><summary><span>${esc(openingName(o.name))}</span><strong>${pct(o.share)}</strong><small class="muted">${t('scout.points')}: ${pct(o.score)}</small></summary><p class="muted">${esc(t('scout.openingFacts', { n: num(o.n), score: pct(o.score) }))} ${exampleLinks(o.ids, color)}</p>${o.variations.map((v) => `<div class="mini-row"><span class="label">${esc(v.name)}</span><strong>${gameCount(v.n)}</strong>${exampleLinks(v.ids, color)}</div>`).join('')}</details>`)
         .join('') || `<p class="muted">${t('common.noData')}</p>`
     }</article>`;
   const recent = d.recent
@@ -139,18 +209,33 @@ function drawScout(slot, job) {
       ? `<p>${esc(t('scout.trend', { later: pct(d.trend.later.score), earlier: pct(d.trend.earlier.score), n: num(d.trend.later.n) }))}</p>`
       : '';
   const changes = d.ratings.map((r) => `${speedName(r.speed)} ${signed(r.change)}`).join(' · ');
+  const other = d.prepare === 'white' ? 'black' : 'white';
+  const second = d.lines[other] && { ...d.lines[other], color: other };
+  const save = `<button type="button" class="secondary" data-report>${t('scout.export')}</button>`;
+  const speedNote = d.n >= SCOUT_MIN && d.speeds.length > 1
+    ? ' ' + t('scout.note.speed', { speed: speedName(d.speeds[0].speed), count: num(d.speeds[0].n), n: num(d.n) })
+    : '';
   slot.innerHTML = `<article class="card hero"><h2>${esc(dataset.username)}</h2>
       <p>${main ? esc(t('profile.rating', { speed: speedName(main) })) + ': <strong>' + num(rating) + '</strong> · ' : ''}${gameCount(d.n)} · ${date(d.from)} – ${date(d.to)}</p></article>
     ${d.n < SCOUT_MIN ? `<p class="notice warn">${t('scout.small', { n: d.n })}</p>` : ''}
-    <h2 class="block-title">${t('scout.before')}</h2><article class="card">${notes.length ? `<ul class="scout-notes">${notes.map((x) => `<li>${esc(x.text)} ${exampleLinks(x.ids, x.color)}</li>`).join('')}</ul>` : `<p class="muted">${t('simple.fewGames')}</p>`}<p class="table-note">${t('scout.caution')}</p></article>
-    <div class="stat-row gap">${colorStat('white')}${colorStat('black')}${stat(t('scout.last', { n: d.last.n }), pct(d.last.score), `${d.last.wins} / ${d.last.draws} / ${d.last.losses}`)}</div>
+    <h2 class="block-title">${t('scout.before')}</h2>${blueprintHTML(d)}<p class="table-note">${esc(t('scout.caution') + speedNote)}</p>
+    ${isSimple() ? `${linkBox('', '', save + goButton('scout:advanced', 'simple.allNumbers'), t('scout.share'))}` : `<div class="stat-row gap">${colorStat('white')}${colorStat('black')}${stat(t('scout.last', { n: d.last.n }), pct(d.last.score), `${d.last.wins} / ${d.last.draws} / ${d.last.losses}`)}</div>
     <div class="below-grid">${openings('white')}${openings('black')}</div>
-    ${isSimple() ? `${linkBox('', '', goButton('scout:advanced', 'simple.allNumbers'), t('scout.share'))}` : `<div class="below-grid"><article class="card"><h3>${t('scout.moves')}</h3>${moves || `<p class="muted">${t('scout.noMoves')}</p>`}</article>
+    ${second ? `<article class="card gap bp-second"><h3>${t('scout.lineOther', { color: t('color.' + other) })}</h3><p class="bp-line">${esc(lineText(second.moves))}</p>${lineBoard(second)}<p>${esc(t('scout.bp.line.' + other, { n: num(second.n), of: num(second.of), share: pct(second.share), score: pct(second.score) }))} ${exampleLinks(second.ids, other)}</p></article>` : ''}
+    <div class="below-grid"><article class="card"><h3>${t('scout.moves')}</h3>${moves || `<p class="muted">${t('scout.noMoves')}</p>`}</article>
     <article class="card"><h3>${t('scout.recent')}</h3>${trend}${changes ? `<p class="muted">${esc(t('scout.ratingChange'))}: ${esc(changes)}</p>` : ''}<div class="mini-list">${recent}</div></article></div>
+    ${shiftTable(d)}
     <article class="card gap"><h3>${t('scout.style')}</h3><div id="scout-style"><p class="muted"><span class="spinner"></span> ${t('common.calculating')}</p></div></article>
     <p class="table-note">${t('simple.scoring')}</p>
-    ${linkBox(t('scout.share'), t('scout.shareNote'))}`}`;
-  bindLinkBox(slot, buildLink({ scout: dataset.username, speed: job.speed }), `${t('scout.title')}: ${dataset.username}`);
+    ${linkBox(t('scout.share'), t('scout.shareNote'), save)}`}`;
+  slot.querySelector('[data-report]').onclick = () => {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([scoutReport(d, dataset)], { type: 'text/markdown;charset=utf-8' }));
+    link.download = `scout-${dataset.username}.md`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+  };
+  bindLinkBox(slot, buildLink({ scout: dataset.username, speed: job.speed, platform: job.platform }), `${t('scout.title')}: ${dataset.username}`);
   bindSimple(slot);
   const style = $('#scout-style');
   if (!style) return;

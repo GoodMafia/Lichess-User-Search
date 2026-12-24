@@ -117,7 +117,7 @@ def ingest(store, user, scope, request, games, clean, now):
     return store.save(user, scope, rows, segments)
 
 
-def snapshot(store, user, scope, limit, now, full=True):
+def snapshot(store, user, scope, limit, now, full=True, planner=None):
     """What is held now: the newest ``limit`` games and whether the load is finished.
 
     Without ``full`` each game is only ``{"id", "speed"}``, which is all a page needs.
@@ -129,7 +129,7 @@ def snapshot(store, user, scope, limit, now, full=True):
     return {
         "games": games,
         "count": len(games),
-        "done": plan(store, user, scope, limit, now) is None,
+        "done": (planner or plan)(store, user, scope, limit, now) is None,
         "newest": head["newest"] if head else 0,
         "oldest": head["oldest"] if head else 0,
         "checked": head["checked"] if head else 0,

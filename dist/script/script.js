@@ -4,7 +4,23 @@ const esc = (v) =>
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
+// The time controls each site has.
+const PLATFORM_SPEEDS = {
+  lichess: ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence'],
+  chesscom: ['bullet', 'blitz', 'rapid', 'correspondence'],
+};
+const SEARCH_SPEEDS = {
+  lichess: ['blitz', 'rapid', 'bullet', 'ultraBullet', 'classical'],
+  chesscom: ['blitz', 'rapid', 'bullet', 'correspondence'],
+};
 const state = {
+  platform: (() => {
+    try {
+      return localStorage.getItem('lda-platform') === 'chesscom' ? 'chesscom' : 'lichess';
+    } catch {
+      return 'lichess';
+    }
+  })(),
   profile: null,
   games: [],
   report: null,
@@ -62,19 +78,20 @@ function paintJob(el) {
   const known = job.estimate >= job.max && job.count > 0,
     percent = Math.min(100, Math.floor((job.count / job.max) * 100));
   const notes = [];
+  const site = siteName(job.platform);
   if (job.error) notes.push(errorText(job.error));
   if (job.shown) notes.push(t(stopped ? 'load.partial' : 'load.preliminary', { n: job.shown }));
-  else if (!stopped && job.max > 500) notes.push(t('load.note'));
+  else if (!stopped && job.max > 500) notes.push(t(job.platform === 'chesscom' ? 'load.noteChesscom' : 'load.note', { site }));
   el.className = 'feedback';
   // The panel is redrawn on every update; keep keyboard focus on its button.
   const focused = el.contains(document.activeElement) && document.activeElement.id;
-  el.innerHTML = `<div class="load-panel${stopped ? ' is-stopped' : ''}">${loadSteps(job.stage === 'analytics' || job.stage === 'calculating' ? 1 : 0)}<div class="load-head"><strong>${esc(t('load.' + job.stage, { seconds: job.seconds }))}</strong>${
+  el.innerHTML = `<div class="load-panel${stopped ? ' is-stopped' : ''}">${loadSteps(job.stage === 'analytics' || job.stage === 'calculating' ? 1 : 0)}<div class="load-head"><strong>${esc(t('load.' + job.stage, { seconds: job.seconds, site }))}</strong>${
     stopped
       ? `<button type="button" id="resume">${t(job.count ? 'load.continue' : 'load.retry')}</button>`
       : `<button type="button" id="cancel">${t('common.cancel')}</button>`
   }</div><div class="load-bar${known ? '' : ' open'}${stopped ? ' still' : ''}" role="progressbar" aria-label="${esc(t('load.bar'))}"${known ? ` aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"` : ''}><i${known ? ` style="width:${percent}%"` : ''}></i></div><div class="load-count">${esc(t(known ? 'load.count' : 'load.countOpen', { n: job.count, max: job.max }))}${known ? ` · ${percent}%` : ''}</div>${notes.map((n) => `<p>${esc(n)}</p>`).join('')}</div>`;
   if ($('#cancel')) $('#cancel').onclick = cancelLoad;
-  if ($('#resume')) $('#resume').onclick = () => runSearch(job.name, job.speed, job.max, true);
+  if ($('#resume')) $('#resume').onclick = () => runSearch(job.name, job.speed, job.max, true, job.platform);
   if (focused) $('#' + focused)?.focus({ preventScroll: true });
 }
 async function cancelLoad() {
@@ -100,13 +117,17 @@ async function showPartial(job, request) {
 function sourceLabel(source) {
   const imports = { 'PGN import': 'source.pgn', 'NDJSON import': 'source.ndjson', 'JSON import': 'source.json' };
   if (imports[source]) return t(imports[source]);
+  if (Object.values(PLATFORMS).includes(source)) return source;
   if (source.startsWith('Example · ')) return t('source.example', { date: date(Date.parse(source.slice(10) + ' UTC')) });
   return source;
 }
 function profileHTML() {
   const p = state.profile || {},
     perf = p.perfs?.[state.speed] || {};
-  const ratings = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence'].map((s) => [speedName(s), p.perfs?.[s]?.rating]);
+  const platform = p.platform || 'lichess';
+  const ratings = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence']
+    .filter((s) => platform === 'lichess' || PLATFORM_SPEEDS[platform].includes(s))
+    .map((s) => [speedName(s), p.perfs?.[s]?.rating]);
   const casual = p.count?.all != null && p.count?.rated != null ? p.count.all - p.count.rated : null;
   const counts = [
     [t('results.wins'), p.count?.win],
@@ -119,26 +140,26 @@ function profileHTML() {
     ? t('profile.analyzed', { count: state.report?.total ?? state.games.length })
     : t('profile.nothing');
   const loaded = state.games.length ? ` · ${t('profile.loaded', { n: state.games.length })}` : '';
-  const since = p.createdAt ? `<span class="since"> · ${t('profile.since', { date: date(p.createdAt) })}</span>` : '';
-  // Only an imported file needs its source named; everything else comes from Lichess.
-  const source = state.source && state.source !== 'Lichess' ? `<span class="badge">${esc(sourceLabel(state.source))}</span>` : '';
-  const stat = (label, value, extra = '') => `<div class="profile-stat${extra}"><span>${label}</span><strong>${num(value)}</strong></div>`;
-  return `<div class="profile-card ${isSimple() ? 'compact' : ''}"><div class="profile-main"><div class="profile-name">${p.title ? `<span class="title-badge">${esc(p.title)}</span>` : ''}<h2>${esc(p.username || p.id || t('profile.player'))}</h2>${p.username ? `<a href="https://lichess.org/@/${encodeURIComponent(p.username)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t('profile.link'))}">↗</a>` : ''}${source}</div><p class="profile-sub">${analyzed}${loaded}${since}</p></div>
+  const since = p.createdAt ? `<span class="since"> · ${t('profile.since', { date: date(p.createdAt), site: siteName(platform) })}</span>` : '';
+  // Where these games came from is always said: a site, a file or the example.
+  const source = state.source ? `<span class="badge">${esc(sourceLabel(state.source))}</span>` : '';
+  // Chess.com has no count of all games, so that box is left out there.
+  const stat = (label, value, extra = '') => (value == null && platform !== 'lichess' ? '' : `<div class="profile-stat${extra}"><span>${label}</span><strong>${num(value)}</strong></div>`);
+  return `<div class="profile-card ${isSimple() ? 'compact' : ''}"><div class="profile-main"><div class="profile-name">${p.title ? `<span class="title-badge">${esc(p.title)}</span>` : ''}<h2>${esc(p.username || p.id || t('profile.player'))}</h2>${p.username ? `<a href="${profileUrl(p.username, platform)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t('profile.link', { site: siteName(platform) }))}">↗</a>` : ''}${source}</div><p class="profile-sub">${analyzed}${loaded}${since}</p></div>
     <div class="profile-stats">${stat(t('profile.rating', { speed: speedName(state.speed) }), perf.rating)}${stat(t('profile.games'), p.count?.all, ' more')}${stat(t('profile.rated'), p.count?.rated, ' more')}</div>
     <details class="profile-details"><summary>${t('profile.all')}</summary><div>${ratings.map(([label, value]) => `<span>${label}: <strong>${num(value)}</strong></span>`).join('')}${counts.map(([label, value]) => `<span>${label}: <strong>${num(value)}</strong></span>`).join('')}</div></details></div>`;
 }
-// The row that is in the same place in every section: Simple or Advanced, and the time
-// control where the section depends on it (the others have a filter of their own).
-function viewBar(own = true) {
+// The time control, where the section depends on it (the others have a filter of their own).
+function viewBar() {
+  if (!['overview', 'performance', 'openings', 'time', 'coach'].includes(state.tab)) return '';
   const speeds = datasetSpeeds();
-  const speed = !own || !['overview', 'performance', 'openings', 'time'].includes(state.tab)
-    ? ''
-    : speeds.length > 1
+  const speed =
+    speeds.length > 1
       ? `<select id="mode" class="chart-range" aria-label="${esc(t('profile.mode'))}">${speeds.map((s) => `<option value="${s}"${s === state.wantedSpeed ? ' selected' : ''}>${speedName(s)}</option>`).join('')}</select><span id="mode-status" role="status">${modeStatus(state.wantedSpeed !== state.speed)}</span>`
       : `<span class="badge">${esc(speedName(state.speed))}</span>`;
-  return `<div class="view-bar">${modeSwitch()}${speed}<span class="view-note">${t(`mode.${uiMode}.note`)}</span></div>`;
+  return `<div class="view-bar">${speed}</div>`;
 }
-const tabs = ['overview', 'dna', 'performance', 'openings', 'time', 'compare', 'scout', 'wrapped'];
+const tabs = ['overview', 'dna', 'performance', 'openings', 'time', 'coach', 'compare', 'scout', 'wrapped'];
 // The first tab of each group gets a heading in the sidebar.
 const TAB_GROUPS = { overview: 'nav.me', compare: 'nav.rivals', wrapped: 'nav.share' };
 const TAB_ICONS = {
@@ -147,6 +168,7 @@ const TAB_ICONS = {
   performance: '<path d="M3 17l5-6 4 3 8-9M15 5h5v5M3 21h18"/>',
   openings: '<path d="M12 6.5C10 4.8 7 4.5 3 4.5v13c4 0 7 .3 9 2 2-1.7 5-2 9-2v-13c-4 0-7 .3-9 2zM12 6.5v13"/>',
   time: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
+  coach: '<path d="M9 11l3 3 8-8M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h11"/>',
   compare: '<circle cx="7.5" cy="8" r="3.2"/><circle cx="16.5" cy="8" r="3.2"/><path d="M2 19c0-3.5 2-5.5 5.5-5.5 2 0 3.5.8 4.5 2 1-1.2 2.5-2 4.5-2 3.5 0 5.5 2 5.5 5.5"/>',
   scout: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/>',
   wrapped: '<path d="M4 10h16v11H4zM3 6h18v4H3zM12 6v15M12 6c-6 0-6-6 0 0 6-6 6 0 0 0"/>',
@@ -243,7 +265,8 @@ function scrollToSection(from) {
   const app = document.querySelector('.app');
   if (!app) return scrollTo(0, 0);
   const start = nav.side.getBoundingClientRect(),
-    top = app.getBoundingClientRect().top + scrollY - (getComputedStyle(nav.side).position === 'sticky' ? start.height : start.top) - 8;
+    header = document.querySelector('.topbar').offsetHeight, // above the section menu on a phone
+    top = app.getBoundingClientRect().top + scrollY - (getComputedStyle(nav.side).position === 'sticky' ? header + start.height : start.top) - 8;
   if (from > top || scrollY > top) scrollTo(0, Math.max(0, top));
 }
 function openTab(id) {
@@ -264,9 +287,10 @@ function render() {
   document.body.classList.toggle('at-home', home);
   document.body.classList.toggle('at-example', example);
   paintNav(tool || Boolean(state.profile));
+  paintMode(tool || (!home && Boolean(state.profile)));
   if (!state.profile && pendingLink) return paintInvite();
   if (tool) {
-    $('#content').innerHTML = `<div class="app tool"><button type="button" class="text-button back" id="go-home">${esc(t('home.back'))}</button>${viewBar(false)}<section id="tab-content" role="tabpanel" aria-labelledby="tab-${state.tab}"></section></div>`;
+    $('#content').innerHTML = `<div class="app tool"><button type="button" class="text-button back" id="go-home">${esc(t('home.back'))}</button><section id="tab-content" role="tabpanel" aria-labelledby="tab-${state.tab}"></section></div>`;
     $('#go-home').onclick = () => goHome();
     bindSimple($('#content'));
     (state.tab === 'scout' ? scoutView : compareView)();
@@ -294,9 +318,9 @@ function render() {
     return;
   }
   state.view++;
-  const views = { overview, dna: dnaView, performance: performanceView, openings, time: streaks, compare: compareView, wrapped: wrappedView, scout: scoutView };
+  const views = { overview, dna: dnaView, performance: performanceView, openings, time: streaks, coach: coachView, compare: compareView, wrapped: wrappedView, scout: scoutView };
   if (isSimple()) Object.assign(views, { overview: simpleOverview, performance: simplePerformance, openings: simpleOpenings, time: simpleTime });
-  if (example) Object.assign(views, { dna: exampleDna, time: needGames, wrapped: needGames });
+  if (example) Object.assign(views, { dna: exampleDna, time: needGames, coach: needGames, wrapped: needGames });
   views[state.tab]();
   bindSimple($('#tab-content'));
   if (state.tab === 'overview') addPlayerLink();
@@ -371,7 +395,7 @@ function overview() {
         .slice(0, 5)
         .map(
           (x) =>
-            `<div class="mini-row"><span class="label">${esc(x.opponent)} <span class="muted">${num(x.opponentRating)}</span></span><span>${t('result.' + x.result)}</span>${x.id ? `<a href="https://lichess.org/${encodeURIComponent(x.id)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t('common.openGame'))}">↗</a>` : ''}</div>`,
+            `<div class="mini-row"><span class="label">${esc(x.opponent)} <span class="muted">${num(x.opponentRating)}</span></span><span>${t('result.' + x.result)}</span>${x.id ? `<a href="${gameUrl(x.id)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t('common.openGame'))}">↗</a>` : ''}</div>`,
         )
         .join('') || t('overview.noGames')
     }</div></article></div>`;
@@ -472,7 +496,7 @@ function openings() {
   const select = (id, label, items) =>
     `<select id="${id}" aria-label="${esc(t(label))}">${items.map(([value, text]) => `<option value="${value}">${text}</option>`).join('')}</select>`;
   $('#tab-content').innerHTML =
-    `<div class="section-title"><h2>${t('openings.title')}</h2><p>${speedName(state.speed)} · ${t('openings.subtitle')}</p></div>${sharesCard(r)}<article class="card"><div class="card-head"><div><h3>${t('openings.card')}</h3><p class="card-sub">${t('openings.cardSub')}</p></div><span class="pill" id="opening-count"></span></div><div class="controls"><input id="opening-filter" type="search" placeholder="${esc(t('openings.search'))}" value="${esc(state.openingFilter)}" aria-label="${esc(t('openings.searchLabel'))}">${select('opening-color', 'openings.color', ['all', 'white', 'black'].map((c) => [c, t('color.' + c)]))}${select('opening-min', 'openings.min', [[0, t('openings.any')], ...[5, 10, 20].map((n) => [n, t('openings.plus', { n })])])}${select('opening-sort', 'openings.sort', ['n', 'score', 'gap', 'name'].map((k) => [k, t('openings.sort.' + k)]))}</div><div id="opening-table"></div>${r.openingsUnknown ? `<p class="table-note">${t('openings.unknown', { n: r.openingsUnknown })}</p>` : ''}${explain('common.how', t('openings.method'), t('openings.note'))}</article>`;
+    `<div class="section-title"><h2>${t('openings.title')}</h2><p>${speedName(state.speed)} · ${t('openings.subtitle')}</p></div><div id="tree-slot" class="gap-bottom"></div>${sharesCard(r)}<article class="card"><div class="card-head"><div><h3>${t('openings.card')}</h3><p class="card-sub">${t('openings.cardSub')}</p></div><span class="pill" id="opening-count"></span></div><div class="controls"><input id="opening-filter" type="search" placeholder="${esc(t('openings.search'))}" value="${esc(state.openingFilter)}" aria-label="${esc(t('openings.searchLabel'))}">${select('opening-color', 'openings.color', ['all', 'white', 'black'].map((c) => [c, t('color.' + c)]))}${select('opening-min', 'openings.min', [[0, t('openings.any')], ...[5, 10, 20].map((n) => [n, t('openings.plus', { n })])])}${select('opening-sort', 'openings.sort', ['n', 'score', 'gap', 'name'].map((k) => [k, t('openings.sort.' + k)]))}</div><div id="opening-table"></div>${r.openingsUnknown ? `<p class="table-note">${t('openings.unknown', { n: r.openingsUnknown })}</p>` : ''}${explain('common.how', t('openings.method'), t('openings.note'))}</article>`;
   $('#opening-sort').value = state.openingSort;
   $('#opening-color').value = state.openingColor;
   $('#opening-min').value = String(state.openingMin);
@@ -486,7 +510,9 @@ function openings() {
   bind('#opening-filter', 'oninput', (v) => (state.openingFilter = v));
   bind('#opening-sort', 'onchange', (v) => (state.openingSort = v));
   openingTable();
+  mountTree();
 }
+const OPENING_ROWS = 12;
 function openingTable() {
   const q = state.openingFilter.trim().toLocaleLowerCase(locale());
   const a = (state.report.openings || []).filter(
@@ -502,9 +528,16 @@ function openingTable() {
   );
   const head = ['openings.name', 'openings.colorColumn', 'time.games', 'openings.wdl', 'record.score', 'time.expected', 'openings.gap', 'openings.opponent', 'openings.verdict'];
   $('#opening-count').textContent = t('common.openings', { count: a.length });
+  const shown = state.openingAll ? a : a.slice(0, OPENING_ROWS);
   const row = (x, i) => `<tr${x.n < LOW_SAMPLE ? ' class="low-n"' : ''}><td class="wrap"><strong>${esc(openingName(x.name) || t('openings.unnamed'))}</strong> <span class="muted">${esc(x.eco || '')}</span></td><td>${t('color.' + x.color)}</td><td>${num(x.n)} <span class="muted">${pct(x.share)}</span></td><td>${x.wins}/${x.draws}/${x.losses}</td><td>${pct(x.score)}</td><td>${pct(x.expectedScore)}</td><td class="${VERDICT_TONE[x.verdict] || ''}">${points(x.gap)}</td><td>${num(x.avgOpponent == null ? null : Math.round(x.avgOpponent))}</td><td class="wrap ${VERDICT_TONE[x.verdict] || 'muted'}">${x.verdict ? t('verdict.' + x.verdict) : '—'}</td><td><button class="text-button opening-detail" data-index="${i}" type="button" aria-expanded="false">${t('openings.gamesButton')}</button></td></tr>`;
   $('#opening-table').innerHTML =
-    `<div class="table-wrap"><table class="compact"><thead><tr>${head.map((k) => `<th>${t(k)}</th>`).join('')}<th></th></tr></thead><tbody>${a.map(row).join('') || `<tr><td colspan="10">${t('openings.nothing')}</td></tr>`}</tbody></table></div><div id="opening-detail"></div>`;
+    `<div class="table-wrap"><table class="compact"><thead><tr>${head.map((k) => `<th>${t(k)}</th>`).join('')}<th></th></tr></thead><tbody>${shown.map(row).join('') || `<tr><td colspan="10">${t('openings.nothing')}</td></tr>`}</tbody></table></div>${a.length > OPENING_ROWS ? `<div class="more-row"><button type="button" class="secondary" id="opening-more" aria-expanded="${!!state.openingAll}">${state.openingAll ? t('openings.fewer') : t('openings.all', { n: num(a.length) })}</button></div>` : ''}<div id="opening-detail"></div>`;
+  if ($('#opening-more'))
+    $('#opening-more').onclick = () => {
+      state.openingAll = !state.openingAll;
+      openingTable();
+      $('#opening-more').focus({ preventScroll: true });
+    };
   const toggle = (button, x) => {
     const wasOpen = button.getAttribute('aria-expanded') === 'true';
     document.querySelectorAll('.opening-expanded').forEach((el) => el.remove());
@@ -514,7 +547,7 @@ function openingTable() {
     button.setAttribute('aria-expanded', 'true');
     const links = (x.ids || [])
       .slice(0, 30)
-      .map((id) => `<a href="https://lichess.org/${encodeURIComponent(id)}" target="_blank" rel="noopener noreferrer">${esc(id)} ↗</a>`)
+      .map((id) => `<a href="${gameUrl(id)}" target="_blank" rel="noopener noreferrer">${esc(id)} ↗</a>`)
       .join(' &nbsp; ');
     button.closest('tr').insertAdjacentHTML(
       'afterend',
@@ -548,7 +581,7 @@ async function setData(data, request, keep = false) {
     await report('dna', dataset, { window: viewState.dnaWindow, speed: viewState.dnaSpeed || null }).catch(() => {});
   if (request !== state.request) return;
   state.prediction++;
-  if (dataset?.username !== state.dataset?.username) {
+  if (dataset?.username !== state.dataset?.username || dataset?.platform !== state.dataset?.platform) {
     viewState.period = 'all';
     viewState.dnaSpeed = '';
     viewState.comparison?.controller.abort();
@@ -560,7 +593,7 @@ async function setData(data, request, keep = false) {
     games: data.games || [],
     dataset: data.games?.length ? dataset : null,
     report: analysis,
-    source: data.source || 'Lichess',
+    source: data.source || siteName(dataset?.platform),
     speed,
     wantedSpeed: speed,
     modeError: null,
@@ -626,16 +659,44 @@ async function applyMode() {
   }
   if ($('#mode-status')) $('#mode-status').innerHTML = modeStatus(false);
 }
+// ---- Where the games come from. The switch says where the next search looks; a
+// loaded player keeps the site it came from (dataset.platform).
+function paintPlatform() {
+  const site = siteName(state.platform);
+  document.querySelectorAll('button[data-platform]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.platform === state.platform)));
+  $('#username').placeholder = t('search.placeholder', { site });
+  $('#username').closest('label').querySelector('.sr-only').textContent = t('search.username', { site });
+  const speed = $('#speed'),
+    chosen = speed.value,
+    choices = ['all', ...SEARCH_SPEEDS[state.platform]];
+  // Each site has its own time controls.
+  speed.innerHTML = choices.map((s) => `<option value="${s}">${esc(t(s === 'all' ? 'speed.all.option' : 'speed.' + s))}</option>`).join('');
+  speed.value = choices.includes(chosen) ? chosen : 'all';
+  paintOptions();
+}
+function setPlatform(platform, save = true) {
+  if (!PLATFORMS[platform] || platform === state.platform) return;
+  state.platform = platform;
+  if (save)
+    try {
+      localStorage.setItem('lda-platform', platform);
+    } catch {
+      // Private windows: the choice lasts until the page is closed.
+    }
+  paintPlatform();
+}
 // Redraw statistics when the sample has grown noticeably, not after every batch.
 const worthDrawing = (count, shown) => count > shown && (!shown || count >= Math.max(shown + 250, shown * 1.5));
 
-async function runSearch(name, speed, max, resume = false) {
+async function runSearch(name, speed, max, resume = false, platform = state.platform) {
   state.controller?.abort();
   const controller = (state.controller = new AbortController()),
     request = ++state.request;
   const last = resume ? state.job : null;
+  setPlatform(platform, false); // a link or a button may name another site
   const job = (state.job = {
     name,
+    platform,
     speed,
     max,
     stage: 'connecting',
@@ -662,6 +723,7 @@ async function runSearch(name, speed, max, resume = false) {
   };
   try {
     const data = await loadPlayer(name, {
+      platform,
       speed,
       max,
       signal: controller.signal,
@@ -707,7 +769,7 @@ async function runSearch(name, speed, max, resume = false) {
       await showPartial(job, request);
       paintFeedback();
     } else if (err.profile) {
-      await setData({ profile: err.profile, games: [], source: 'Lichess' }, request);
+      await setData({ profile: err.profile, games: [], source: siteName(platform) }, request);
       feedback(() => t('status.importInstead', { error: errorText(err) }), true);
       $('#import-form').hidden = false;
       $('#import-toggle').setAttribute('aria-expanded', 'true');
@@ -804,6 +866,45 @@ for (const id of ['#speed', '#max']) $(id).addEventListener('change', paintOptio
 function paintFileName() {
   $('#file-name').textContent = $('#file').files[0]?.name || t('import.choose');
 }
+// Summary or Detailed: in the header while a report is open. Where the header is narrow
+// the two buttons are in a menu.
+const modeBox = $('#mode-box'),
+  modeMenu = $('#mode-menu');
+function paintMode(visible = !modeBox.hidden) {
+  modeBox.hidden = !visible;
+  modeBox.querySelectorAll('[data-mode]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.mode === uiMode));
+    b.title = t(`mode.${b.dataset.mode}.note`);
+  });
+  modeMenu.querySelector('span').textContent = t('mode.' + uiMode);
+  modeMenu.setAttribute('aria-label', `${t('mode.label')}: ${t('mode.' + uiMode)}`);
+}
+function openModeMenu(open) {
+  modeBox.classList.toggle('open', open);
+  modeMenu.setAttribute('aria-expanded', String(open));
+}
+modeMenu.onclick = () => {
+  openModeMenu(!modeBox.classList.contains('open'));
+  if (modeBox.classList.contains('open')) modeBox.querySelector('[aria-pressed=true]').focus();
+};
+modeBox.querySelectorAll('[data-mode]').forEach(
+  (button) =>
+    (button.onclick = () => {
+      const from = scrollY;
+      setMode(button.dataset.mode);
+      scrollToSection(from);
+      if (!modeBox.classList.contains('open')) return;
+      openModeMenu(false);
+      modeMenu.focus();
+    }),
+);
+modeBox.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !modeBox.classList.contains('open')) return;
+  openModeMenu(false);
+  modeMenu.focus();
+});
+modeBox.addEventListener('focusout', (e) => e.relatedTarget && !modeBox.contains(e.relatedTarget) && openModeMenu(false));
+document.addEventListener('pointerdown', (e) => !modeBox.contains(e.target) && openModeMenu(false));
 const isLight = () => document.documentElement.dataset.theme === 'light';
 // The button names what it will do, not what is on now.
 function paintTheme() {
@@ -821,10 +922,11 @@ $('#theme-toggle').onclick = () => {
 function paintLanguage() {
   translatePage();
   paintFileName();
-  paintOptions();
+  paintPlatform();
   paintInvite();
   paintGoal();
   paintTheme();
+  paintMode();
   $('#try-example').textContent = t('home.tryButton', { name: EXAMPLE_DNA.username });
   document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === language)));
 }
@@ -855,6 +957,9 @@ $('#clear-cache').onclick = async () => {
     $('#cache-status').textContent = t('cache.failed');
   }
 };
+document.querySelectorAll('button[data-platform]').forEach(
+  (button) => (button.onclick = () => setPlatform(button.dataset.platform)),
+);
 backend().then((server) => ($('#cache-note').hidden = server || !gameCache.available())).catch(() => {});
 (async () => {
   if (!document.documentElement.dataset.theme) document.documentElement.dataset.theme = 'dark';

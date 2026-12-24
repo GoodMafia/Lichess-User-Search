@@ -6,7 +6,7 @@ import unittest
 import httpx
 
 from server.app import app
-from tests.page_bench import open_tab
+from tests.page_bench import open_tab, set_mode
 from tests.synthetic import make_games
 from tests import test_browser_e2e as e2e  # imported as a module, so its tests run only once
 
@@ -75,13 +75,13 @@ class CommunityUxTests(unittest.TestCase):
             for language in ("en", "ru"):
                 page.click(f"[data-lang={language}]")
                 for mode in ("simple", "advanced"):
-                    page.click(f".mode-switch [data-mode={mode}]")
+                    set_mode(page, mode)
                     for tab in TABS:
                         self.show(page, tab)
                         where = (width, language, mode, tab)
                         self.assertNotRegex(page.inner_text("#content"), r"undefined|NaN|\[object|\{\w+\}", where)
                         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth - innerWidth"), 1, where)
-                page.click(".mode-switch [data-mode=simple]")
+                set_mode(page, "simple")
             self.assertEqual(self.errors, [], width)
 
     def test_small_sample_names_no_strong_or_weak_opening(self):
@@ -97,7 +97,7 @@ class CommunityUxTests(unittest.TestCase):
         self.show(page, "openings")
         page.click("[data-go='openings:advanced']")
         page.wait_for_selector("#opening-table table")
-        page.click(".mode-switch [data-mode=simple]")
+        set_mode(page, "simple")
         for tab in ("dna", "wrapped"):
             self.show(page, tab)
             with page.expect_download() as download:
