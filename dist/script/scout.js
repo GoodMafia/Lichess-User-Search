@@ -36,6 +36,7 @@ async function runScout() {
   const { name, speed, window: size } = scoutState;
   const job = (scoutState.job = { controller: new AbortController(), pending: true, name, speed });
   paintScout();
+  track('analysis_started', { type: 'scout' });
   try {
     const data = await loadPlayer(name, {
       speed: speed || 'all',
@@ -53,6 +54,8 @@ async function runScout() {
   }
   job.pending = false;
   if (scoutState.job !== job) return;
+  if (job.result) track('analysis_completed', { type: 'scout' });
+  else if (job.error) track('analysis_failed', { type: 'scout', reason: statsReason(job.error) });
   paintScout();
   syncAddress(true);
 }

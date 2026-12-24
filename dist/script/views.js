@@ -315,6 +315,7 @@ function drawDna(d) {
     bindShare(
       $('#tab-content'),
       {
+        event: 'dna_exported',
         kicker: t('tab.dna'),
         overline: state.dataset.username,
         title: a ? title : t('card.dnaTitle'),
@@ -418,6 +419,7 @@ function drawWrapped(w) {
     <article class="card gap"><h3>${t('wrapped.ratings')}</h3>${simpleTable([t('search.speed'), t('dna.from'), t('dna.to'), t('dna.change'), t('wrapped.peak'), t('wrapped.historyColumn')], Object.entries(w.ratings).map(([s, r]) => `<tr><td>${esc(speedName(s))}</td><td>${num(r.start)}</td><td>${num(r.end)}</td><td>${signed(r.change)}</td><td>${num(r.peak)}</td><td>${sparkline(r.history.map((p) => p.rating))}</td></tr>`).join(''))}</article>
     <article class="card gap"><h3>${t('wrapped.monthly')}</h3>${simpleTable(recordHead(), recordRows(w.monthly.map((m) => [monthTitle(m.month), m])))}</article>`;
     card = {
+      event: 'wrapped_exported',
       kicker: 'Lichess Wrapped',
       title: `Lichess Wrapped, ${state.dataset.username}`,
       player: state.dataset.username,
@@ -559,6 +561,7 @@ async function runComparison() {
   }
   job.pending = false;
   if (viewState.comparison !== job) return;
+  if (job.result?.data.sampleSize) track('comparison_completed');
   paintComparison();
   syncAddress(true);
 }

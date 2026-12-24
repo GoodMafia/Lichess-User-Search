@@ -645,6 +645,7 @@ async function runSearch(name, speed, max, resume = false) {
     data: last?.data || null,
   });
   state.message = null;
+  track('analysis_started', { type: 'player' });
   // The form always shows what is being loaded, also when a link or a button started it.
   $('#username').value = name;
   for (const [id, value] of [['#speed', speed], ['#max', String(max)]])
@@ -690,10 +691,16 @@ async function runSearch(name, speed, max, resume = false) {
     if (request !== state.request) return;
     job.count = state.games.length;
     job.stage = 'complete';
-    if (!state.games.length) feedback(() => t('status.noRated'));
-    else paintFeedback();
+    if (!state.games.length) {
+      track('analysis_failed', { type: 'player', reason: 'no_games' });
+      feedback(() => t('status.noRated'));
+    } else {
+      track('analysis_completed', { type: 'player' });
+      paintFeedback();
+    }
   } catch (err) {
     if (request !== state.request) return;
+    if (err.name !== 'AbortError') track('analysis_failed', { type: 'player', reason: statsReason(err) });
     if (err.partial?.count) remember(err.partial);
     if (job.data?.count) {
       Object.assign(job, { stage: 'paused', error: err });
@@ -773,16 +780,20 @@ $('#import-form').addEventListener('submit', async (e) => {
   $('#search-button').disabled = false;
   const request = ++state.request;
   feedback(() => t('status.reading'));
+  track('analysis_started', { type: 'file' });
   try {
     const data = await importFile(file, name);
     await setData(data, request);
     if (request === state.request) {
+      track('analysis_completed', { type: 'file' });
       feedback(() => (data.skipped ? t('status.importedSkipped', { n: data.skipped }) : t('status.imported')));
       $('#import-form').hidden = true;
       $('#import-toggle').setAttribute('aria-expanded', 'false');
     }
   } catch (err) {
-    if (request === state.request) feedback(() => errorText(err), true);
+    if (request !== state.request) return;
+    track('analysis_failed', { type: 'file', reason: statsReason(err) });
+    feedback(() => errorText(err), true);
   }
 });
 function paintOptions() {
@@ -802,6 +813,7 @@ function paintTheme() {
 $('#theme-toggle').onclick = () => {
   document.documentElement.dataset.theme = isLight() ? 'dark' : 'light';
   paintTheme();
+  track('theme_changed', { theme: isLight() ? 'light' : 'dark' });
   try {
     localStorage.setItem('lda-theme', isLight() ? 'light' : 'dark');
   } catch {}
@@ -821,6 +833,7 @@ document.querySelectorAll('[data-lang]').forEach(
   (button) =>
     (button.onclick = () => {
       if (!setLanguage(button.dataset.lang)) return;
+      track('language_changed', { language });
       const content = $('#content');
       content.style.minHeight = `${content.offsetHeight}px`; // keeps the scroll position
       paintLanguage();

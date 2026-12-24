@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Optional visit and feature statistics with Umami (off until a Website ID is set).
+
 ## [1.3.0] - New design
 
 ### Changed

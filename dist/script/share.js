@@ -204,6 +204,7 @@ function bindShare(container, spec, filename) {
       link.href = URL.createObjectURL(await cardBlob(spec));
       link.download = filename;
       link.click();
+      if (spec.event) track(spec.event);
       setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
       status.textContent = t('share.saved');
     },

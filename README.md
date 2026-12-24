@@ -127,6 +127,16 @@ FastAPI server (server/)              Web Worker + Pyodide
 | `tests/` | Unit, API, translation, build and browser tests |
 | `index.html` | Redirect for GitHub Pages |
 
+## Visit statistics and privacy
+
+Statistics are off until a Website ID is set in `dist/script/analytics.js`. With an ID, the published site (`goodmafia.github.io`) reports to [Umami Cloud](https://umami.is), which sets no cookies.
+
+**Sent:** a page view; the events `analysis_started`, `analysis_completed`, `analysis_failed`, `comparison_completed`, `wrapped_exported`, `dna_exported`, `mode_changed`, `language_changed` and `theme_changed`; with them only fixed words (kind of analysis, error code, mode, language, theme), the page path without its query, the origin of the referring site, and the browser language and screen size.
+
+**Never sent:** Lichess usernames, games, PGN, file names or addresses with `?user=` or `?compare=`.
+
+Umami receives the IP address and browser name with every request, as any web server does. It derives a country from them and an anonymous visitor hash that changes every month; it does not store the IP address with the statistics. Nothing is counted for local copies, other hosts, automated browsers or browsers with Do Not Track.
+
 ## Run on Windows
 
 1. Install [Python 3.11 or newer](https://www.python.org/downloads/).

@@ -9,7 +9,9 @@ try {
 const isSimple = () => uiMode === 'simple';
 
 function setMode(mode, tab) {
-  uiMode = mode === 'advanced' ? 'advanced' : 'simple';
+  const next = mode === 'advanced' ? 'advanced' : 'simple';
+  if (next !== uiMode) track('mode_changed', { mode: next });
+  uiMode = next;
   try {
     localStorage.setItem(MODE_KEY, uiMode);
   } catch {}
