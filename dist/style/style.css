@@ -1,11 +1,11 @@
 /* Lichess Data Analyzer design system. Tokens and rules: docs/DESIGN_SYSTEM.md */
 :root{
   color-scheme:dark;
-  --bg:#111215;--card:#1a1c20;--raised:#24272d;--line:#31343c;--field:#656a77;
-  --text:#eeece6;--muted:#a5a8b0;
-  --accent:#d9a94a;--accent-text:#e6bb62;--on-accent:#17130a;--soft:#2c2516;
-  --good:#7dba93;--bad:#e2897b;--warn:#e0a45a;--neutral:#6c7079;
-  --square-a:#1e2024;--square-b:#2b2e35;--chart:#d9a94a;--dim:#0a0b0d99;--track:#3a3e48;
+  --bg:#000;--card:#0e0e0f;--raised:#1a1a1c;--line:#262629;--field:#68686f;
+  --text:#ededed;--muted:#a3a3a8;
+  --accent:#d9a94a;--accent-text:#e6bb62;--on-accent:#17130a;--soft:#231c0c;
+  --good:#7dba93;--bad:#e2897b;--warn:#e0a45a;--neutral:#6e6e74;
+  --square-a:#121213;--square-b:#202023;--chart:#d9a94a;--dim:#000000b3;--track:#323236;
   --r-s:6px;--r-m:10px;--r-l:16px;
   --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px;--s8:72px;
   --ui:Manrope,system-ui,-apple-system,sans-serif;

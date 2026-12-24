@@ -808,7 +808,7 @@ const isLight = () => document.documentElement.dataset.theme === 'light';
 // The button names what it will do, not what is on now.
 function paintTheme() {
   $('#theme-toggle').setAttribute('aria-label', t(isLight() ? 'header.themeDark' : 'header.themeLight'));
-  document.querySelector('meta[name="theme-color"]').content = isLight() ? '#f3f3f1' : '#111215';
+  document.querySelector('meta[name="theme-color"]').content = isLight() ? '#f3f3f1' : '#000000';
 }
 $('#theme-toggle').onclick = () => {
   document.documentElement.dataset.theme = isLight() ? 'dark' : 'light';

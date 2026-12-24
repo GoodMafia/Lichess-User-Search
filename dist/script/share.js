@@ -7,7 +7,7 @@ const cardFont = (ctx, weight, size, display) =>
 
 // The exported card uses the theme the person is looking at.
 const CARD_THEMES = {
-  dark: { bg: '#111215', box: '#1a1c20', track: '#3a3e48', text: '#eeece6', strong: '#ffffff', soft: '#d8d6d0', muted: '#a5a8b0', faint: '#8b8e97', label: '#bfc1c8', gold: '#d9a94a', goldText: '#d9a94a', chip: '#2c2516', chipText: '#eec877', rival: '#7fb0e0' },
+  dark: { bg: '#000000', box: '#0e0e0f', track: '#323236', text: '#ededed', strong: '#ffffff', soft: '#d6d6d6', muted: '#a3a3a8', faint: '#8a8a90', label: '#c0c0c4', gold: '#d9a94a', goldText: '#d9a94a', chip: '#231c0c', chipText: '#eec877', rival: '#7fb0e0' },
   light: { bg: '#fbfbf9', box: '#ffffff', track: '#dddbd5', text: '#17181b', strong: '#17181b', soft: '#3c4048', muted: '#545964', faint: '#666b75', label: '#4a4f59', gold: '#d6a23f', goldText: '#755200', chip: '#f6e9c9', chipText: '#5c4000', rival: '#2b64a0' },
 };
 let ink = CARD_THEMES.dark;

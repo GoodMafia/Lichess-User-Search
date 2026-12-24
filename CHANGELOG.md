@@ -2,7 +2,8 @@
 
 ## [Unreleased]
 
-- Optional visit and feature statistics with Umami (off until a Website ID is set).
+- Visit and feature statistics with Umami.
+- The dark theme is black with neutral grey cards.
 
 ## [1.3.0] - New design
 
