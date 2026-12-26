@@ -605,7 +605,7 @@ function labRender() {
     root.innerHTML = `${labBar()}<div class="lab-banner"><div class="lab-banner-text"><h1>${t(`lab.${tool}.name`)}</h1><p>${t(`lab.${tool}.lead`)}</p>${best ? `<p class="lab-best">${t('lab.best', { v: labRecordText(best) })}</p>` : ''}</div><ol class="lab-how" aria-label="${esc(t('lab.how'))}">${[1, 2, 3].map((n) => `<li>${t(`lab.${tool}.step${n}`)}</li>`).join('')}</ol></div>
       <div class="lab-body">${tool === 'chain' ? '' : labCastBar()}<div class="lab-main" id="lab-main"></div></div>`;
   }
-  $('#lab-exit').onclick = closeLab;
+  $('#lab-exit').onclick = () => (location.hostname === 'lab.chesspixels.com' ? location.assign('https://chesspixels.com/') : closeLab());
   $('#lab-lang').onclick = () => document.querySelector(`.lang-switch [data-lang="${language === 'ru' ? 'en' : 'ru'}"]`).click();
   $('#lab-theme').onclick = () => {
     $('#theme-toggle').click();

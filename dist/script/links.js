@@ -87,7 +87,9 @@ let arriving = true, // the first address only tidies up the one the visitor cam
   restoring = false; // Back and Forward must not add new entries
 function syncAddress(replace = false) {
   if (pendingLink || viewState.linkPending) return;
-  const query = currentQuery();
+  let query = currentQuery();
+  // lab.chesspixels.com is the lobby itself and needs no parameters.
+  if (location.hostname.startsWith('lab.') && /[?&]lab=hub/.test(query)) query = '';
   if (query.toLowerCase() !== decodeURIComponent(location.search).toLowerCase() && !restoring)
     try {
       history[replace || arriving ? 'replaceState' : 'pushState'](null, '', location.pathname + query);

@@ -19,7 +19,15 @@ function loadLab() {
   return labLoading;
 }
 const labIsOpen = () => document.body.classList.contains('in-lab');
+// On the public domain the Lab has its own address.
+const labHost = () => location.hostname.startsWith('lab.');
 async function showLab(params) {
+  if (location.hostname === 'chesspixels.com') {
+    const query = new URLSearchParams(params);
+    if (query.get('lab') === 'hub') query.delete('lab');
+    location.assign(`https://lab.chesspixels.com/${query.size ? `?${query}` : ''}`);
+    return;
+  }
   const button = $('#lab-open');
   button.setAttribute('aria-busy', 'true');
   try {
