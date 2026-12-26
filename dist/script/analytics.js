@@ -6,10 +6,10 @@
 // and run `python tools/build.py`. While it is empty, nothing is requested.
 const UMAMI_WEBSITE_ID = '1e1c0e1e-d687-459e-81e8-b58287eb82ab';
 const UMAMI_SCRIPT = 'https://cloud.umami.is/script.js';
-const UMAMI_HOST = 'goodmafia.github.io';
+const UMAMI_HOSTS = ['goodmafia.github.io', 'chesspixels.com', 'lab.chesspixels.com'];
 
 // Local copies, forks and automated browsers are not counted.
-const statsOn = Boolean(UMAMI_WEBSITE_ID) && location.protocol === 'https:' && location.hostname === UMAMI_HOST && !navigator.webdriver;
+const statsOn = Boolean(UMAMI_WEBSITE_ID) && location.protocol === 'https:' && UMAMI_HOSTS.includes(location.hostname) && !navigator.webdriver;
 // Events that happen before the tracker has arrived wait here.
 let statsQueue = statsOn ? [] : null;
 
