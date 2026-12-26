@@ -19,7 +19,7 @@ const linkSite = (value) => (value === 'chesscom' ? 'chesscom' : 'lichess');
 
 function parseLink(search) {
   const params = new URLSearchParams(search);
-  if (params.has('lab')) return { type: 'lab', params };
+  if (params.has('lab') || location.hostname.startsWith('lab.')) return { type: 'lab', params };
   const speed = LINK_SPEEDS.includes(params.get('speed')) ? params.get('speed') : '',
     platform = linkSite(params.get('platform')),
     vs = params.has('vs') ? linkSite(params.get('vs')) : platform;
