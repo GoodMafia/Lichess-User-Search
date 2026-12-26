@@ -1,19 +1,49 @@
 // PNG share cards, drawn directly on a canvas (no screenshot library).
 const CARD_W = 1080;
 const CARD_H = 1350;
+// A story is the same card on a taller sheet. Apps cover the top and the bottom of a story
+// with their own buttons, so only squares of the board stand there.
+const STORY_H = 1920;
+const CARD_FORMATS = ['post', 'story'];
+let cardStory = false;
+try { cardStory = localStorage.getItem('lda-card-format') === 'story'; } catch {}
+const formatSwitch = () =>
+  `<div class="seg card-format" role="group" aria-label="${esc(t('card.format'))}">${CARD_FORMATS.map((f) => `<button type="button" data-format="${f}" aria-pressed="${(f === 'story') === cardStory}">${t('card.format.' + f)}</button>`).join('')}</div>`;
+function bindFormat(root, redraw) {
+  const buttons = root.querySelectorAll('[data-format]');
+  buttons.forEach((button) => {
+    button.onclick = () => {
+      cardStory = button.dataset.format === 'story';
+      try { localStorage.setItem('lda-card-format', button.dataset.format); } catch {}
+      buttons.forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+      redraw();
+    };
+  });
+}
+function storyBoard(ctx) {
+  const size = CARD_W / 8;
+  ctx.fillStyle = ['#ffe14d', '#ffb3c7'].includes(ink.bg) ? ink.box : ink.track; // on coloured paper the light square, as in the menu
+  for (let row = 0; row < 2; row++)
+    for (let col = 0; col < 8; col++)
+      if ((row + col) % 2) for (const y of [row * size, STORY_H - (row + 1) * size]) ctx.fillRect(col * size, y, size, size);
+}
 
 const cardFont = (ctx, weight, size, display) =>
-  (ctx.font = display ? `700 ${size}px Bitter, Georgia, serif` : `${weight} ${size}px Manrope, system-ui, sans-serif`);
+  (ctx.font = `${display ? 800 : weight} ${size}px 'Fira Sans', system-ui, sans-serif`);
 
 // The exported card uses the theme the person is looking at.
 const CARD_THEMES = {
-  dark: { bg: '#000000', box: '#0e0e0f', track: '#323236', text: '#ededed', strong: '#ffffff', soft: '#d6d6d6', muted: '#a3a3a8', faint: '#8a8a90', label: '#c0c0c4', gold: '#d9a94a', goldText: '#d9a94a', chip: '#231c0c', chipText: '#eec877', rival: '#7fb0e0' },
-  light: { bg: '#fbfbf9', box: '#ffffff', track: '#dddbd5', text: '#17181b', strong: '#17181b', soft: '#3c4048', muted: '#545964', faint: '#666b75', label: '#4a4f59', gold: '#d6a23f', goldText: '#755200', chip: '#f6e9c9', chipText: '#5c4000', rival: '#2b64a0' },
+  dark: { bg: '#11175c', box: '#1b2272', track: '#2d3696', text: '#f3f4ff', strong: '#ffffff', soft: '#d9ddfb', muted: '#b9c0f2', faint: '#99a2e6', label: '#c9cff7', gold: '#ffe14d', goldText: '#ffe14d', chip: '#283190', chipText: '#ffe14d', rival: '#ff9db6' },
+  light: { bg: '#ffffff', box: '#f3f4fd', track: '#dfe3f9', text: '#11175c', strong: '#11175c', soft: '#3b4186', muted: '#525b9b', faint: '#6a73b0', label: '#3f4790', gold: '#2433c0', goldText: '#2433c0', chip: '#e4e7fa', chipText: '#2433c0', rival: '#c42e64' },
 };
+// The copies of a scoresheet: some cards are printed on yellow, pink or white, in ink.
+const paper = (bg) => ({ bg, box: '#ffffff80', track: '#11175c2e', text: '#11175c', strong: '#11175c', soft: '#11175c', muted: '#3b4186', faint: '#3b4186', label: '#3b4186', gold: '#11175c', goldText: '#11175c', chip: '#ffffff80', chipText: '#3b4186', rival: '#11175c' });
+const CARD_PAPER = { yellow: paper('#ffe14d'), pink: paper('#ffb3c7'), white: paper('#ffffff') };
+const CARD_GROUND = { poster: 'yellow', sheet: 'pink', versus: 'yellow', openings: 'yellow', results: 'white', style: 'yellow', streak: 'pink' };
 let ink = CARD_THEMES.dark;
 
 // Text is never cut off silently: it shrinks first and is shortened only as a last resort.
-function cardText(ctx, value, x, y, { size = 32, weight = 500, color = ink.text, align = 'left', max, display } = {}) {
+function cardText(ctx, value, x, y, { size = 32, weight = 400, color = ink.text, align = 'left', max, display } = {}) {
   let text = String(value),
     fitted = size;
   cardFont(ctx, weight, fitted, display);
@@ -27,11 +57,40 @@ function cardText(ctx, value, x, y, { size = 32, weight = 500, color = ink.text,
   ctx.fillText(text, x, y);
 }
 
+// A short name: one line, or two lines of the same size around the same middle.
+function cardWords(ctx, value, x, y, { size, weight = 400, display, max, ...style }) {
+  const words = String(value).replace(/ — /g, '\u00a0— ').split(' ');
+  cardFont(ctx, weight, size, display);
+  if (words.length < 2 || ctx.measureText(value).width <= max) return cardText(ctx, value, x, y, { size, weight, display, max, ...style });
+  const longest = (at) => Math.max(ctx.measureText(words.slice(0, at).join(' ')).width, ctx.measureText(words.slice(at).join(' ')).width);
+  const at = words.slice(1).map((_, i) => i + 1).sort((a, b) => longest(a) - longest(b))[0];
+  [words.slice(0, at), words.slice(at)].forEach((line, i) =>
+    cardText(ctx, line.join(' '), x, y + (i ? 0.52 : -0.52) * size, { size, weight, display, max, ...style }));
+}
+
 function cardBox(ctx, x, y, w, h, color = ink.box) {
   ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, 24);
-  ctx.fill();
+  ctx.fillRect(x, y, w, h);
+}
+
+// The player's piece (field.js), standing on ``bottom``. Returns where its levels are.
+function cardPiece(ctx, { metrics, n }, cx, bottom, height, color = ink.text) {
+  const shape = pieceCells(metrics, Math.max(120, Math.min(600, n))),
+    pitch = height / shape.rows,
+    top = bottom - height;
+  cx = Math.max(cx, 72 + (shape.half + 0.5) * pitch); // the foot keeps to the margin
+  ctx.fillStyle = color;
+  for (const [col, row] of shape.cells) ctx.fillRect(cx + (col - 0.5) * pitch, top + row * pitch, pitch * 0.86, pitch * 0.86);
+  return shape.levels.map((l) => ({ ...l, x: cx + l.r * height * shape.scale + pitch, at: top + l.y * height * shape.scale }));
+}
+// The scores beside the piece, each on the level that it shapes.
+function cardLevels(ctx, levels, x, max) {
+  for (const level of levels) {
+    ctx.fillStyle = ink.muted;
+    ctx.fillRect(level.x + 6, level.at - 1.5, x - level.x - 22, 3);
+    cardText(ctx, num(Math.round(level.value)), x, level.at + 20, { size: 60, display: true });
+    cardWords(ctx, t('metric.' + level.key), x + 122, level.at + 12, { size: 34, weight: 700, max: max - 30 });
+  }
 }
 
 // The site address goes on every picture: someone who sees it can try it.
@@ -41,7 +100,7 @@ function cardFooter(ctx, spec) {
   ctx.fillRect(72, CARD_H - 150, 936, 2);
   cardText(ctx, spec.note, 72, CARD_H - 106, { size: 24, color: ink.faint, max: 936 });
   cardText(ctx, 'Lichess Data Analyzer', 72, CARD_H - 54, { size: 28, weight: 800, color: ink.goldText });
-  cardText(ctx, CARD_SITE, 1008, CARD_H - 54, { size: 24, weight: 500, color: ink.muted, align: 'right', max: 560 });
+  cardText(ctx, CARD_SITE, 1008, CARD_H - 54, { size: 24, weight: 400, color: ink.muted, align: 'right', max: 560 });
 }
 
 // Ten squares, filled to the value. Missing data keeps the empty squares.
@@ -79,31 +138,33 @@ function drawCard(spec) {
   const canvas = document.createElement('canvas');
   const scale = spec.scale || 1;
   canvas.width = CARD_W * scale;
-  canvas.height = CARD_H * scale;
+  canvas.height = (spec.story ? STORY_H : CARD_H) * scale;
   const ctx = canvas.getContext('2d');
   ctx.scale(scale, scale);
-  ink = CARD_THEMES[document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'];
+  ink = CARD_PAPER[CARD_GROUND[spec.scene]] || CARD_THEMES[document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'];
   ctx.fillStyle = ink.bg;
-  ctx.fillRect(0, 0, CARD_W, CARD_H);
-  // A rank of the board along the top edge ties the card to the site.
-  for (let i = 0; i < 18; i++) {
-    ctx.fillStyle = i % 2 ? ink.gold : ink.track;
-    ctx.fillRect(i * 60, 0, 60, 14);
-  }
-
+  ctx.fillRect(0, 0, CARD_W, STORY_H);
+  if (spec.story) ctx.translate(0, (STORY_H - CARD_H) / 2);
+  const finish = () => {
+    if (spec.story) {
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      storyBoard(ctx);
+    }
+    return canvas;
+  };
   if (spec.scene) {
     SCENES[spec.scene](ctx, spec);
-    return canvas;
+    return finish();
   }
   if (spec.duel) {
     drawDuel(ctx, spec);
     cardFooter(ctx, spec);
-    return canvas;
+    return finish();
   }
   if (spec.bars) {
     drawBars(ctx, spec);
     cardFooter(ctx, spec);
-    return canvas;
+    return finish();
   }
   cardText(ctx, spec.player, 72, 118, { size: 40, weight: 800, max: 600 });
   cardText(ctx, spec.kicker, 1008, 118, { size: 28, weight: 800, color: ink.goldText, align: 'right', max: 320 });
@@ -128,14 +189,14 @@ function drawCard(spec) {
 
 // Text over several lines, at most `lines`; the last one is shortened if needed.
 function cardLines(ctx, value, x, y, { size = 26, color = ink.text, max = 936, lines = 2, leading = 1.35 } = {}) {
-  ctx.font = `500 ${size}px Manrope, sans-serif`;
+  ctx.font = `400 ${size}px 'Fira Sans', sans-serif`;
   const out = [''];
   for (const word of String(value).split(' ')) {
     const next = out.at(-1) ? `${out.at(-1)} ${word}` : word;
     if (ctx.measureText(next).width > max && out.at(-1) && out.length < lines) out.push(word);
     else out[out.length - 1] = next;
   }
-  out.forEach((line, i) => cardText(ctx, line, x, y + i * size * leading, { size, weight: 500, color, max }));
+  out.forEach((line, i) => cardText(ctx, line, x, y + i * size * leading, { size, weight: 400, color, max }));
   return y + out.length * size * leading;
 }
 
@@ -170,15 +231,6 @@ function drawDuel(ctx, spec) {
     cardText(ctx, spec.ratings[i], x, 372, { size: 118, display: true, color, align, max: 400 });
     if (spec.types[i]) cardText(ctx, spec.types[i], x, 434, { size: 34, weight: 800, color: ink.text, align, max: 456 });
   });
-  ctx.save();
-  ctx.translate(540, 204);
-  ctx.rotate(Math.PI / 4);
-  ctx.fillStyle = ink.chip;
-  ctx.fillRect(-46, -46, 92, 92);
-  ctx.strokeStyle = ink.gold;
-  ctx.lineWidth = 4;
-  ctx.strokeRect(-46, -46, 92, 92);
-  ctx.restore();
   cardText(ctx, 'VS', 540, 218, { size: 40, display: true, color: ink.goldText, align: 'center' });
   cardText(ctx, spec.speed, 540, 350, { size: 30, weight: 800, color: ink.muted, align: 'center', max: 200 });
 
@@ -238,7 +290,7 @@ function cardRows(ctx, rows, top, bottom) {
 async function cardFonts(spec) {
   const sample = JSON.stringify(spec) + t('card.noData') + CARD_SITE + 'Lichess Data Analyzer';
   await Promise.allSettled(
-    ['500 32px Manrope', '800 32px Manrope', '700 32px Bitter'].map((font) => document.fonts?.load(font, sample)),
+    ["400 32px 'Fira Sans'", "700 32px 'Fira Sans'", "800 32px 'Fira Sans'"].map((font) => document.fonts?.load(font, sample)),
   );
 }
 
@@ -265,7 +317,7 @@ function bindShare(container, spec, filename) {
     download: async () => {
       const link = document.createElement('a');
       link.href = URL.createObjectURL(await cardBlob(spec));
-      link.download = filename;
+      link.download = spec.story ? filename.replace(/\.png$/, '-story.png') : filename;
       link.click();
       if (spec.event) track(spec.event);
       setTimeout(() => URL.revokeObjectURL(link.href), 10_000);

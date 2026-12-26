@@ -1,5 +1,30 @@
 # Changelog
 
+## [Unreleased]
+
+- **Chess Lab**: a separate space with eight tools built from real games: Who Played It?, Chess Multiverse, Recognize Yourself, The Game That Never Happened, Chess Crime Scene, Chess Conspiracy, Streamer Mode (rooms by link or Twitch chat votes) and Butterfly Effect. PNG cards, direct links, RU/EN, both themes. See `docs/CHESS_LAB.md`.
+  - A lobby with eight animated cards, badges and a local history of results; full-width layout with large boards.
+  - Modes play as games: timer, streaks and grandmaster challenges; a tree of real continuations; hints and ranks for cases; a clickable web of players; rounds and a podium for streams; a drawing of each fork.
+  - Experimental style imitation in The Game That Never Happened, with its accuracy on unseen games shown next to it.
+
+## [2.0.1] - 2026-12-25
+
+- Fixed: **Opening Diversity** could show 100 for a player with one opening, because it counted opening names, which follow the opponent too. It now counts only your own moves in the same position. Values are much lower than before and are not comparable with 2.0.0.
+- The bundled example no longer shows the old diversity value (its games are not stored, so it cannot be recalculated).
+
+### A new design
+- **Every game is a square.** One field above the sections holds all games of the report and rearranges the same squares by month, result, opponent, opening, length, hour, weekday, ending or color. Point at a square, or use the arrow keys, to see the game and open it.
+- **Every player is a piece.** Five style traits shape a turned chess piece, built from exactly as many squares as there are games. It stands on the first screen, in Chess DNA, Overview, Compare, Opponent and on the pictures.
+- Sections are a board of nine squares. On a phone it opens from the bottom of the screen.
+- New colors from a tournament scoresheet (blue ink, the yellow and the pink copy), Fira Sans, no rounded corners.
+- Overview is laid out as three copies: yellow for your style, white for what stands out, pink for what to work on.
+- PNG cards are redrawn in the same style.
+- **Refinement.** The field is exactly as high as its squares; groups are blocks as wide as their number of games. Every section opens with its name and the question it answers. Menu squares have pixel icons and a hint. Small text is larger and follows the browser's font size. Blocks of analysis are tones instead of ruled lines.
+- **How it is calculated** in Chess DNA, in both views: what was counted in your games, its place on the scale, the points, and the rule that gave the type.
+- **Story format** (1080×1920) for Wrapped, Chess Identity and Identity VS next to the 4:5 post.
+- Fixed: the detailed opening tree made the page scroll sideways in windows of 1101–1250 px; a rate limit was called a connection problem and showed two different countdowns; the evolution legend had one color for both periods; the diversity row was labelled with opening families although it counts moves.
+- Reports carry one short row per game for the field (`field` in the engine's output).
+
 ## [2.0.0] - 2026-12-24
 
 ### Chess.com and sharing

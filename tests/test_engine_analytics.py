@@ -38,6 +38,7 @@ class AnalyzeTests(unittest.TestCase):
         self.assertEqual(report["score"], 0.5)
         self.assertAlmostEqual(report["timeoutRate"], 1 / 3)
         self.assertEqual([point["rating"] for point in report["history"]], [1504, 1505, 1506])
+        self.assertEqual(sorted(point["result"] for point in report["history"]), ["draw", "loss", "win"])
         self.assertEqual((report["rating"], report["ratingChange"], report["peak"]), (1506, 5, 1506))
         self.assertEqual([point["id"] for point in report["recent"]], ["00000003", "00000002", "00000001"])
         white, black = report["openings"]

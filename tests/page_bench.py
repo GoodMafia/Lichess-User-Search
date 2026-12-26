@@ -111,15 +111,14 @@ def open_page(browser, players, *, width=1280, height=850, language="en", theme=
 
 
 def set_mode(page, mode):
-    """Below 1121 px the two buttons are in a menu."""
+    """Below 1101 px the two buttons are in a menu."""
     if page.is_visible("#mode-menu"):
         page.click("#mode-menu")
     page.click(f"[data-mode={mode}]")
 
 
 def open_tab(page, tab):
-    """Below 1001 px the sections are in a menu that opens by a press."""
-    if page.is_visible("#nav-toggle"):
+    """The sections are a board of nine squares; below 1101 px it opens from the bar at the bottom."""
+    if page.is_visible("#nav-toggle") and page.get_attribute("#nav-toggle", "aria-expanded") == "false":
         page.click("#nav-toggle")
     page.click(f"[data-tab={tab}]")
-    page.mouse.move(page.viewport_size["width"] - 40, 400)  # the menu closes when the pointer leaves

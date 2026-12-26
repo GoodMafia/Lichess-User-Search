@@ -66,9 +66,19 @@ function chartHTML(history) {
     .join('');
   const change = m.points.at(-1).rating - (m.games[0].before ?? m.games[0].rating);
   const fact = (label, value, cls = '') => `<div><span>${esc(label)}</span><strong class="${cls}">${value}</strong></div>`;
+  // Wins above the line, losses below it: one mark per game, on the same axis as the rating.
+  let strip = '';
+  if (m.points.every((p) => p.result)) {
+    const width = Math.min(1.2, (100 / m.points.length) * 0.72);
+    const marks = m.points.map((p) => {
+      const [y0, h] = p.result === 'win' ? [0, 10] : p.result === 'loss' ? [12, 10] : [9.5, 3];
+      return `<rect class="${p.result}" x="${Math.max(0, Math.min(100 - width, p.x - width / 2)).toFixed(3)}" y="${y0}" width="${width.toFixed(3)}" height="${h}"/>`;
+    }).join('');
+    strip = `<div class="chart-strip"><svg viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true">${marks}</svg><span id="strip-at" hidden></span></div>`;
+  }
   return `<div class="chart-facts">${fact(t('chart.change'), signed(change), change > 0 ? 'positive' : change < 0 ? 'negative' : '')}${fact(t('chart.high'), num(m.high))}${fact(t('chart.low'), num(m.low))}</div>
     <div class="chart-wrap" tabindex="0" role="slider" aria-label="${esc(t('chart.keys'))}" aria-valuemin="1" aria-valuemax="${m.points.length}" aria-valuenow="${m.points.length}"><div class="chart-plot"><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="${esc(t('chart.label'))}">${grid}${line}<line class="chart-guide" id="chart-guide" y1="0" y2="100" hidden/></svg>${labels}<span class="chart-marker" id="chart-marker"></span><div class="chart-tip" id="chart-tooltip" hidden></div></div></div>
-    <p class="chart-axis">${esc(t('chart.axis', { from: date(m.games[0].date), to: date(m.games.at(-1).date) }))}</p>`;
+    ${strip}<p class="chart-axis">${esc(t('chart.axis', { from: date(m.games[0].date), to: date(m.games.at(-1).date) }))}${strip ? ` <span class="strip-key">${esc(t('chart.strip'))}</span>` : ''}</p>`;
 }
 
 function chartCard(r) {
@@ -98,13 +108,15 @@ function setupChart(history) {
     guide = $('#chart-guide'),
     marker = $('#chart-marker'),
     tip = $('#chart-tooltip'),
-    plot = wrap.querySelector('.chart-plot');
+    plot = wrap.querySelector('.chart-plot'),
+    at = $('#strip-at');
   let index = points.length - 1,
     pinned = false;
   const hide = () => {
     pinned = false;
     tip.hidden = true;
     guide.setAttribute('hidden', '');
+    if (at) at.hidden = true;
     place(points.length - 1);
   };
   function place(i) {
@@ -122,9 +134,13 @@ function setupChart(history) {
     guide.removeAttribute('hidden');
     guide.setAttribute('x1', p.x);
     guide.setAttribute('x2', p.x);
+    if (at) {
+      at.hidden = false;
+      at.style.left = `${p.x}%`;
+    }
     tip.hidden = false;
     tip.classList.toggle('pinned', pinned);
-    tip.innerHTML = `<strong>${num(p.rating)}</strong>${p.diff ? ` <b class="${p.diff > 0 ? 'positive' : 'negative'}">${signed(p.diff)}</b>` : ''}<span>${esc(date(p.date))}</span><span>${esc(t('chart.game', { i: index + 1, n: points.length }))}</span>${pinned && p.id ? `<a href="${gameUrl(p.id)}" target="_blank" rel="noopener noreferrer">${t('chart.open')}</a>` : ''}`;
+    tip.innerHTML = `<strong>${num(p.rating)}</strong>${p.diff ? ` <b class="${p.diff > 0 ? 'positive' : 'negative'}">${signed(p.diff)}</b>` : ''}<span>${esc(date(p.date))}${p.result ? ` · ${esc(t('result.' + p.result))}` : ''}</span><span>${esc(t('chart.game', { i: index + 1, n: points.length }))}</span>${pinned && p.id ? `<a href="${gameUrl(p.id)}" target="_blank" rel="noopener noreferrer">${t('chart.open')}</a>` : ''}`;
     // Beside the point, on the side with more room, never over the selected point.
     const w = plot.clientWidth,
       h = plot.clientHeight,

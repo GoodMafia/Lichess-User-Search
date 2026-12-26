@@ -20,10 +20,11 @@ from dist.engine.analytics import predict
 from dist.engine.ingest import MAX_BYTES, MAX_IMPORTED_GAMES, parse_export, parse_ndjson, strict_json_loads
 from dist.engine.reports import build_report
 from dist.engine.rivalry import MAX_MEETINGS
-from dist.engine import chesscom, sync
+from dist.engine import chesscom, lab, sync
 from dist.engine.schema import SPEEDS, AppError, validate_username
 from dist.engine.version import engine_id
 from server.cache import Cache
+from server.rooms import router as rooms
 from server.store import GameStore
 
 LICHESS = "https://lichess.org"
@@ -42,7 +43,7 @@ STREAM_TIMEOUT = 30       # longest silence inside a game export
 MAX_REPORTS = 64
 MAX_HEAVY = 8             # reports and imports handled at once
 BODY_TIMEOUT = 120        # a request body must arrive within this time
-HEAVY_PATHS = ("/api/report", "/api/analyze", "/api/import")
+HEAVY_PATHS = ("/api/report", "/api/analyze", "/api/import", "/api/lab")
 ROOT = Path(__file__).resolve().parents[1]
 log = logging.getLogger("uvicorn.error")  # shown in the server console
 
@@ -71,6 +72,7 @@ async def _lifespan(application):
         application.state.cache = cache
         application.state.store = store
         application.state.datasets = OrderedDict()
+        application.state.lab_lock = asyncio.Lock()
         application.state.reports = OrderedDict()
         try:
             yield
@@ -538,6 +540,34 @@ async def get_report(request: Request):
         return _error(error, 400)
 
 
+def _lab(state, data):
+    """Chess Lab over datasets this server has downloaded (dist/engine/lab.py)."""
+    sources = data.get("sources")
+    if not isinstance(sources, list) or not 1 <= len(sources) <= lab.MAX_PLAYERS_CACHED:
+        raise RequestError("badRequest", "Add players first.", 400)
+    players = []
+    for source in sources:
+        if not isinstance(source, dict) or not isinstance(source.get("id"), str) \
+                or not isinstance(source.get("username"), str):
+            raise RequestError("badRequest", "Specify the games to analyze.", 400)
+        games, identity = _source(state, source)
+        players.append({"id": source["id"][:80], "name": source["username"][:30],
+                        "rev": identity[1] if identity else None, "games": games})
+    return lab.run(data.get("tool"), players, data.get("options"))
+
+
+@app.post("/api/lab")
+async def get_lab(request: Request):
+    try:
+        data = await _read_json(request, 2 * MAX_BYTES)
+        async with request.app.state.lab_lock:      # the index is shared and not thread safe
+            return await asyncio.to_thread(_lab, request.app.state, data)
+    except RequestError as error:
+        return _error(error)
+    except (ValueError, TypeError, AttributeError, KeyError) as error:
+        return _error(error, 400)
+
+
 @app.post("/api/analyze")
 async def get_analysis(request: Request):
     try:
@@ -599,4 +629,5 @@ async def revalidate_page(request: Request, call_next):
     return response
 
 
+app.include_router(rooms)
 app.mount("/", StaticFiles(directory=ROOT / "dist", html=True), name="site")

@@ -1,0 +1,39 @@
+// Chess Lab lives in dist/lab/ and is downloaded only when somebody opens it.
+const LAB_FILES = ['strings.js', 'core.js', 'hub.js', 'tools.js', 'chain.js', 'stream.js'];
+let labLoading = null;
+function loadLab() {
+  labLoading ??= (async () => {
+    const add = (tag, attributes) =>
+      new Promise((resolve, reject) => {
+        const node = Object.assign(document.createElement(tag), attributes, { onload: resolve });
+        node.onerror = () => {
+          node.remove();
+          reject(fail('labFiles'));
+        };
+        document.head.append(node);
+      });
+    await add('link', { rel: 'stylesheet', href: `lab/lab.css?v=${LAB_ID}` });
+    // In order: each file uses what the one before it declared.
+    for (const file of LAB_FILES) await add('script', { src: `lab/${file}?v=${LAB_ID}` });
+  })();
+  return labLoading;
+}
+const labIsOpen = () => document.body.classList.contains('in-lab');
+async function showLab(params) {
+  const button = $('#lab-open');
+  button.setAttribute('aria-busy', 'true');
+  try {
+    await loadLab();
+    openLab(params);
+    button.setAttribute('aria-pressed', 'true');
+    openMenu(false);
+  } catch (error) {
+    console.warn('lab', error);
+    labLoading = null;
+    feedback(() => t('error.labFiles'), true);
+  } finally {
+    button.removeAttribute('aria-busy');
+  }
+}
+const leaveLab = () => labIsOpen() && closeLab();
+document.querySelector('#lab-open').onclick = () => (labIsOpen() ? closeLab() : showLab(new URLSearchParams()));

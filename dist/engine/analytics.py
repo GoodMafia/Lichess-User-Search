@@ -5,8 +5,9 @@ from math import sqrt
 from statistics import fmean, median
 
 from . import insights
+from .features import opening_family
 from .forecast import expected_win, fit_model, predict, prepare_split
-from .schema import COLORS, POINTS, mapping, number, select_games
+from .schema import COLORS, POINTS, RESULTS, mapping, number, select_games
 
 MINUTE = 60_000
 SESSION_MINUTES = 30
@@ -69,6 +70,7 @@ def _rating_history(games):
             "rating": game.rating + (game.rating_delta or 0),
             "before": game.rating,
             "id": game.id,
+            "result": game.result,
         }
         for game in rated
     ]
@@ -78,6 +80,31 @@ def _rating_history(games):
     latest = history[-1]["rating"]
     peak = max([row["rating"] for row in history] + [game.rating for game in rated])
     return history, latest, latest - first_rating, peak
+
+
+ENDINGS = {"mate": "mate", "resign": "resign", "outoftime": "time", "timeout": "time"}
+
+
+def field_rows(games):
+    """Every game as one short row, for the field on which each game is a square.
+
+    Columns: id, start (ms), result, color, opening index, opponent, opponent's rating,
+    own rating, full moves, ending, whether the time of day is known.
+    """
+    names = {}
+    rows = []
+    for game in games:
+        family = opening_family(game)
+        moves = game.raw.get("moves")
+        plies = len(moves.split()) if isinstance(moves, str) else 0
+        rows.append([
+            game.id, game.start, RESULTS.index(game.result), COLORS.index(game.color),
+            names.setdefault(family, len(names)) if family else -1,
+            game.opponent, game.opponent_rating, game.rating, (plies + 1) // 2 or None,
+            "draw" if game.result == "draw" else ENDINGS.get(game.raw.get("status"), "other"),
+            int(_precise_start(game)),
+        ])
+    return {"openings": list(names), "rows": rows}
 
 
 def _precise_start(game):
@@ -349,7 +376,7 @@ def analyze(games, username, speed=None):
     summary.update(
         rating=rating, ratingChange=change, peak=peak, avgOpponent=_average(opponent_ratings),
         timeoutRate=_rate(sum(game.timed_loss for game in selected), len(selected)),
-        history=history, colors=colors, hours=[_row(group, hour=hour) for hour, group in enumerate(hours)],
+        field=field_rows(selected), history=history, colors=colors, hours=[_row(group, hour=hour) for hour, group in enumerate(hours)],
         opponents=[_row(group, key=key) for group, key in zip(opponents, ("weaker", "equal", "stronger"))],
         sessions=sessions, recent=recent, style=style, streaks=streaks, breaks=breaks,
         openings=insights.assess_openings(_openings(selected), selected),

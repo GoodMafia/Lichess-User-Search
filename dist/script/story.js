@@ -4,9 +4,6 @@
 
 const monthShort = (m) => new Date(`${m}-15T00:00:00`).toLocaleDateString(locale(), { month: 'short' }).replace('.', '').slice(0, 3);
 
-// ``dark`` draws on a gold or a light ground, whatever the theme.
-const onGold = () => ({ text: '#14100a', soft: '#2c2210', line: '#14100a33' });
-
 function sceneHead(ctx, spec, color = ink.goldText, name = ink.text) {
   cardText(ctx, spec.player, 72, 116, { size: 46, weight: 800, color: name, max: 640 });
   cardText(ctx, 'Wrapped', 1008, 116, { size: 40, weight: 800, color, align: 'right' });
@@ -50,8 +47,8 @@ const SCENES = {
   // Points scored, how games ended, and the two colors as two squares of a board.
   results(ctx, spec) {
     sceneHead(ctx, spec);
-    cardText(ctx, spec.score, 540, 520, { size: 230, display: true, color: ink.goldText, align: 'center', max: 940 });
-    cardText(ctx, spec.scoreLabel, 540, 588, { size: 48, weight: 800, align: 'center', max: 900 });
+    cardText(ctx, spec.score, 540, 505, { size: 230, display: true, color: ink.goldText, align: 'center', max: 940 });
+    cardText(ctx, spec.scoreLabel, 540, 606, { size: 48, weight: 800, align: 'center', max: 900 });
     const total = spec.record.reduce((sum, [v]) => sum + v, 0) || 1,
       fills = [ink.gold, ink.track, ink.faint];
     let x = 72;
@@ -70,49 +67,37 @@ const SCENES = {
     spec.colors.forEach(([value, label], i) => {
       const at = 72 + i * 478,
         light = i === 0;
-      ctx.fillStyle = light ? '#efe8d6' : '#17171a';
+      ctx.fillStyle = light ? '#ffffff' : '#11175c';
       ctx.fillRect(at, 890, 458, 300);
       ctx.strokeStyle = ink.gold;
       ctx.lineWidth = 4;
       ctx.strokeRect(at + 2, 892, 454, 296);
-      cardText(ctx, label, at + 229, 968, { size: 44, weight: 800, color: light ? '#17130a' : '#ededed', align: 'center', max: 420 });
-      cardText(ctx, value, at + 229, 1120, { size: 120, display: true, color: light ? '#17130a' : '#e6bb62', align: 'center', max: 420 });
+      cardText(ctx, label, at + 229, 968, { size: 44, weight: 800, color: light ? '#11175c' : '#ffffff', align: 'center', max: 420 });
+      cardText(ctx, value, at + 229, 1120, { size: 120, display: true, color: light ? '#11175c' : '#ffe14d', align: 'center', max: 420 });
     });
     sceneFooter(ctx, spec);
   },
-  // The only gold card: the opening met most often with each color.
+  // The opening met most often with each color.
   openings(ctx, spec) {
-    const gold = onGold();
-    ctx.fillStyle = '#d9a94a';
-    ctx.fillRect(0, 0, CARD_W, CARD_H);
-    for (let i = 0; i < 18; i++) {
-      ctx.fillStyle = i % 2 ? '#d9a94a' : '#14100a';
-      ctx.fillRect(i * 60, 0, 60, 14);
-    }
-    sceneHead(ctx, spec, gold.soft, gold.text);
+    sceneHead(ctx, spec);
     spec.sides.forEach((side, i) => {
       const top = 340 + i * 420;
-      ctx.fillStyle = i ? '#14100a' : '#fbf6e8';
+      ctx.fillStyle = i ? '#11175c' : '#ffffff';
       ctx.fillRect(72, top, 936, 390);
-      const color = i ? '#f3ead2' : gold.text,
-        soft = i ? '#e6bb62' : '#5c4000';
+      const color = i ? '#ffffff' : '#11175c',
+        soft = i ? '#ffe14d' : '#3b4186';
       cardText(ctx, side.color, 116, top + 72, { size: 44, weight: 800, color: soft, max: 840 });
       if (!side.name) return cardText(ctx, spec.none, 116, top + 200, { size: 52, color, max: 850 });
-      cardTitle(ctx, side.name, 116, top + 164, { max: 848, color });
+      cardTitle(ctx, side.name, 116, top + 164, { max: 848, color, size: 92 });
       cardText(ctx, side.games, 116, top + 350, { size: 44, color: soft, max: 848 });
     });
-    sceneFooter(ctx, spec, gold.soft, gold.text);
+    sceneFooter(ctx, spec);
   },
-  // Chess DNA of the period: the type and its five bars.
+  // Chess DNA of the period: the type and the piece.
   style(ctx, spec) {
     sceneHead(ctx, { ...spec, title: spec.title });
     cardTitle(ctx, spec.type, 72, 392, { max: 936, color: ink.goldText, size: 100, lines: 1 });
-    spec.bars.forEach((bar, i) => {
-      const y = 500 + i * 142;
-      cardText(ctx, bar.label, 72, y, { size: 44, weight: 800, max: 700 });
-      cardText(ctx, bar.text, 1008, y, { size: 58, display: true, align: 'right', max: 230, color: bar.value == null ? ink.faint : ink.text });
-      cardMeter(ctx, 72, y + 24, 936, 40, bar.value);
-    });
+    cardLevels(ctx, cardPiece(ctx, spec.piece, 300, 1196, 690), 610, 306);
     sceneFooter(ctx, spec);
   },
   // The longest run of wins, one square per game.
@@ -121,12 +106,19 @@ const SCENES = {
     cardText(ctx, spec.streak, 64, 590, { size: 340, display: true, color: ink.goldText, max: 950 });
     cardText(ctx, spec.streakLabel, 72, 668, { size: 56, weight: 800, max: 930 });
     cardText(ctx, spec.when, 72, 724, { size: 40, color: ink.muted, max: 930 });
+    // The squares are as large as the place allows.
     const squares = Math.min(spec.run, 30),
-      size = 78;
+      gap = 16;
+    let size = 210,
+      row = 1;
+    do {
+      size -= 2;
+      row = Math.floor((936 + gap) / (size + gap));
+    } while (squares && Math.ceil(squares / row) * (size + gap) > 262);
     for (let i = 0; i < squares; i++) {
       ctx.fillStyle = ink.gold;
       ctx.globalAlpha = 0.45 + (0.55 * (i + 1)) / squares;
-      ctx.fillRect(72 + (i % 10) * (size + 17), 766 + Math.floor(i / 10) * (size + 14), size, size);
+      ctx.fillRect(72 + (i % row) * (size + gap), 766 + Math.floor(i / row) * (size + gap), size, size);
     }
     ctx.globalAlpha = 1;
     spec.facts.forEach(([value, label], i) => sceneFact(ctx, 72 + i * 488, 1130, value, label));
@@ -206,7 +198,7 @@ function wrappedCards(w, note) {
   if (w.style) {
     const bars = w.style.metrics.map((m) => ({ label: t('metric.' + m.key), value: m.value, text: m.value == null ? t('card.noData') : num(Math.round(m.value)) }));
     const type = t(`archetype.${w.style.key}`);
-    cards.push(card('style', t('story.styleTitle'), { type, bars, note: t('simple.styleNotStrength') }, [type, ...bars.map((b) => `${b.label}: ${b.text}`)]));
+    cards.push(card('style', t('story.styleTitle'), { type, piece: { metrics: w.style.metrics, n: w.n }, note: t('simple.styleNotStrength') }, [type, ...bars.map((b) => `${b.label}: ${b.text}`)]));
   } else {
     const best = w.bestMonth;
     const moments = best ? [[t('wrapped.bestMonth'), monthTitle(best.month), t('wrapped.monthScore', { score: pct(best.score), n: best.n })]] : [];
@@ -240,7 +232,7 @@ function wrappedCards(w, note) {
 let galleryDraw = null; // redraws the cards on screen, for a change of theme
 
 const galleryHTML = (cards) =>
-  `<ul class="gallery" aria-label="${esc(t('story.title'))}">${cards
+  `<div class="gallery-head">${formatSwitch()}</div><ul class="gallery" aria-label="${esc(t('story.title'))}">${cards
     .map((card, i) => `<li data-card="${i}"><div class="gallery-view"></div>${shareButtons('secondary')}</li>`)
     .join('')}</ul>`;
 
@@ -252,13 +244,16 @@ function mountGallery(cards, filename) {
   const show = async () => {
     await cardFonts(cards);
     if (!list.isConnected) return;
+    list.classList.toggle('is-story', cardStory);
     items.forEach((item, i) => {
+      cards[i].story = cardStory;
       const canvas = drawCard(cards[i]);
       canvas.setAttribute('role', 'img');
       canvas.setAttribute('aria-label', cards[i].alt);
       item.firstElementChild.replaceChildren(canvas);
     });
   };
+  bindFormat(list.previousElementSibling, show);
   galleryDraw = () => list.isConnected && show();
   show();
 }

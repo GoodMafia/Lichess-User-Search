@@ -116,27 +116,58 @@ class PageTests(unittest.TestCase):
         self.assertEqual(asked, [])
         self.assertEqual(page.errors, [])
 
-    # -- the sidebar
+    # -- the sections
 
-    def test_sidebar_and_header_slide_open_as_one_piece(self):
-        # Reduced motion on purpose: the slide must not turn into a jump there either.
-        page = self.open(reduced_motion="reduce", width=1440)
-        page.wait_for_selector("#tab-overview")
-        edges = """() => { const pin = $('#nav-pin');
-            return [$('#tabs').getBoundingClientRect().right,
-                    pin.getBoundingClientRect().left + parseFloat(getComputedStyle(pin, '::after').left) + 1]; }"""
-        page.mouse.move(900, 400)
-        self.assertEqual(page.evaluate(edges), [72, 72])
-        page.evaluate("""(edges) => { const read = eval(edges); window.seen = [];
-            const step = () => { window.seen.push(read()); if (window.seen.length < 60) requestAnimationFrame(step); };
-            $('#side').addEventListener('mouseenter', step, { once: true }); }""", edges)
-        page.mouse.move(30, 300)
-        page.wait_for_function("window.seen.length === 60")
-        seen = page.evaluate("window.seen")
-        self.assertEqual(seen[-1], [236, 236])
-        self.assertGreater(len({round(side) for side, _ in seen if 80 < side < 228}), 4)
-        for side, line in seen:
-            self.assertAlmostEqual(side, line, delta=2)
+    def test_the_dark_square_stands_on_the_open_section(self):
+        page = self.open("?user=Danya-Chan", width=1440)
+        page.wait_for_function(READY)
+        gap = """() => { const tab = $('#tabs [aria-selected=true]').getBoundingClientRect(),
+            ink = $('.tab-ink').getBoundingClientRect();
+            return Math.max(...['left', 'top', 'right', 'bottom'].map(side => Math.abs(tab[side] - ink[side]))); }"""
+        for tab in ("overview", "openings", "wrapped"):
+            open_tab(page, tab)
+            page.wait_for_timeout(350)  # it moves there
+            self.assertLess(page.evaluate(gap), 1.5, tab)
+        self.assertEqual(page.errors, [])
+
+    # -- the field: one square per game
+
+    def test_every_game_is_one_square_in_every_layout(self):
+        page = self.open("?user=Danya-Chan&games=300", width=1440)
+        page.wait_for_function(READY)
+        total = page.evaluate("state.report.total")
+        sums = page.evaluate("""() => { const games = stageGames();
+            return FIELD_VIEWS.map(v => [v, FIELD_GROUPS[v](games).reduce((n, g) => n + g.games.length, 0)]); }""")
+        self.assertEqual({n for _, n in sums}, {total})
+        wins = page.evaluate("stageGames().filter(g => g.result === 0).length")
+        self.assertEqual(wins, page.evaluate("state.report.wins"))
+        for view in ("opening", "hour", "color"):
+            page.click(f"[data-field={view}]")
+            self.assertEqual(page.get_attribute(f"[data-field={view}]", "aria-pressed"), "true")
+            self.assertEqual(page.get_attribute("#field-body canvas", "aria-valuemax"), str(total))
+        page.focus("#field-body canvas")
+        page.keyboard.press("End")
+        self.assertRegex(page.inner_text("#field-body .field-readout"), r"Win|Loss|Draw")
+        self.assertIn("lichess.org", page.get_attribute("#field-body .field-readout a", "href"))
+        open_tab(page, "performance")  # a section brings its own layout back
+        self.assertEqual(page.get_attribute("[data-field=opponent]", "aria-pressed"), "true")
+        self.assertEqual(page.errors, [])
+
+    def test_the_piece_has_as_many_squares_as_games(self):
+        page = self.open("?user=Danya-Chan&games=300&tab=dna", width=1440)
+        page.wait_for_function(READY)
+        page.wait_for_selector(".field-level")
+        self.assertEqual(page.locator(".field-level").count(), 5)
+        shapes = page.evaluate("""() => [30, 31, 97, 237, 500, 1999].map(n => {
+            const shape = (v) => pieceCells(PIECE_TRAITS.map(key => ({ key, value: v })), n);
+            const wide = (s) => s.levels.map(l => l.r)[0];
+            const one = shape(20), two = shape(90);
+            const cells = new Set(one.cells.map(String));
+            return [n, one.cells.length, two.cells.length, cells.size, one.cells.every(([x, y]) => x === 0 || cells.has(String([-x, y]))), wide(one) < wide(two)]; })""")
+        for n, one, two, unique, even, wider in shapes:
+            self.assertEqual((one, two, unique), (n, n, n))
+            self.assertTrue(even and wider, n)
+        self.assertEqual(page.errors, [])
 
     # -- the address of what is on screen
 
@@ -302,48 +333,36 @@ class PageTests(unittest.TestCase):
                     open_tab(page, tab)
                     page.wait_for_function("!document.querySelector('#tab-content .spinner')")
                     where = (language, mode, tab)
-                    self.assertNotRegex(page.inner_text("#content"), r"undefined|NaN|\[object|\{\w+\}|\.\.(?!\.)", where)
+                    self.assertNotRegex(page.inner_text("main"), r"undefined|NaN|\[object|\{\w+\}|\.\.(?!\.)", where)
                     for width in WIDTHS:
                         page.set_viewport_size({"width": width, "height": 800})
                         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth - innerWidth"), 0, (width, *where))
                     self.assertEqual(page.locator(".mode-switch").count(), 1, where)
         self.assertEqual(page.errors, [])
 
-    def test_sidebar_opens_over_the_page(self):
+    def test_sections_are_a_board_of_nine(self):
         page = self.open("?user=Danya-Chan", width=1440)
         page.wait_for_function(READY)
-        width = lambda: page.locator("#tabs").bounding_box()["width"]
-        content = page.locator("#tab-content").bounding_box()
-        self.assertEqual(width(), 72)
-        box = page.locator("#tabs").bounding_box()
-        self.assertEqual((box["x"], box["y"]), (0, page.locator(".topbar").bounding_box()["height"]))
-        self.assertEqual(box["y"] + box["height"], page.viewport_size["height"])
-        page.mouse.move(30, 200)
-        page.wait_for_function("document.querySelector('#tabs').offsetWidth === 236")
-        self.assertEqual(page.locator("#tab-content").bounding_box(), content)
-        page.click("[data-tab=openings]")
-        page.mouse.move(900, 400)
-        page.wait_for_function("document.querySelector('#tabs').offsetWidth === 72")
+        spots = page.eval_on_selector_all(".tab", "tabs => tabs.map(t => { const b = t.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top)]; })")
+        self.assertEqual((len(spots), len({x for x, _ in spots}), len({y for _, y in spots})), (9, 3, 3))
+        open_tab(page, "openings")
         page.evaluate("scrollTo(0, 400)")
-        self.assertGreaterEqual(page.locator("#tabs").bounding_box()["y"], 0)  # stays while the page scrolls
+        self.assertAlmostEqual(page.locator(".topbar").bounding_box()["y"], 0, delta=1)  # stays while the page scrolls
         page.focus("#tab-openings")
-        page.keyboard.press("ArrowDown")
-        self.assertEqual(page.evaluate("[state.tab, document.activeElement.id]"), ["time", "tab-time"])
+        for key, tab in (("ArrowRight", "time"), ("ArrowUp", "dna"), ("ArrowDown", "time")):
+            page.keyboard.press(key)
+            self.assertEqual(page.evaluate("[state.tab, document.activeElement.id]"), [tab, "tab-" + tab])
         self.assertEqual(page.errors, [])
 
-    def test_a_pinned_menu_makes_room_and_is_remembered(self):
+    def test_the_search_settings_close_with_the_page_untouched(self):
         page = self.open("?user=Danya-Chan", width=1440)
         page.wait_for_function(READY)
-        for _ in range(2):
-            if page.get_attribute("#nav-pin", "aria-expanded") == "false":
-                page.click("#nav-pin")
-            page.mouse.move(900, 500)
-            page.wait_for_function("document.querySelector('#tab-content').getBoundingClientRect().left >= 236")
-            page.wait_for_function("document.querySelector('#tabs').offsetWidth === 236")
-            self.assertEqual(page.evaluate("getComputedStyle(document.querySelector('.nav-dim')).display"), "none")
-            page.reload()
-            page.wait_for_function(READY)
-            self.assertEqual(page.get_attribute("#nav-pin", "aria-expanded"), "true")
+        before = page.locator("#stage").bounding_box()["y"]
+        page.click("#search-form summary")
+        self.assertTrue(page.is_visible("#speed-dd"))
+        self.assertEqual(page.locator("#stage").bounding_box()["y"], before)  # a panel over the page
+        page.mouse.click(900, 700)
+        self.assertFalse(page.is_visible("#speed-dd"))
         self.assertEqual(page.errors, [])
 
     def test_lists_open_next_to_their_field_on_a_scrolled_page(self):
@@ -365,14 +384,13 @@ class PageTests(unittest.TestCase):
             page.click("#dd-option-0")
             self.assertEqual(page.input_value("#mu-color"), "white")
 
-    def test_wide_windows_are_used(self):
+    def test_the_page_has_one_left_edge(self):
         for width in (1440, 1920):
             page = self.open("?user=Danya-Chan", width=width)
             page.wait_for_function(READY)
-            box = page.locator("#tab-content").bounding_box()
-            self.assertGreater(box["width"], width * .85)
-            self.assertLess(box["x"], 110)  # starts right after the sidebar
-            self.assertEqual(page.locator(".topbar").bounding_box()["width"], page.evaluate("document.documentElement.clientWidth"))
+            edges = [page.locator(s).bounding_box()["x"] for s in ("#search-form", ".profile-name h2", "#field-body canvas", "#tab-content")]
+            self.assertLess(max(edges) - min(edges), 1.5)
+            self.assertGreater(edges[0], page.locator(".topbar").bounding_box()["width"])
 
     def test_the_selected_period_stays_gold_under_the_pointer(self):
         page = self.open("?user=Danya-Chan")
@@ -384,15 +402,14 @@ class PageTests(unittest.TestCase):
         page.wait_for_timeout(300)
         self.assertEqual(chosen.evaluate(colour), before)
 
-    def test_on_a_phone_the_sections_are_a_menu(self):
+    def test_on_a_phone_the_board_opens_from_the_bottom(self):
         page = self.open("?user=Danya-Chan&tab=wrapped", width=375, height=700)
         page.wait_for_function(READY)
         self.assertFalse(page.is_visible("#tabs"))
+        self.assertEqual(page.inner_text("#nav-current"), "Wrapped")
         page.evaluate("scrollTo(0, 600)")
-        # The header with the view switch stays on top, the section menu right under it.
-        header = page.locator(".topbar").bounding_box()
-        self.assertAlmostEqual(header["y"], 0, delta=1)
-        self.assertAlmostEqual(page.locator("#side").bounding_box()["y"], header["height"], delta=1)
+        bar = page.locator("#nav-toggle").bounding_box()
+        self.assertAlmostEqual(bar["y"] + bar["height"], 700, delta=1)
         page.click("#nav-toggle")
         self.assertEqual(page.get_attribute("#nav-toggle", "aria-expanded"), "true")
         self.assertEqual(page.locator(".tab:visible").count(), 9)
@@ -400,8 +417,8 @@ class PageTests(unittest.TestCase):
         self.assertFalse(page.is_visible("#tabs"))
         open_tab(page, "time")
         self.assertFalse(page.is_visible("#tabs"))
-        top = page.locator(".app").bounding_box()["y"]
-        self.assertTrue(0 <= top < 200, top)  # a new section starts at its beginning
+        top = page.locator("#stage").bounding_box()["y"]
+        self.assertTrue(-1 <= top < 200, top)  # a new section starts at its beginning
 
     def test_simple_or_advanced_is_in_one_place_and_downloads_nothing(self):
         page = self.open("?user=Danya-Chan")
@@ -467,9 +484,10 @@ class PageTests(unittest.TestCase):
             page.click(f"[data-lang={language}]")
             for width in (320, 361, 375, 390, 641, 768, 1001, 1121, 1440):
                 page.set_viewport_size({"width": width, "height": 800})
-                gaps = page.evaluate("""() => { const boxes = [...document.querySelectorAll('.brand > *, .topbar-inner > :not(.brand)')]
-                    .map((e) => e.getBoundingClientRect()).filter((r) => r.width).sort((a, b) => a.left - b.left);
-                    return boxes.slice(1).map((r, i) => r.left - boxes[i].right).concat(innerWidth - boxes.at(-1).right); }""")
+                gaps = page.evaluate("""() => { const boxes = [...document.querySelectorAll('.brand > *, .tools > *')]
+                    .map((e) => e.getBoundingClientRect()).filter((r) => r.width);
+                    const apart = (a, b) => Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom);
+                    return boxes.flatMap((a, i) => boxes.slice(i + 1).map((b) => apart(a, b))).concat(boxes.map((r) => innerWidth - r.right)); }""")
                 self.assertGreaterEqual(min(gaps), 0, (language, width, gaps))
 
     def test_comparison_has_one_link_and_one_picture_button(self):
@@ -478,7 +496,7 @@ class PageTests(unittest.TestCase):
             page.wait_for_selector(".duel .findings:not(:has(.spinner))")
             self.assertEqual(page.locator(".duel-actions button").all_inner_texts(), ["Copy link"])
             # The picture is chosen and taken under it: one button there too.
-            self.assertEqual(page.locator(".duel [data-share=download]").count(), 1)
+            self.assertEqual(page.locator(".duel-cards [data-share=download]").count(), 1)
         self.assertTrue(page.is_visible("#cmp-details"))
 
     def test_explanations_float_and_never_move_the_page(self):
@@ -515,7 +533,7 @@ class PageTests(unittest.TestCase):
         for tab in TABS:
             open_tab(page, tab)
             page.wait_for_function("!document.querySelector('#tab-content .spinner')")
-            self.assertNotRegex(page.inner_text("#content"), r"undefined|NaN|\[object", tab)
+            self.assertNotRegex(page.inner_text("main"), r"undefined|NaN|\[object", tab)
         open_tab(page, "dna")
         self.assertIn("6", page.inner_text("#tab-content .empty"))
         self.analyze_empty(page)

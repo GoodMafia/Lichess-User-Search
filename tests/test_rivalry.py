@@ -278,11 +278,11 @@ class PageTests(unittest.TestCase):
               const w = this.measureText(text).width, left = this.textAlign === 'right' ? x - w : this.textAlign === 'center' ? x - w / 2 : x;
               window.drawn.push({ text, left, right: left + w, size: parseFloat(/([\\d.]+)px/.exec(this.font)[1]) });
               return fill.apply(this, arguments); }; }""")
-        page.click(".duel [data-template=duel]")
+        page.click(".duel-cards [data-template=duel]")
         page.wait_for_timeout(300)
         page.evaluate("window.drawn = []")     # the preview draws the same card
         with page.expect_download() as download:
-            page.click(".duel [data-share=download]")
+            page.click(".duel-cards [data-share=download]")
         with open(download.value.path(), "rb") as stream:
             self.assertEqual(struct.unpack(">II", stream.read(24)[16:24]), (2160, 2700))
         drawn = page.evaluate("window.drawn")
@@ -296,11 +296,11 @@ class PageTests(unittest.TestCase):
             self.assertIn(shown, texts)
 
         # Identity VS: both styles and openings, no ratings, everything inside the card.
-        page.click(".duel [data-template=versus]")
+        page.click(".duel-cards [data-template=versus]")
         page.wait_for_timeout(300)
         page.evaluate("window.drawn = []")
         with page.expect_download() as download:
-            page.click(".duel [data-share=download]")
+            page.click(".duel-cards [data-share=download]")
         with open(download.value.path(), "rb") as stream:
             self.assertEqual(struct.unpack(">II", stream.read(24)[16:24]), (2160, 2700))
         drawn = page.evaluate("window.drawn")
@@ -309,7 +309,7 @@ class PageTests(unittest.TestCase):
             self.assertIn(name, "".join(texts))
         self.assertFalse([t for t in texts if t.endswith("…")])
         self.assertTrue(all(d["left"] >= 60 and d["right"] <= 1020 for d in drawn), json.dumps(drawn, ensure_ascii=False))
-        for shown in ("VS", "Белыми", "Чёрными", "Lichess Data Analyzer"):
+        for shown in ("Белыми", "Чёрными", "Lichess Data Analyzer"):
             self.assertIn(shown, texts)
         for rating in page.locator(".duel-rating").all_inner_texts():
             self.assertNotIn(rating, texts)

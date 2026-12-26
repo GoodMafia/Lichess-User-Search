@@ -18,8 +18,8 @@ sys.path.insert(0, str(ROOT))
 from dist.engine.version import engine_id  # noqa: E402
 DIST = ROOT / "dist"
 ENGINE = ("schema", "ingest", "sync", "chesscom", "forecast", "features", "insights", "analytics", "dna", "wrapped", "scout",
-          "matchup", "rivalry", "tree", "coach", "compare", "reports", "browser")
-SCRIPTS = ("script/i18n.js", "script/analytics.js", "engine/cache.js", "engine/index.js", "script/share.js", "script/tips.js", "script/select.js", "script/matchup.js", "script/insights.js", "script/simple.js", "script/chart.js", "script/views.js", "script/compare.js", "script/tree.js", "script/coach.js", "script/story.js", "script/identity.js", "script/evolution.js", "script/links.js", "script/scout.js", "script/script.js", "script/version.js")
+          "matchup", "rivalry", "tree", "coach", "compare", "reports", "lab", "browser")
+SCRIPTS = ("script/i18n.js", "script/analytics.js", "engine/cache.js", "engine/index.js", "script/share.js", "script/tips.js", "script/select.js", "script/matchup.js", "script/insights.js", "script/simple.js", "script/chart.js", "script/field.js", "script/views.js", "script/compare.js", "script/tree.js", "script/coach.js", "script/story.js", "script/identity.js", "script/evolution.js", "script/links.js", "script/scout.js", "script/labloader.js", "script/script.js", "script/version.js")
 
 
 def read(path):
@@ -31,11 +31,18 @@ def inline(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 
 
+def lab_id():
+    """Chess Lab's files are loaded on demand; a change in them must change the build."""
+    files = sorted((DIST / "lab").glob("*"))
+    return hashlib.sha256(b"".join(p.read_bytes().replace(b"\r\n", b"\n") for p in files if p.is_file())).hexdigest()[:12]
+
+
 def build():
     sources = {f"{name}.py": read(DIST / "engine" / f"{name}.py") for name in ENGINE}
     worker = f"const source = {inline(sources)};\n" + read(DIST / "engine" / "worker.js")
     script = "\n".join([
         "const BUILD_ID = '/*BUILD*/';",
+        f"const LAB_ID = {inline(lab_id())};",
         f"const ENGINE_ID = {inline(engine_id())};",
         f"const PYTHON_WORKER_SOURCE = {inline(worker)};",
         f"const EXAMPLE_DNA = {inline(json.loads(read(DIST / 'data' / 'example.json')))};",

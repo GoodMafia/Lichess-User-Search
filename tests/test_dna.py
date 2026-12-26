@@ -47,13 +47,25 @@ class FormulaTests(unittest.TestCase):
         mates = chess_dna([game(i, moves=QUIET, status="mate") for i in range(40)], USER)
         self.assertEqual(by_key(plain)["tactical"]["value"], by_key(mates)["tactical"]["value"])
 
-    def test_diversity_correction(self):
-        names = ["French Defense"] * 10 + ["Caro-Kann Defense"] * 10
-        raw = [game(i, opening={"name": name}) for i, name in enumerate(names)]
-        self.assertEqual(_diversity(select_games(raw, USER)), (2, 20))      # capped at families seen
-        raw = [game(i, opening={"name": "French Defense" if i < 18 else "Pirc Defense"}) for i in range(20)]
+    def test_one_opening_against_many_replies_is_not_diverse(self):
+        # The same White moves every time; the opponents make every game look different.
+        replies = ["e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6", "e4 e6 Nf3 d5 d4 Nf6 Nxe5 a6",
+                   "e4 c6 Nf3 d5 d4 dxe4 Nxe4 Nf6", "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Bc5"]
+        names = ["Sicilian Defense", "French Defense", "Caro-Kann Defense", "Scotch Game"]
+        raw = [game(i, moves=replies[i % 4], opening={"name": names[i % 4]}) for i in range(40)]
+        self.assertEqual(_diversity(select_games(raw, USER)), (1, 40))
+        self.assertEqual(by_key(chess_dna(raw, USER))["diversity"]["value"], 0.0)
+
+    def test_diversity_counts_own_choices_with_correction(self):
+        raw = [game(i, moves="e4" if i % 2 else "d4") for i in range(20)]
+        self.assertAlmostEqual(_diversity(select_games(raw, USER))[0], 2)    # capped at moves seen
+        raw = [game(i, moves="e4" if i < 18 else "d4") for i in range(20)]
         entropy = -(0.9 * log(0.9) + 0.1 * log(0.1)) + 1 / 40
         self.assertAlmostEqual(_diversity(select_games(raw, USER))[0], exp(entropy))
+
+    def test_diversity_needs_repeated_positions_and_moves(self):
+        without = [game(i, moves="", opening={"name": "French Defense"}) for i in range(20)]
+        self.assertEqual(_diversity(select_games(without, USER)), (None, 0))
 
     def test_win_rate_interval_and_rating_change(self):
         report = chess_dna([game(i, "win" if i % 2 else "loss") for i in range(100)], USER)
@@ -71,7 +83,8 @@ class SampleTests(unittest.TestCase):
     def test_groups_and_minimum_samples(self):
         small = chess_dna([game(i) for i in range(29)], USER)
         self.assertEqual([m["key"] for m in small["metrics"]], STYLE + PERFORMANCE)
-        self.assertEqual({m["value"] for m in small["metrics"]}, {None})
+        # Opening Diversity alone needs only 15 games of one color.
+        self.assertEqual({m["value"] for m in small["metrics"] if m["key"] != "diversity"}, {None})
         self.assertIsNone(small["archetype"])
         for metric in small["metrics"]:
             self.assertEqual(metric["group"], "style" if metric["key"] in STYLE else "performance")

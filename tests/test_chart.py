@@ -80,6 +80,14 @@ class ChartTests(unittest.TestCase):
         games = [{"date": START, "rating": 1505, "before": 1500}, {"date": START + DAY, "rating": 1520, "before": 1505}]
         self.assertIn(">+20</strong>", self.page.evaluate("g => chartHTML(g)", games))
 
+    def test_the_strip_marks_every_result(self):
+        games = history(30)
+        self.assertNotIn("chart-strip", self.page.evaluate("g => chartHTML(g)", games))  # results unknown: no strip
+        for i, game in enumerate(games):
+            game["result"] = ("win", "loss", "draw")[i % 3]
+        html = self.page.evaluate("g => chartHTML(g)", games)
+        self.assertEqual([html.count(f'<rect class="{r}"') for r in ("win", "loss", "draw")], [10, 10, 10])
+
     def test_range_is_the_latest_games(self):
         got = self.page.evaluate("g => [0, 100, 300].map(r => { state.chartRange = r; const s = chartSlice(g); return [s.length, s.at(-1).id]; })", history(1000))
         self.assertEqual(got, [[1000, "999"], [100, "999"], [300, "999"]])

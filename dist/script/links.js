@@ -19,6 +19,7 @@ const linkSite = (value) => (value === 'chesscom' ? 'chesscom' : 'lichess');
 
 function parseLink(search) {
   const params = new URLSearchParams(search);
+  if (params.has('lab')) return { type: 'lab', params };
   const speed = LINK_SPEEDS.includes(params.get('speed')) ? params.get('speed') : '',
     platform = linkSite(params.get('platform')),
     vs = params.has('vs') ? linkSite(params.get('vs')) : platform;
@@ -70,6 +71,7 @@ const buildLink = (what) => (isLocal() ? PUBLIC_URL : location.origin + location
 
 // ---- The address of what is on screen
 function currentQuery() {
+  if (labIsOpen()) return labQuery();
   const d = state.dataset,
     job = viewState.comparison,
     scouted = scoutState.job?.result;
@@ -104,6 +106,17 @@ window.addEventListener('popstate', () => {
     render();
     restoring = false;
   };
+  if (link?.type === 'lab') {
+    restoring = true;
+    showLab(link.params).finally(() => (restoring = false));
+    return;
+  }
+  if (labIsOpen()) {
+    restoring = true;
+    leaveLab();
+    restoring = false;
+    return;
+  }
   if (!link || link.type === 'invalid') goHome();
   else if (link.type === 'tool' && !d) show(link.tab);
   else if (link.type === 'player' && d?.origin === link.platform && same(link.user, d.username) && (link.speed || 'all') === d.sourceSpeed && link.games === d.requested) {
@@ -139,6 +152,8 @@ function paintInvite() {
   $('#mode-box').hidden = true; // nothing to show in more or less detail yet
   const link = pendingLink;
   $('.welcome').hidden = $('.goals').hidden = $('.hero-board').hidden = true;
+  document.body.classList.remove('has-results', 'at-home');
+  $('#stage').hidden = true;
   $('.search-panel').classList.remove('is-home');
   // One question at a time: the invitation has its own field.
   $('.search-panel').hidden = !link.auto && !state.message;

@@ -24,6 +24,7 @@ function identityData(d, dataset, speed) {
     site: dataset.origin === 'file' ? '' : siteName(dataset.platform),
     type: d.archetype ? t(`archetype.${d.archetype.key}`) : t('card.dnaTitle'),
     about: d.archetype ? t(`archetype.${d.archetype.key}.text`) : '',
+    piece: { metrics: d.metrics, n: d.n },
     traits: topTraits(d.metrics).map((m) => ({ text: traitPhrase(m), name: t('metric.' + m.key), value: m.value })),
     openings: [
       { color: t('identity.asWhite'), ...(opening('white') || { name: t('identity.noOpening'), share: '' }) },
@@ -64,35 +65,18 @@ function checker(ctx, x, y, size, color = ink.gold) {
   ctx.strokeRect(x, y, size, size);
 }
 
-// Type first: large words, then what backs them.
+// The piece itself: the type in large words, the five scores on their levels.
 SCENES.poster = (ctx, spec) => {
   const d = spec.data;
   identityHead(ctx, d);
-  cardTitle(ctx, d.type, 68, 262, { max: 944, color: ink.goldText, size: 118, lines: 2 });
-  d.traits.forEach((trait, i) => {
-    const y = 488 + i * 92;
-    checker(ctx, 72, y - 34, 40);
-    cardText(ctx, trait.text, 140, y, { size: 40, weight: 800, max: 760 });
-    cardText(ctx, num(Math.round(trait.value)), 1008, y, { size: 44, display: true, color: ink.muted, align: 'right', max: 100 });
-  });
+  cardTitle(ctx, d.type, 66, 254, { max: 948, color: ink.text, size: 124, lines: 2, min: 84 });
+  cardLevels(ctx, cardPiece(ctx, d.piece, 300, 1022, 556), 590, 330);
   d.openings.forEach((side, i) => {
-    const x = 72 + i * 478,
-      light = i === 0;
-    ctx.fillStyle = light ? '#efe8d6' : '#17171a';
-    ctx.fillRect(x, 750, 458, 270);
-    ctx.strokeStyle = ink.gold;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(x + 1.5, 751.5, 455, 267);
-    const color = light ? '#17130a' : '#ededed';
-    cardText(ctx, side.color, x + 30, 804, { size: 32, weight: 800, color: light ? '#6a4d06' : '#e6bb62', max: 400 });
-    cardTitle(ctx, side.name, x + 30, 872, { max: 398, color, size: 52, lines: 2, min: 36 });
-    cardText(ctx, side.share, x + 30, 992, { size: 30, color: light ? '#4a4436' : '#b9b9be', max: 398 });
+    const x = 72 + i * 478;
+    cardText(ctx, side.color, x, 1076, { size: 28, color: ink.muted, max: 440 });
+    cardText(ctx, side.name, x, 1120, { size: 38, weight: 700, max: 440 });
   });
-  if (d.fact) {
-    cardBox(ctx, 72, 1050, 936, 120, ink.chip);
-    cardText(ctx, d.factTitle, 104, 1096, { size: 26, color: ink.chipText, max: 870 });
-    cardText(ctx, d.fact, 104, 1146, { size: 42, display: true, max: 870 });
-  }
+  if (d.fact) cardText(ctx, d.fact, 72, 1172, { size: 30, max: 936 });
   identityFooter(ctx, spec);
 };
 
@@ -134,17 +118,10 @@ SCENES.board = (ctx, spec) => {
 // A tournament score sheet: paper, ruled lines, the traits written where moves go.
 SCENES.sheet = (ctx, spec) => {
   const d = spec.data,
-    paper = '#f3eee0',
-    pen = '#1c1a15',
-    faded = '#6b6353',
-    rule = '#c9bfa5',
-    gold = '#8a6408';
-  ctx.fillStyle = paper;
-  ctx.fillRect(0, 0, CARD_W, CARD_H);
-  for (let i = 0; i < 18; i++) {
-    ctx.fillStyle = i % 2 ? '#d9a94a' : pen;
-    ctx.fillRect(i * 60, 0, 60, 14);
-  }
+    pen = ink.text,
+    faded = ink.muted,
+    rule = '#11175c59',
+    gold = ink.text;
   const line = (y, from = 72, to = 1008) => {
     ctx.fillStyle = rule;
     ctx.fillRect(from, y, to - from, 2);
@@ -176,52 +153,32 @@ SCENES.sheet = (ctx, spec) => {
   identityFooter(ctx, spec, { sample: pen, note: faded, brand: gold });
 };
 
-// Two players, mirrored around "VS": types, openings, three differences, results.
+// Two copies of one sheet, yellow and pink: two pieces, types, openings, differences.
 SCENES.versus = (ctx, spec) => {
-  const sides = [
-    { x: 72, align: 'left', color: ink.goldText },
-    { x: 1008, align: 'right', color: ink.rival },
-  ];
-  cardText(ctx, 'Chess Identity', 540, 80, { size: 34, weight: 800, color: ink.muted, align: 'center' });
-  sides.forEach(({ x, align, color }, i) => {
-    cardName(ctx, spec.names[i], x, 182, align, 390);
-    cardText(ctx, spec.sites[i], x, 270, { size: 28, color: ink.muted, align, max: 390 });
-    const words = (spec.types[i] || '—').split(' '),
-      half = words.length > 2 ? Math.ceil(words.length / 2) : words.length,
-      lines = [words.slice(0, half).join(' '), words.slice(half).join(' ')].filter(Boolean);
-    lines.forEach((text, row) => cardText(ctx, text, x, 344 + row * 52, { size: 46, display: true, color, align, max: 430 }));
+  ctx.fillStyle = CARD_PAPER.pink.bg;
+  ctx.fillRect(540, -STORY_H, 540, STORY_H * 3);
+  [{ x: 72, align: 'left', cx: 270 }, { x: 1008, align: 'right', cx: 810 }].forEach(({ x, align, cx }, i) => {
+    cardName(ctx, spec.names[i], x, 112, align, 430);
+    cardText(ctx, spec.types[i] || '—', x, 212, { size: 38, weight: 700, align, max: 430 });
+    cardText(ctx, spec.sites[i], x, 256, { size: 28, color: ink.muted, align, max: 430 });
+    if (spec.pieces?.[i]) cardPiece(ctx, spec.pieces[i], cx, 740, 450);
   });
-  ctx.save();
-  ctx.translate(540, 190);
-  ctx.rotate(Math.PI / 4);
-  ctx.fillStyle = ink.chip;
-  ctx.fillRect(-52, -52, 104, 104);
-  ctx.strokeStyle = ink.gold;
-  ctx.lineWidth = 4;
-  ctx.strokeRect(-52, -52, 104, 104);
-  ctx.restore();
-  cardText(ctx, 'VS', 540, 207, { size: 46, display: true, color: ink.goldText, align: 'center' });
-
-  let y = 440;
-  if (spec.openings.length) {
-    cardBox(ctx, 72, y, 936, 236);
-    spec.openings.forEach(([label, left, right], row) => {
-      const top = y + 24 + row * 104;
-      cardText(ctx, label, 540, top + 22, { size: 26, color: ink.muted, align: 'center', max: 300 });
-      cardText(ctx, left, 104, top + 74, { size: 34, weight: 800, color: ink.text, max: 420 });
-      cardText(ctx, right, 976, top + 74, { size: 34, weight: 800, color: ink.text, align: 'right', max: 420 });
-    });
-    y += 260;
-  }
-  if (spec.differences.length) {
-    cardText(ctx, spec.differencesTitle, 540, y + 30, { size: 30, weight: 800, color: ink.goldText, align: 'center', max: 900 });
-    cardRows(ctx, spec.differences, y + 44, y + 44 + spec.differences.length * 84);
-    y += 60 + spec.differences.length * 84;
-  }
-  if (spec.results.length) {
-    cardBox(ctx, 72, y, 936, 30 + spec.results.length * 78);
-    cardRows(ctx, spec.results, y + 12, y + 18 + spec.results.length * 78);
-  }
+  const rows = [
+    ...spec.openings.map(([label, left, right]) => [left, label, right, 28]),
+    ...spec.differences.map(([left, label, right]) => [left, label, right, 44]),
+    ...spec.results.map(([left, label, right]) => [left, label, right, 44]),
+  ];
+  const step = Math.min(66, 410 / Math.max(1, rows.length));
+  rows.forEach(([left, label, right, size], i) => {
+    const y = 778 + step * (i + 0.5) + 10,
+      words = size < 40;
+    ctx.fillStyle = ink.track;
+    ctx.fillRect(72, 778 + step * i, 936, 2);
+    const draw = words ? cardWords : cardText;
+    draw(ctx, left, 72, y, { size, display: true, max: words ? 330 : 170 });
+    cardText(ctx, label, 540, y - 2, { size: 26, color: ink.muted, align: 'center', max: words ? 200 : 520 });
+    draw(ctx, right, 1008, y, { size, display: true, align: 'right', max: words ? 330 : 170 });
+  });
   cardFooter(ctx, spec);
 };
 
@@ -234,10 +191,11 @@ function cardStudio(host, { templates, filename, event, store }) {
   const current = {};
   const fill = () => {
     Object.keys(current).forEach((key) => delete current[key]);
-    Object.assign(current, chosen.spec(), { event });
+    Object.assign(current, chosen.spec(), { event, story: cardStory });
   };
   host.innerHTML = `<div class="studio"><div class="studio-view" role="img"></div><div class="studio-side">
     <div class="seg" role="group" aria-label="${esc(t('identity.template'))}">${templates.map((x) => `<button type="button" data-template="${x.key}">${esc(x.label)}</button>`).join('')}</div>
+    ${formatSwitch()}
     ${shareButtons('secondary')}</div></div>`;
   const view = host.querySelector('.studio-view');
   let turn = 0;
@@ -247,6 +205,7 @@ function cardStudio(host, { templates, filename, event, store }) {
     const mine = ++turn;
     await cardFonts(current);
     if (mine !== turn || !view.isConnected) return;
+    view.classList.toggle('is-story', cardStory);
     view.setAttribute('aria-label', t('identity.preview', { title: current.title || '' }));
     view.replaceChildren(drawCard(current));
   };
@@ -257,6 +216,7 @@ function cardStudio(host, { templates, filename, event, store }) {
       refresh();
     };
   });
+  bindFormat(host, refresh);
   fill();
   bindShare(host, current, filename);
   refresh();

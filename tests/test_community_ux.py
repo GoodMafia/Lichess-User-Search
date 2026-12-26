@@ -52,7 +52,7 @@ class CommunityUxTests(unittest.TestCase):
         page.click(".options summary")
         self.assertTrue(page.is_visible("#max-dd"))
         page.click("#try-example")
-        self.assertIn("Real games of DrNykterstein", page.inner_text("#content"))
+        self.assertIn("Real games of DrNykterstein", page.inner_text("#stage"))
         self.assertEqual(self.errors, [])
 
     def test_switching_views_by_keyboard_asks_lichess_nothing_and_is_remembered(self):
@@ -79,7 +79,7 @@ class CommunityUxTests(unittest.TestCase):
                     for tab in TABS:
                         self.show(page, tab)
                         where = (width, language, mode, tab)
-                        self.assertNotRegex(page.inner_text("#content"), r"undefined|NaN|\[object|\{\w+\}", where)
+                        self.assertNotRegex(page.inner_text("main"), r"undefined|NaN|\[object|\{\w+\}", where)
                         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth - innerWidth"), 1, where)
                 set_mode(page, "simple")
             self.assertEqual(self.errors, [], width)

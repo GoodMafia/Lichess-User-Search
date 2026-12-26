@@ -300,12 +300,13 @@ function drawReport(result) {
   const actions = `<div class="duel-actions">${fromFile ? '' : `<div class="link-box"><button type="button" class="primary" data-link="copy">${t('link.copy')}</button><div class="link-status" role="status"></div></div>`}</div>`;
   const duel = `<article class="card duel">
       <p class="duel-context">${esc(sample)}</p>
-      <div class="duel-players">${player(a, 'a', ratings[0])}<span class="duel-vs" aria-hidden="true">VS</span>${player(b, 'b', ratings[1])}</div>
+      <div class="duel-players">${player(a, 'a', ratings[0])}<div class="duel-pieces" aria-hidden="true"><span data-piece="a"></span><span data-piece="b"></span></div>${player(b, 'b', ratings[1])}</div>
       ${isSimple() ? '' : `<p class="duel-summary">${esc(compareSummary(data))}</p>`}
       <div class="findings diffs${isSimple() ? ' tiles' : ''}" id="findings" aria-live="polite">${waiting}</div>
       ${actions}
-      <div class="duel-cards"><h4>${t('identity.vsTitle')}</h4><div id="duel-studio"></div></div>
     </article>`;
+  // The picture stands next to the styles it is about.
+  const cards = `<article class="card duel-cards gap"><h3>${t('identity.vsTitle')}</h3><div id="duel-studio"></div></article>`;
   // Without this line the percentages above could be misread. The simple view shows few of them.
   const percents = !isSimple() || compareFindings(data, null).some((f) => f.kind === 'results');
   const warning = small ? t('compare.small', { n: data.sampleSize }) : cross ? t('compare.cross') : data.mixed ? t('compare.mixed') : gap && percents ? t(isSimple() ? 'compare.gapShort' : 'compare.gap') : '';
@@ -313,11 +314,12 @@ function drawReport(result) {
   const styleSlot = `<div id="compare-dna">${data.mixed ? `<p class="muted">${t('compare.mixedStyle')}</p>` : waiting}</div>`;
   const meetSlot = '<div id="h2h" aria-live="polite"></div>';
   slot.innerHTML = isSimple()
-    ? `${duel}${warned}<article class="card gap" id="cmp-style"><h3>${t('report.style')}</h3>${styleSlot}</article><div class="more-row">${goButton('compare:advanced', 'simple.compareMore')}</div>`
+    ? `${duel}${warned}<div class="pair gap"><article class="card" id="cmp-style"><h3>${t('report.style')}</h3>${styleSlot}</article>${cards}</div><div class="more-row">${goButton('compare:advanced', 'simple.compareMore')}</div>`
     : `${duel}${warned}
     <div class="report-nav" role="group" aria-label="${esc(t('report.nav'))}">${COMPARE_SECTIONS.map((id) => `<button type="button" data-jump="${id}">${t(id === 'h2h' ? 'compare.h2h' : 'report.' + id)}</button>`).join('')}</div>
     ${section('h2h', t('compare.h2h'), t('h2h.sub'), meetSlot)}
     ${section('style', t('report.style'), `${esc(sample)}. ${t('report.style.sub')}`, styleSlot)}
+    ${cards}
     ${section('openings', t('clash.title'), `${esc(sample)}. ${t('report.openings.sub')}`, clashSection(data))}
     ${section('overview', t('report.overview'), '', faceRows({ names, items: overview }))}
     ${section('results', t('report.results'), t('report.results.sub'), speedTable(a, b))}
@@ -412,10 +414,12 @@ function drawReport(result) {
       spec.types[i] = key ? t('archetype.' + key) : '';
       slot.querySelector(`[data-type=${side}]`).textContent = key ? t('archetype.' + key) : t('rival.noType');
       slot.querySelector(`[data-trait=${side}]`).textContent = key ? t('rival.' + key) : '';
+      slot.querySelector(`[data-piece=${side}]`).innerHTML = dna[i].enough ? pieceSVG(dna[i].metrics, dna[i].n) : '';
     });
     $('#compare-dna').innerHTML = (isSimple() ? mirrorChart : styleChart)(names, dna);
     spec.style = STYLE_KEYS.map((k) => [t('metric.' + k), styleValue(dna[0], k), styleValue(dna[1], k), data.styleHolds.includes(k)]);
     vsCard.types = [...spec.types];
+    vsCard.pieces = dna.map((d) => d.enough && { metrics: d.metrics, n: d.n });
     vsCard.openings = ['white', 'black'].map((color) => [
       t('identity.vs.' + color),
       ...dna.map((d) => (d.openings?.[color]?.[0] ? openingName(d.openings[color][0].name) : '—')),

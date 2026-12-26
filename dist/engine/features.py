@@ -26,7 +26,7 @@ def _reached_endgame(game_id, moves):
         return False
     if chess is None:
         return None
-    key = (game_id, len(moves)) if game_id else None
+    key = (game_id, hash(tuple(moves))) if game_id else None
     if key in _endgames:
         return _endgames[key]
     board = chess.Board()

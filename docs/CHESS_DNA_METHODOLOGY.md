@@ -35,20 +35,20 @@ This is an Elo-style model, not Glicko-2: it ignores rating deviation, so provis
 | --- | --- | --- | --- | --- | --- |
 | Aggression | own captures or checks ÷ own moves; own checks ÷ own moves; share of games with opposite-side castling | 0.15–0.35; 0.02–0.14; 0–0.20; then averaged | 30 games with moves | affects it; not adjusted | affects it; not adjusted |
 | Sharpness | captures or checks ÷ plies, both sides | 0.18–0.34 | 30 games with moves | same | same |
-| Opening Diversity | effective number of opening families | 1–15 | 15 games of one color | repertoires differ by control | opponents choose half of each opening |
+| Opening Diversity | effective number of own moves in the same opening position | 1–3 | 15 games of one color | repertoires differ by control | they decide which positions come up, not the value itself |
 | Long Games | share of games longer than 40 moves | 0–1 (score = share) | 30 games with moves | strong effect | affects it |
 | Endgame Reach | share of games where a capture leaves ≤ 6 queens, rooks, bishops and knights | 0–1 (score = share) | 30 games with moves | strong effect | affects it |
 
 Only the first 60 plies count for Aggression and Sharpness.
 
-**Opening Diversity.** For each color with at least 15 games, over opening families `i` with share `p_i`, `K` families and `n` games:
+**Opening Diversity.** Opening names depend on both players, so they are not used: someone who always plays 1.e4 meets the Sicilian, the French, the Caro-Kann and many more. Only the player's own first four moves are looked at, and two moves are compared only if all moves before them were the same. For each color with at least 15 games, over positions `p` reached `n_p ≥ 5` times, with own move `i` played with share `q_i` and `k` different moves:
 
 ```
-H = −Σ p_i ln p_i + (K − 1) / (2n)        (Miller–Madow correction)
-effective = min(exp(H), K)
+H_p = min(−Σ q_i ln q_i + (k − 1) / (2 n_p), ln k)     (Miller–Madow correction)
+effective = exp( Σ n_p H_p / Σ n_p )
 ```
 
-The two colors are averaged, weighted by `n`. The correction reduces, but does not remove, the bias toward low values in small samples.
+The two colors are averaged, weighted by games. A fixed repertoire gives 1 (score 0). Another move order counts as another position. The upper bound 3 was chosen after looking at 819 accounts with 100+ games in January 2015: the median was 1.46 and 95 % were below 3.11.
 
 **Limits.** Aggression counts recaptures, and checks enter it twice (in both move rates). Aggression and Sharpness overlap and are not independent evidence. Neither measures tactical accuracy.
 
@@ -56,7 +56,7 @@ The two colors are averaged, weighted by `n`. The correction reduces, but does n
 
 - Aggression: rates 0.25, 0.06 and 0.05 give scores 50, 33.3 and 25, so the value is **36.1**.
 - Sharpness: 25 % capturing or checking plies gives `(0.25 − 0.18) / 0.16 =` **43.8**.
-- Diversity: 18 French and 2 Pirc games with one color: `H = 0.325 + 1/40 = 0.350`, `exp(H) = 1.42`, value **3.0**.
+- Diversity: 1.e4 in 18 games and 1.d4 in 2, with nothing else repeated: `H = 0.325 + 1/40 = 0.350`, `exp(H) = 1.42`, value **21.0**.
 - Long Games: 175 of 500 games longer than 40 moves gives **35**.
 
 ## Performance
@@ -138,10 +138,11 @@ Style values describe games against each player's own opposition, time controls 
 | Endgame Performance renamed; minimum 20 → 30; interval added | It measures results, not technique, and is very uncertain in small samples |
 | Long Games and Endgame Reach shown as metrics; score = share | They drive archetypes; the old bounds saturated easily |
 | Diversity: Miller–Madow correction | The plain estimate depends on sample size |
+| Diversity (2.0.1): own moves in the same position instead of opening names | Names follow the opponent, so a one-opening player could score 100 |
 | Rating Change: minimum 10 → 30 | Too noisy in very short samples |
 | Archetypes use style only; "Consistent Grinder" removed; "No Dominant Style" added | Style and results are separated; no forced label |
 | Insights: significance rule; game-length groups removed | Random differences were listed as strengths |
 
 ## Display
 
-Names on screen: Aggression, Sharpness, Opening Diversity, Long Games, Endgame Reach; Win Rate, Endgame Results, Rating Momentum (rating change over the sample), Consistency (the stability verdict). Numeric metrics show `value/100` with a bar; the bar is the score itself, not a percentile. Missing data is shown as n/a with an empty bar, never as 0. The redesign changed no formula.
+Names on screen: Aggression, Sharpness, Opening Diversity, Long Games, Endgame Reach; Win Rate, Endgame Results, Rating Momentum (rating change over the sample), Consistency (the stability verdict). Numeric metrics show `value/100` with a bar; the bar is the score itself, not a percentile. Missing data is shown as n/a with an empty bar, never as 0. The redesign changed no formula. The page shows the same calculation with the player's own numbers under “How it is calculated”; `tests/test_refinement.py` repeats it on a board without the engine.

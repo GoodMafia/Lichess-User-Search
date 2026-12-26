@@ -10,7 +10,7 @@ from collections import Counter
 from math import exp, log, sqrt
 from statistics import fmean, stdev
 
-from .analytics import _wilson
+from .analytics import _wilson, field_rows
 from .features import (expected_score, game_moves, has_endgame_support, move_features, opening_family)
 from .forecast import expected_win
 from .schema import SPEEDS, mapping, select_games
@@ -18,7 +18,9 @@ from .schema import SPEEDS, mapping, select_games
 WINDOWS = (100, 200, 300, 500)
 MIN_GAMES = 30
 MIN_ENDGAMES = 30
-MIN_COLOR = 15            # openings of one color
+MIN_COLOR = 15            # games of one color
+OWN_MOVES = 4             # opening choices: the player's first own moves
+MIN_VISITS = 5            # a position must come up this often to show a choice
 BLOCK = 20
 MIN_BLOCKS = 5
 MIN_DIFFERENCE = 0.04     # smaller gaps vs expectation are not worth reporting
@@ -74,19 +76,38 @@ def _mean_error(values):
     return fmean(values), stdev(values) / sqrt(len(values))
 
 
-def _diversity(games):
-    """Effective number of opening families per color, weighted by games.
+def _own_choices(games, side):
+    """What the player did in each opening position: {moves so far: Counter of own moves}."""
+    positions = {}
+    for moves in games:
+        for ply in range(side, min(len(moves), OWN_MOVES * 2), 2):
+            positions.setdefault(" ".join(moves[:ply]), Counter())[moves[ply].rstrip("+#!?")] += 1
+    return positions
 
-    exp(entropy) with the Miller–Madow correction, because the plain estimate
-    grows with the sample size; it never exceeds the number of families seen.
+
+def _diversity(games):
+    """Effective number of moves the player chooses between in the same opening position.
+
+    Opening names depend on the opponent as much as on the player, so only the
+    player's own moves are compared, and only after identical moves before them.
+    exp of the entropy averaged over positions, weighted by visits, with the
+    Miller–Madow correction. One fixed repertoire gives 1.
     """
     values = []
-    for color in ("white", "black"):
-        counts = Counter(name for g in games if g.color == color and (name := opening_family(g)))
-        n = sum(counts.values())
-        if n >= MIN_COLOR:
-            entropy = -sum(c / n * log(c / n) for c in counts.values()) + (len(counts) - 1) / (2 * n)
-            values.append((min(exp(entropy), len(counts)), n))
+    for side, color in enumerate(("white", "black")):
+        played = [moves for g in games if g.color == color and (moves := game_moves(g))]
+        if len(played) < MIN_COLOR:
+            continue
+        visits = weighted = 0
+        for counts in _own_choices(played, side).values():
+            seen = sum(counts.values())
+            if seen < MIN_VISITS:
+                continue
+            entropy = -sum(c / seen * log(c / seen) for c in counts.values()) + (len(counts) - 1) / (2 * seen)
+            weighted += seen * min(entropy, log(len(counts)))
+            visits += seen
+        if visits:
+            values.append((exp(weighted / visits), len(played)))
     total = sum(n for _, n in values)
     return (sum(v * n for v, n in values) / total if values else None), total
 
@@ -115,7 +136,7 @@ def _style(games, by_game):
         _metric("aggression", "style", n, MIN_GAMES, aggression),
         _metric("tactical", "style", n, MIN_GAMES, sharpness),
         _metric("diversity", "style", opened, MIN_COLOR,
-                [] if effective is None else [_part("effective", effective, 1, 15)]),
+                [] if effective is None else [_part("effective", effective, 1, 3)]),
         _metric("longGames", "style", n, MIN_GAMES, long_games),
         _metric("endgameReach", "style", len(known), MIN_GAMES, reach,
                 note=None if has_endgame_support() else "noChess"),
@@ -376,7 +397,7 @@ def chess_dna(games, username, speed=None, window=500):
         "speeds": dict(Counter(g.speed for g in selected if g.speed)),
         "provisional": sum(bool(mapping(mapping(g.raw.get("players")).get(g.color)).get("provisional"))
                            for g in selected),
-        "archetype": archetype, "metrics": metrics, "record": overall,
+        "archetype": archetype, "metrics": metrics, "record": overall, "field": field_rows(selected),
         "colors": {c: _record(rows) for c, rows in by_color.items()},
         "lengths": _lengths(selected, by_game), "openings": _preferences(selected),
         "progression": progression, "traits": _traits(style), "fact": _fact(selected),

@@ -2,9 +2,9 @@
 
 Turns a player's rated Lichess or Chess.com games into readable statistics: openings, results after losses, clock use and playing style.
 
-**[Live demo](https://goodmafia.github.io/Lichess-User-Search/)** · Version 2.0.0 · Author: **Daniil Makagonov**
+**[Live demo](https://goodmafia.github.io/Lichess-User-Search/)** · Version 2.0.1 · Author: **Daniil Makagonov**
 
-![Overview page of a public account](docs/screenshot.jpg)
+![First screen: real games of a public account as squares of one piece](docs/screenshot.jpg)
 
 The project grew out of Lichess User Search, a small profile search page I first committed in August 2023. That earlier code remains in the repository history.
 
@@ -60,6 +60,10 @@ The start page links to a saved example on real games of one public account. Eve
 
 The address always describes what is on screen: `?user=NAME&tab=dna`, `?compare=A,B`, `?scout=NAME` (optional `speed`, `games`, `view` for the time control shown in a section, `platform=chesscom`, and `vs` when the second player is on the other site). A link without `platform` means Lichess.
 
+## Chess Lab
+
+A lobby of eight games made of real games, with badges and a local history of results: guess whose move it was, walk through positions that split into different futures, find your own game among anonymous ones, solve a lost game like a case file, look for a chain of wins to a grandmaster, and run a quiz for a stream. How it works and where its limits are: [docs/CHESS_LAB.md](docs/CHESS_LAB.md).
+
 ## Research
 
 **Do recent performance and breaks improve outcome predictions after accounting for rating difference and piece color?**
@@ -97,7 +101,7 @@ Dark (default) and Light, switched in the top bar and remembered in the browser.
 - **Server:** Python 3.11+, FastAPI, Uvicorn, HTTPX, SQLite.
 - **Analytics:** standard library and [python-chess](https://github.com/niklasf/python-chess).
 - **Interface:** HTML, CSS and JavaScript without a framework; PNG cards are drawn on a canvas.
-- **External frontend components:** static mode downloads [Pyodide](https://pyodide.org) 0.28.0 from jsDelivr and installs python-chess 2.0.0 with `micropip`. The [Manrope](https://github.com/sharanda/manrope) and [Bitter](https://github.com/solmatas/BitterPro) fonts are bundled (`dist/fonts/OFL.txt`, `dist/fonts/OFL-Bitter.txt`).
+- **External frontend components:** static mode downloads [Pyodide](https://pyodide.org) 0.28.0 from jsDelivr and installs python-chess 2.0.0 with `micropip`. The [Fira Sans](https://github.com/mozilla/Fira) font is bundled (`dist/fonts/OFL.txt`).
 - **Research only:** scikit-learn and CatBoost (`research/requirements.txt`).
 
 ## Architecture
@@ -168,7 +172,7 @@ After updating the files, restart the server: the page reports an error if an ol
 **In the browser**
 
 1. Choose **Lichess** or **Chess.com**, enter a username and press **Analyze**. Time control and number of games are under **Settings**.
-2. Move between the sections in the sidebar; they all use the same download. Choose **Detailed** in the top bar for all numbers.
+2. Move between the sections on the nine-square board; they all use the same download. Choose **Detailed** under the board for all numbers.
 3. In **Compare**, enter a second username to see both players and the matchup estimate.
 4. Pick a card layout in Chess DNA or Compare and press the PNG button; Wrapped cards download as shown.
 5. In **Coach**, save a plan, play, load the games again and see the comparison. **Export progress** keeps a copy outside the browser.

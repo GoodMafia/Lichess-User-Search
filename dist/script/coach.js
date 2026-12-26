@@ -311,7 +311,7 @@ function drawCoach(data) {
   const sample = r.n
     ? t('coach.sample', { games: gameCount(r.n), speed: speedName(r.speed), from: date(r.from), to: date(r.to) })
     : '';
-  const head = `<div class="section-title"><h2>${t('coach.title')}</h2><p>${esc(sample)}</p></div>`;
+  const head = `<p class="coverage">${esc(sample)}</p>`;
   const empty = t(r.n < r.minGames ? 'coach.few' : 'coach.none', { n: r.minGames });
   // A saved plan stays as it was saved; until then this is today's.
   const plan = entry || { priorities: r.priorities, tasks: r.plan, done: oldTicks(player) };

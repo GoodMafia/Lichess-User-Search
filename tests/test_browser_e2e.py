@@ -160,11 +160,15 @@ class BrowserTests(unittest.TestCase):
             self.addCleanup(page.close)
             self.load_dna(page)
             sizes = page.eval_on_selector_all(".dna-metric .meter", """bars => bars.map(b => [
-                b.getBoundingClientRect().height, b.querySelector('i')?.getBoundingClientRect().width ?? 0,
+                b.getBoundingClientRect().height, b.getBoundingClientRect().width,
+                b.querySelector('i')?.getBoundingClientRect().width ?? 0,
                 getComputedStyle(b.querySelector('i') ?? b).backgroundColor !== getComputedStyle(b).backgroundColor])""")
             self.assertEqual(len(sizes), 8)          # consistency is a verdict, not a number
-            for height, filled, distinct in sizes:
-                self.assertTrue(12 <= height <= 16, height)
+            for height, length, filled, distinct in sizes:
+                if height > 16:  # a style trait is a rank of ten square squares
+                    self.assertAlmostEqual(height, length / 10, delta=1.5)
+                else:
+                    self.assertGreaterEqual(height, 12)
                 self.assertGreater(filled, 0)
                 self.assertTrue(distinct)  # the filled part is not the colour of the empty one
             self.assertIn("/100", page.inner_text("[data-metric=aggression]"))

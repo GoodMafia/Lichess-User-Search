@@ -208,9 +208,12 @@ const topTraits = (metrics) =>
 // A bar is filled by whole squares; the exact number stands next to it.
 const squares = (value) => (value > 0 ? Math.max(10, Math.round(value / 10) * 10) : value);
 
+// A style trait is a row of ten squares, filled to its score.
+const rank = (metric) => meter(metric.value == null ? null : squares(metric.value));
+
 // The short version of the same five bars, for places without explanations.
 const strandList = (metrics) =>
-  `<div class="strand-list">${metrics.map((m) => `<div class="strand-short"><span>${esc(t('metric.' + m.key))}</span><strong>${m.value == null ? '—' : num(Math.round(m.value))}</strong>${meter(squares(m.value))}</div>`).join('')}</div>`;
+  `<div class="strand-list">${metrics.map((m) => `<div class="strand-short"><span>${esc(t('metric.' + m.key))}</span><strong>${m.value == null ? '—' : num(Math.round(m.value))}</strong>${rank(m)}</div>`).join('')}</div>`;
 
 // The signature of the page: five bars of ten squares, one per style metric. The value
 // stands next to the name, the plain explanation under the bar, the method behind the ⓘ.
@@ -224,7 +227,7 @@ function dnaStrands(d, style = d.metrics.filter((m) => m.group === 'style')) {
         detail = metricDetail(m);
       return `<div class="dna-metric strand" data-metric="${m.key}"><div class="dna-head"><span class="dna-name">${esc(name)}</span><button type="button" class="info" aria-expanded="false" aria-controls="tip-${m.key}" aria-label="${esc(t('tip.about', { name }))}">ⓘ</button><strong>${esc(metricValue(m))}</strong></div>
       <div class="tip" id="tip-${m.key}" role="group" aria-label="${esc(name)}" hidden><div class="tip-head"><strong>${esc(name)}</strong><button type="button" class="tip-close" aria-label="${esc(t('common.close'))}">×</button></div>${metricTip(m)}</div>
-      ${meter(squares(m.value))}<p class="strand-text">${esc(known ? t(`simple.trait.${m.key}.${styleLevel(m.value)}`) : detail.sample)}</p>${isSimple() || !known ? '' : `${shared ? '' : `<small class="dna-sample">${esc(detail.sample)}</small>`}${detail.notes ? `<small class="muted">${esc(detail.notes)}</small>` : ''}`}</div>`;
+      ${rank(m)}<p class="strand-text">${esc(known ? t(`simple.trait.${m.key}.${styleLevel(m.value)}`) : detail.sample)}</p>${isSimple() || !known ? '' : `${shared ? '' : `<small class="dna-sample">${esc(detail.sample)}</small>`}${detail.notes ? `<small class="muted">${esc(detail.notes)}</small>` : ''}`}</div>`;
     })
     .join('');
   return `<div class="strands">${rows}</div><p class="table-note">${esc(isSimple() ? t('simple.styleNotStrength') : t('dna.board'))}${shared ? ' ' + esc(shared) + '.' : ''}</p>`;
@@ -260,6 +263,27 @@ const scoreRows = (a) =>
     )
     .join('') || `<p class="muted">${t('common.noData')}</p>`;
 
+// The whole calculation with the player's own numbers: what was counted, where it falls
+// on the fixed scale, and which rule gave the type. Nothing here is computed again.
+function dnaMethod(d) {
+  const rows = d.metrics
+    .filter((m) => m.group === 'style')
+    .map((m) => {
+      const name = `<strong>${esc(t('metric.' + m.key))}</strong>`;
+      if (m.value == null) return `<li class="method-row"><div class="method-name">${name}<b>—</b></div><p class="muted">${esc(t('dna.need', { n: m.minN }))}</p></li>`;
+      const parts = m.parts
+        .map((p) => `<div class="method-part"><span>${esc(t('part.' + p.key))}: <b>${rawValue(p)}</b></span><span class="method-scale" aria-hidden="true"><i style="left:${p.score}%"></i></span><small>${esc(t('method.ends', { low: bound(p, p.low), high: bound(p, p.high) }))}</small><b>${num(Math.round(p.score))}</b></div>`)
+        .join('');
+      return `<li class="method-row"><div class="method-name">${name}<b>${num(Math.round(m.value))}</b></div>${parts}${m.parts.length > 1 ? `<p class="muted">${esc(t('method.mean', { parts: m.parts.map((p) => num(Math.round(p.score))).join(' + '), n: m.parts.length, value: num(Math.round(m.value)) }))}</p>` : ''}</li>`;
+    })
+    .join('');
+  const a = d.archetype;
+  const type = a
+    ? `<div class="method-type"><h4>${t('method.type')}</h4><p>${esc(t(a.key === 'balanced' ? 'method.typeNone' : 'method.typeRule', { name: t(`archetype.${a.key}`), threshold: a.threshold }))}</p><div class="score-list">${scoreRows(a)}</div></div>`
+    : '';
+  return `<article class="card gap method" id="dna-method"><h3>${t('method.title')}</h3><p class="card-sub">${esc(t('method.intro', { n: num(d.n) }))}</p><div class="method-grid"><ol class="method-list">${rows}</ol>${type}</div><p class="table-note">${t('dna.scalesNote')}</p></article>`;
+}
+
 function drawDna(d) {
   const sizes = [100, 200, 300, 500].map((n) => [n, t('dna.last', { n })]);
   const controls = `<div class="controls"><select id="dna-window" aria-label="${esc(t('dna.sample'))}">${options(
@@ -267,7 +291,9 @@ function drawDna(d) {
     viewState.dnaWindow,
   )}</select><select id="dna-speed" aria-label="${esc(t('search.speed'))}">${options(speedChoices(), viewState.dnaSpeed)}</select></div>`;
   const a = d.archetype;
+  const about = !a ? t('dna.noArchetypeText') : isSimple() ? t(`simple.archetype.${a.key}`) : t(`archetype.${a.key}.text`);
   const title = a ? t(`archetype.${a.key}`) : t('dna.noArchetype');
+  paintStage({ games: d.enough ? stageGames(d) || [] : [], metrics: d.metrics, title, text: about, note: t('field.pieceNote', { n: d.n }) });
   let body;
   if (!d.enough)
     body = `<div class="card empty"><strong>${t('dna.tooFewTitle')}</strong>${t('dna.tooFew', { min: d.minGames, n: d.n })}</div>`;
@@ -279,21 +305,21 @@ function drawDna(d) {
         .filter((m) => m.group === key)
         .map(metricRow)
         .join('')}</div></article>`;
-    const warnings = [t('dna.scalesNote')];
+    const warnings = [];
     const mixed = Object.entries(d.speeds);
     if (mixed.length > 1) warnings.push(t('dna.mixed', { list: mixed.map(([s, n]) => `${speedName(s)} — ${num(n)}`).join(', ') }));
     if (d.provisional) warnings.push(t('dna.provisional', { n: d.provisional }));
     const chip = (label, value) => `<div class="chip"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`;
-    body = `<article class="card dna-hero"><p class="hero-player">${esc(state.dataset.username)}</p><h2>${esc(title)}</h2><p class="hero-text">${esc(a ? t(`archetype.${a.key}.text`) : t('dna.noArchetypeText'))}</p>
+    body = `<article class="card dna-hero">
       <div class="chips">${chip(t('dna.chip.games'), num(d.n))}${chip(t('dna.chip.period'), `${date(d.from)} – ${date(d.to)}`)}${chip(t('dna.chip.speed'), viewState.dnaSpeed ? speedName(viewState.dnaSpeed) : t('speed.all'))}</div>
       ${dnaStrands(d)}<div class="hero-why">${archetypeWhy(d)}</div></article>
-    <div class="dna-groups">${group('performance')}</div>
-    <div class="notice stat-note gap"><ul>${warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>
+    <div class="pair gap">${group('performance')}<!--identity--></div>
+    ${warnings.length ? `<div class="notice stat-note gap"><ul>${warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
     ${findingCards(d)}
     <p class="table-note">${t('dna.insightNote')}</p>
-    <div class="below-grid"><article class="card"><h3>${t('dna.scores')}</h3><div class="score-list">${scoreRows(a)}</div><p class="table-note">${t('dna.rulesNote', { threshold: a?.threshold ?? 55 })}</p></article>
-    <article class="card"><h3>${t('dna.colorLength')}</h3>${simpleTable(recordHead(), recordRows([[t('color.white'), d.colors.white], [t('color.black'), d.colors.black], ...d.lengths.map((r) => [t('length.' + r.key), r])]))}<p class="table-note">${t('dna.lengthNote')}</p></article></div>
-    <div class="below-grid"><article class="card"><h3>${t('dna.preferences')}</h3>${simpleTable(recordHead(), recordRows(prefs))}</article>
+    ${dnaMethod(d)}
+    <div class="below-grid"><article class="card"><h3>${t('dna.colorLength')}</h3>${simpleTable(recordHead(), recordRows([[t('color.white'), d.colors.white], [t('color.black'), d.colors.black], ...d.lengths.map((r) => [t('length.' + r.key), r])]))}<p class="table-note">${t('dna.lengthNote')}</p></article>
+    <article class="card"><h3>${t('dna.preferences')}</h3>${simpleTable(recordHead(), recordRows(prefs))}</article>
     <article class="card"><h3>${t('dna.progression')}</h3>${simpleTable([t('search.speed'), t('record.games'), t('dna.from'), t('dna.to'), t('dna.change'), t('dna.trend')], d.progression.map((p) => `<tr><td>${esc(speedName(p.speed))}</td><td>${num(p.n)}</td><td>${num(p.start)}</td><td>${num(p.end)}</td><td>${signed(p.change)}</td><td>${signed(p.per100)}</td></tr>`).join(''))}<p class="table-note">${t('dna.trendNote')}</p></article></div>`;
   }
   const note = !viewState.dnaSpeed && datasetSpeeds().length > 1 ? `<p class="table-note">${t('dna.ownFilter')}</p>` : '';
@@ -305,12 +331,12 @@ function drawDna(d) {
   const evolution = d.enough && !isSimple() ? '<div id="evolution-slot"></div>' : '';
   // The card to post: under the profile it is drawn from.
   const identity = d.enough
-    ? `<article class="card gap identity"><h3>${t('identity.title')}</h3><p class="card-sub">${t('identity.sub')}</p><div id="identity-slot"></div>${
+    ? `<article class="card identity"><h3>${t('identity.title')}</h3><p class="card-sub">${t('identity.sub')}</p><div id="identity-slot"></div>${
         d.fact?.id && d.fact.id.length >= 8 && state.dataset.origin !== 'file' ? `<p class="table-note"><a href="${esc(gameUrl(d.fact.id))}" target="_blank" rel="noopener">${t('identity.seeGame')}</a></p>` : ''
       }</article>`
     : '';
-  const marker = isSimple() ? '<div class="more-row">' : '<div class="dna-groups">';
-  if (identity) body = body.includes(marker) ? body.replace(marker, identity + marker) : body + identity;
+  const marker = '<!--identity-->';
+  body = body.includes(marker) ? body.replace(marker, identity) : body + identity;
   $('#tab-content').innerHTML = controls + (isSimple() ? '' : note) + body + evolution + challenge;
   bindSimple($('#tab-content'));
   if (evolution) mountEvolution();
@@ -461,7 +487,7 @@ function compareView() {
   state.view++;
   const own = Boolean(state.dataset); // without games of your own the form asks for both players
   const speeds = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence'];
-  $('#tab-content').innerHTML = `<div class="section-title"><h2>${t('compare.title')}</h2>${isSimple() ? '' : `<p>${t('compare.subtitle')}</p>`}</div><form id="compare-form" class="controls">${own ? '' : `<input id="compare-me" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${esc(t('compare.me'))}" value="${esc($('#username').value.trim())}" maxlength="30" required aria-label="${esc(t('compare.me'))}"><select id="compare-me-platform" aria-label="${esc(t('platform.mine'))}">${options(Object.entries(PLATFORMS), firstPlatform())}</select>`}<input id="rival" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${esc(t(own ? 'compare.rival' : 'compare.rivalLabel'))}" value="${esc(viewState.rival)}" maxlength="30" required aria-label="${esc(t('compare.rivalLabel'))}"><select id="compare-rival-platform" aria-label="${esc(t('platform.rival'))}">${options(Object.entries(PLATFORMS), rivalPlatform())}</select><select id="compare-speed" aria-label="${esc(t('search.speed'))}">${options([['', t('compare.shared')], ...speeds.map((s) => [s, speedName(s)])], viewState.compareSpeed)}</select><select id="compare-window" aria-label="${esc(t('dna.sample'))}">${options([100, 300, 500].map((n) => [n, t('compare.upTo', { n })]), viewState.compareWindow)}</select><button class="primary" type="submit">${t('compare.submit')}</button></form><div id="comparison"></div>`;
+  $('#tab-content').innerHTML = `<form id="compare-form" class="controls">${own ? '' : `<input id="compare-me" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${esc(t('compare.me'))}" value="${esc($('#username').value.trim())}" maxlength="30" required aria-label="${esc(t('compare.me'))}"><select id="compare-me-platform" aria-label="${esc(t('platform.mine'))}">${options(Object.entries(PLATFORMS), firstPlatform())}</select>`}<input id="rival" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${esc(t(own ? 'compare.rival' : 'compare.rivalLabel'))}" value="${esc(viewState.rival)}" maxlength="30" required aria-label="${esc(t('compare.rivalLabel'))}"><select id="compare-rival-platform" aria-label="${esc(t('platform.rival'))}">${options(Object.entries(PLATFORMS), rivalPlatform())}</select><select id="compare-speed" aria-label="${esc(t('search.speed'))}">${options([['', t('compare.shared')], ...speeds.map((s) => [s, speedName(s)])], viewState.compareSpeed)}</select><select id="compare-window" aria-label="${esc(t('dna.sample'))}">${options([100, 300, 500].map((n) => [n, t('compare.upTo', { n })]), viewState.compareWindow)}</select><button class="primary" type="submit">${t('compare.submit')}</button></form><div id="comparison"></div>`;
   $('#rival').oninput = (e) => (viewState.rival = e.target.value.trim());
   if ($('#compare-me-platform'))
     $('#compare-me-platform').onchange = (e) => {

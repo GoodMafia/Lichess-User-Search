@@ -19,8 +19,7 @@ function scoutView() {
   state.view++;
   const speeds = PLATFORM_SPEEDS[scoutPlatform()];
   if (!speeds.includes(scoutState.speed)) scoutState.speed = '';
-  $('#tab-content').innerHTML = `<div class="section-title"><h2>${t('scout.title')}</h2>${isSimple() ? '' : `<p>${t('scout.subtitle')}</p>`}</div>
-    <form id="scout-form" class="controls"><input id="scout-name" type="text" maxlength="30" required autocomplete="off" placeholder="${esc(t('scout.name'))}" aria-label="${esc(t('scout.name'))}" value="${esc(scoutState.name)}"><select id="scout-platform" aria-label="${esc(t('platform.rival'))}">${options(Object.entries(PLATFORMS), scoutPlatform())}</select><select id="scout-speed" aria-label="${esc(t('search.speed'))}">${options([['', t('speed.all')], ...speeds.map((s) => [s, speedName(s)])], scoutState.speed)}</select><select id="scout-window" aria-label="${esc(t('search.count'))}">${options([100, 300, 500, 1000].map((n) => [n, t('compare.upTo', { n })]), scoutState.window)}</select><button class="primary" type="submit">${t('scout.submit')}</button></form><div id="scout-result"></div>`;
+  $('#tab-content').innerHTML = `<form id="scout-form" class="controls"><input id="scout-name" type="text" maxlength="30" required autocomplete="off" placeholder="${esc(t('scout.name'))}" aria-label="${esc(t('scout.name'))}" value="${esc(scoutState.name)}"><select id="scout-platform" aria-label="${esc(t('platform.rival'))}">${options(Object.entries(PLATFORMS), scoutPlatform())}</select><select id="scout-speed" aria-label="${esc(t('search.speed'))}">${options([['', t('speed.all')], ...speeds.map((s) => [s, speedName(s)])], scoutState.speed)}</select><select id="scout-window" aria-label="${esc(t('search.count'))}">${options([100, 300, 500, 1000].map((n) => [n, t('compare.upTo', { n })]), scoutState.window)}</select><button class="primary" type="submit">${t('scout.submit')}</button></form><div id="scout-result"></div>`;
   $('#scout-name').oninput = (e) => (scoutState.name = e.target.value.trim());
   $('#scout-speed').onchange = (e) => (scoutState.speed = e.target.value);
   $('#scout-platform').onchange = (e) => {
@@ -215,8 +214,8 @@ function drawScout(slot, job) {
   const speedNote = d.n >= SCOUT_MIN && d.speeds.length > 1
     ? ' ' + t('scout.note.speed', { speed: speedName(d.speeds[0].speed), count: num(d.speeds[0].n), n: num(d.n) })
     : '';
-  slot.innerHTML = `<article class="card hero"><h2>${esc(dataset.username)}</h2>
-      <p>${main ? esc(t('profile.rating', { speed: speedName(main) })) + ': <strong>' + num(rating) + '</strong> · ' : ''}${gameCount(d.n)} · ${date(d.from)} – ${date(d.to)}</p></article>
+  slot.innerHTML = `<article class="card hero sheet pink"><div><h2>${esc(breakable(dataset.username))}</h2>
+      <p>${main ? esc(t('profile.rating', { speed: speedName(main) })) + ': <strong>' + num(rating) + '</strong> · ' : ''}${gameCount(d.n)} · ${date(d.from)} – ${date(d.to)}</p><p class="scout-type" id="scout-type"></p></div><div id="scout-piece"></div></article>
     ${d.n < SCOUT_MIN ? `<p class="notice warn">${t('scout.small', { n: d.n })}</p>` : ''}
     <h2 class="block-title">${t('scout.before')}</h2>${blueprintHTML(d)}<p class="table-note">${esc(t('scout.caution') + speedNote)}</p>
     ${isSimple() ? `${linkBox('', '', save + goButton('scout:advanced', 'simple.allNumbers'), t('scout.share'))}` : `<div class="stat-row gap">${colorStat('white')}${colorStat('black')}${stat(t('scout.last', { n: d.last.n }), pct(d.last.score), `${d.last.wins} / ${d.last.draws} / ${d.last.losses}`)}</div>
@@ -237,16 +236,19 @@ function drawScout(slot, job) {
   };
   bindLinkBox(slot, buildLink({ scout: dataset.username, speed: job.speed, platform: job.platform }), `${t('scout.title')}: ${dataset.username}`);
   bindSimple(slot);
-  const style = $('#scout-style');
-  if (!style) return;
+  const style = $('#scout-style'),
+    face = $('#scout-piece');
   // The existing Chess DNA report, not a second implementation of style.
   report('dna', dataset, { window: scoutState.window > 500 ? 500 : scoutState.window, speed: job.speed || null })
     .then((dna) => {
-      if (!style.isConnected) return;
+      if (!face.isConnected) return;
       const archetype = dna.enough && dna.archetype;
+      if (dna.enough) face.innerHTML = pieceSVG(dna.metrics, dna.n);
+      if (archetype) $('#scout-type').textContent = t('archetype.' + archetype.key);
+      if (!style) return;
       style.innerHTML = dna.enough
         ? `${archetype ? `<p class="answer-head">${esc(t('archetype.' + archetype.key))}</p>` : ''}${strandList(dna.metrics.filter((m) => m.group === 'style'))}<p class="table-note">${t('simple.styleNotStrength')}</p>`
         : `<p class="muted">${esc(t('dna.tooFew', { min: dna.minGames, n: dna.n }))}</p>`;
     })
-    .catch((error) => (style.textContent = errorText(error)));
+    .catch((error) => style && (style.textContent = errorText(error)));
 }

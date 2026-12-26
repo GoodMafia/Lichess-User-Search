@@ -2,7 +2,7 @@
 import json
 import time
 
-from . import chesscom, sync
+from . import chesscom, lab, sync
 from .analytics import predict
 from .ingest import parse_export, parse_ndjson
 from .reports import build_report
@@ -10,7 +10,7 @@ from .schema import AppError, normalize_game
 
 # Raw games stay inside the worker; only reports cross the WASM boundary.
 _DATASETS = {}
-_MAX_DATASETS = 6
+_MAX_DATASETS = 14        # Chess Lab keeps a cast of players at once
 # Downloaded games, kept for as long as the page is open, so a load can resume.
 _LIBRARY = sync.MemoryStore()
 
@@ -111,10 +111,17 @@ def _report(kind, key, username, options, other=None):
     return build_report(kind, _games(key), username, options, pair)
 
 
+def _lab(tool, sources, options):
+    players = [{"id": s["id"], "name": s["username"], "rev": s.get("rev"), "games": _games(s["key"])}
+               for s in sources]
+    return lab.run(tool, players, options)
+
+
 def call_engine(method, encoded):
     """Only call known functions. No user-provided source is ever evaluated."""
     methods = {"predict": predict, "import": _import, "plan": _plan, "ingest": _ingest, "report": _report,
-               "restore": _restore, "forget": _forget, "month": _ingest_month, "chesscomProfile": _profile}
+               "restore": _restore, "forget": _forget, "month": _ingest_month, "chesscomProfile": _profile,
+               "lab": _lab}
     try:
         args = json.loads(encoded)
         result = methods[method](*args)
