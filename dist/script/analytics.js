@@ -32,7 +32,7 @@ function statsSend(event) {
         language: props.language,
         screen: props.screen,
         url: location.pathname,
-        title: 'Lichess Data Analyzer',
+        title: 'ChessLens',
         referrer: statsReferrer(),
         ...event,
       }))

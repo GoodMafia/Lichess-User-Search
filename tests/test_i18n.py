@@ -52,7 +52,7 @@ class DictionaryTests(unittest.TestCase):
                 self.assertEqual(set(self.ru[key]), {"one", "few", "many", "other"}, key)
 
     def test_no_mixed_languages(self):
-        allowed = {"Lichess", "Data", "Analyzer", "Wrapped", "PGN", "NDJSON", "JSON", "PNG", "ECO", "UTC", "Random",
+        allowed = {"Lichess", "ChessLens", "Data", "Analyzer", "Wrapped", "PGN", "NDJSON", "JSON", "PNG", "ECO", "UTC", "Random",
                    "Forest", "CatBoost", "Reddit", "Discord", "Telegram", "Python", "python", "chess", "Pyodide", "CDN", "games", "exp", "n", "V", "UTF", "Ctrl", "C",
                    "E", "Glicko", "Chess", "Rivalry", "com",
                    "d", "e"}  # E: the expected score in the forecast formula

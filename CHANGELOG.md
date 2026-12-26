@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Renamed the app to **ChessLens**. Sharper outline on board pieces.
+
 - **Chess Lab**: a separate space with eight tools built from real games: Who Played It?, Chess Multiverse, Recognize Yourself, The Game That Never Happened, Chess Crime Scene, Chess Conspiracy, Streamer Mode (rooms by link or Twitch chat votes) and Butterfly Effect. PNG cards, direct links, RU/EN, both themes. See `docs/CHESS_LAB.md`.
   - A lobby with eight animated cards, badges and a local history of results; full-width layout with large boards.
   - Modes play as games: timer, streaks and grandmaster challenges; a tree of real continuations; hints and ranks for cases; a clickable web of players; rounds and a podium for streams; a drawing of each fork.

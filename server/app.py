@@ -30,7 +30,7 @@ from server.store import GameStore
 LICHESS = "https://lichess.org"
 CHESSCOM = "https://api.chess.com"
 PLATFORMS = ("lichess", "chesscom")
-USER_AGENT = "Lichess Data Analyzer/1.0 (https://github.com/GoodMafia/Lichess-User-Search)"
+USER_AGENT = "ChessLens/1.0 (https://github.com/GoodMafia/Lichess-User-Search)"
 MAX_LIVE_GAMES = 5000
 ALL_PERFS = ",".join(SPEEDS)
 MAX_WAITING = 20
@@ -82,7 +82,7 @@ async def _lifespan(application):
 
 
 # No generated API pages on a public site.
-app = FastAPI(title="Lichess Data Analyzer", lifespan=_lifespan,
+app = FastAPI(title="ChessLens", lifespan=_lifespan,
               docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(GZipMiddleware, minimum_size=2048)
 

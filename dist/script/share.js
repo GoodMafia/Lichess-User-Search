@@ -99,7 +99,7 @@ function cardFooter(ctx, spec) {
   ctx.fillStyle = ink.track;
   ctx.fillRect(72, CARD_H - 150, 936, 2);
   cardText(ctx, spec.note, 72, CARD_H - 106, { size: 24, color: ink.faint, max: 936 });
-  cardText(ctx, 'Lichess Data Analyzer', 72, CARD_H - 54, { size: 28, weight: 800, color: ink.goldText });
+  cardText(ctx, 'ChessLens', 72, CARD_H - 54, { size: 28, weight: 800, color: ink.goldText });
   cardText(ctx, CARD_SITE, 1008, CARD_H - 54, { size: 24, weight: 400, color: ink.muted, align: 'right', max: 560 });
 }
 
@@ -288,7 +288,7 @@ function cardRows(ctx, rows, top, bottom) {
 
 // The canvas does not trigger web font downloads itself: request the needed subsets first.
 async function cardFonts(spec) {
-  const sample = JSON.stringify(spec) + t('card.noData') + CARD_SITE + 'Lichess Data Analyzer';
+  const sample = JSON.stringify(spec) + t('card.noData') + CARD_SITE + 'ChessLens';
   await Promise.allSettled(
     ["400 32px 'Fira Sans'", "700 32px 'Fira Sans'", "800 32px 'Fira Sans'"].map((font) => document.fonts?.load(font, sample)),
   );

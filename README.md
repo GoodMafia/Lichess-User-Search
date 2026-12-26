@@ -1,4 +1,4 @@
-# Lichess Data Analyzer
+# ChessLens
 
 Turns a player's rated Lichess or Chess.com games into readable statistics: openings, results after losses, clock use and playing style.
 

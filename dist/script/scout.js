@@ -160,7 +160,7 @@ function scoutReport(d, dataset) {
       out.push(`- ${openingName(o.name)} — ${pct(o.share)}. ${t('scout.openingFacts', { n: num(o.n), score: pct(o.score) })}`);
     out.push('');
   }
-  out.push(t('scout.caution'), '', `Lichess Data Analyzer — ${CARD_SITE}`, '');
+  out.push(t('scout.caution'), '', `ChessLens — ${CARD_SITE}`, '');
   return out.join('\n');
 }
 

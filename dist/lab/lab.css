@@ -134,8 +134,8 @@ details.lab-cast>.lab-cast-body{padding:0 var(--s4) var(--s4)}
 .lab-board .light{fill:var(--lab-sq-a)}
 .lab-board .dark{fill:var(--lab-sq-b)}
 .lab-board .mark{fill:#ffe14d;opacity:.75}
-.lab-board path.w{fill:#fff;stroke:#1b1430;stroke-width:.9;paint-order:stroke}
-.lab-board path.b{fill:#1b1430;stroke:#fff;stroke-width:.9;paint-order:stroke}
+.lab-board path.w{fill:#fff;stroke:#1b1430;stroke-width:1.2;paint-order:stroke}
+.lab-board path.b{fill:#1b1430;stroke:#fff;stroke-width:1.2;paint-order:stroke}
 .lab-duo{display:grid;grid-template-columns:minmax(0,min(48cqi,max(30rem,78vh))) minmax(0,1fr);gap:var(--s6);align-items:start}
 .lab-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s3);min-width:0}
 .lab-stand{display:grid;gap:var(--s2);min-width:0}

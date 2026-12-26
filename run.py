@@ -1,4 +1,4 @@
-"""Launch a private local Lichess Data Analyzer instance and open the desktop browser."""
+"""Launch a private local ChessLens instance and open the desktop browser."""
 import socket
 import threading
 import webbrowser
@@ -25,5 +25,5 @@ if __name__ == "__main__":
         s.listen()
         threading.Thread(target=open_when_ready, args=(host, port), daemon=True).start()
         server = uvicorn.Server(uvicorn.Config("server.app:app", host=host, port=port))
-        print(f"Lichess Data Analyzer   http://{host}:{port}/   Ctrl+C to stop", flush=True)
+        print(f"ChessLens   http://{host}:{port}/   Ctrl+C to stop", flush=True)
         server.run(sockets=[s])
