@@ -41,6 +41,8 @@ async function showLab(params) {
     feedback(() => t('error.labFiles'), true);
   } finally {
     button.removeAttribute('aria-busy');
+    // On chesspixels.com the page is leaving, so it stays hidden until then.
+    document.documentElement.classList.remove('lab-boot');
   }
 }
 const leaveLab = () => labIsOpen() && closeLab();
