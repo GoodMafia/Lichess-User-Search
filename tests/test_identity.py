@@ -82,7 +82,7 @@ class CardTests(unittest.TestCase):
                 texts = [d["text"] for d in drawn]
                 where = (language, template)
                 self.assertIn(NAME, "".join(texts), where)
-                self.assertIn("ChessLens", texts, where)
+                self.assertIn("ChessPixels", texts, where)
                 self.assertFalse([t for t in texts if t.endswith("…")], where)
                 self.assertTrue(all(d["left"] >= 40 and d["right"] <= 1040 and d["y"] <= 1340 for d in drawn), where)
             self.assertEqual(page.errors, [])

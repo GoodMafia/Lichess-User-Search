@@ -46,7 +46,7 @@ function identityData(d, dataset, speed) {
 function identityFooter(ctx, spec, { sample = ink.muted, note = ink.faint, brand = ink.goldText } = {}) {
   cardText(ctx, spec.data.sample, 72, CARD_H - 132, { size: 28, color: sample, max: 936 });
   cardText(ctx, spec.data.note, 72, CARD_H - 94, { size: 26, color: note, max: 936 });
-  cardText(ctx, 'ChessLens', 72, CARD_H - 44, { size: 30, weight: 800, color: brand });
+  cardText(ctx, 'ChessPixels', 72, CARD_H - 44, { size: 30, weight: 800, color: brand });
   cardText(ctx, CARD_SITE, 1008, CARD_H - 44, { size: 26, color: note, align: 'right', max: 580 });
 }
 

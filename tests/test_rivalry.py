@@ -291,7 +291,7 @@ class PageTests(unittest.TestCase):
             self.assertIn(name, "".join(texts))
         self.assertFalse([t for t in texts if t.endswith("…")])
         self.assertTrue(all(d["left"] >= 60 and d["right"] <= 1020 for d in drawn), json.dumps(drawn, ensure_ascii=False))
-        for shown in ("VS", "ChessLens", *page.locator(".duel-rating").all_inner_texts(),
+        for shown in ("VS", "ChessPixels", *page.locator(".duel-rating").all_inner_texts(),
                       *page.locator(".duel-type").all_inner_texts(), *page.locator("#cmp-style .mirror-row strong").all_inner_texts()):
             self.assertIn(shown, texts)
 
@@ -309,7 +309,7 @@ class PageTests(unittest.TestCase):
             self.assertIn(name, "".join(texts))
         self.assertFalse([t for t in texts if t.endswith("…")])
         self.assertTrue(all(d["left"] >= 60 and d["right"] <= 1020 for d in drawn), json.dumps(drawn, ensure_ascii=False))
-        for shown in ("Белыми", "Чёрными", "ChessLens"):
+        for shown in ("Белыми", "Чёрными", "ChessPixels"):
             self.assertIn(shown, texts)
         for rating in page.locator(".duel-rating").all_inner_texts():
             self.assertNotIn(rating, texts)

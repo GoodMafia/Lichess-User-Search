@@ -13,7 +13,7 @@ function sceneHead(ctx, spec, color = ink.goldText, name = ink.text) {
 
 function sceneFooter(ctx, spec, color = ink.faint, brand = ink.goldText) {
   cardText(ctx, spec.note, 72, CARD_H - 96, { size: 28, color, max: 936 });
-  cardText(ctx, 'ChessLens', 72, CARD_H - 46, { size: 30, weight: 800, color: brand });
+  cardText(ctx, 'ChessPixels', 72, CARD_H - 46, { size: 30, weight: 800, color: brand });
   cardText(ctx, CARD_SITE, 1008, CARD_H - 46, { size: 28, color, align: 'right', max: 600 });
 }
 

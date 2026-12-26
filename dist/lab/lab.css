@@ -24,7 +24,7 @@ body.in-lab :is(.shell,.topbar,.side){display:none}
 /* The bar: name, eight modes, switches. */
 .lab-top{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3) var(--s5);margin:0 calc(-1 * clamp(14px,2.6vw,44px)) var(--s5);padding:var(--s3) clamp(14px,2.6vw,44px);background:var(--lab-bg);border-bottom:2px solid var(--lab-line)}
 .lab .lab-top .lab-home{display:flex;align-items:center;padding:0 var(--s2) 0 0;border:0;color:var(--lab-text)}
-.lab-word{display:block;height:26px;width:auto;shape-rendering:crispEdges}
+.lab-word{display:block;height:30px;width:auto;shape-rendering:crispEdges}
 .lab-rank{display:flex;flex:1 1 auto;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none;padding:2px}
 .lab .lab-rank button{display:flex;flex:none;align-items:center;gap:.5rem;padding:0 .75rem;border:0;background:var(--lab-card);font-size:.9375rem;white-space:nowrap}
 .lab-rank svg{width:15px;height:21px;color:var(--tool);shape-rendering:crispEdges}

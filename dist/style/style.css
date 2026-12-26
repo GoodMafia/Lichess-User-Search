@@ -73,7 +73,7 @@ input[type=text],input[type=search],input[type=number],input:not([type]),select{
 /* The yellow panel: the mark, the board of nine sections, the level of detail, the tools */
 .topbar{position:fixed;z-index:45;inset:0 auto 0 0;width:var(--panel);display:flex;flex-direction:column;gap:var(--s5);padding:var(--s5) 1.25rem;overflow:hidden auto;scrollbar-width:none;background:var(--yellow);color:var(--ink)}
 .topbar :focus-visible{outline-color:var(--ink)}
-.brand{display:flex;align-items:center;gap:var(--s3);min-width:0;text-decoration:none;font-size:1.1875rem;font-weight:800;line-height:1.05;letter-spacing:-.02em}
+.brand{display:flex;align-items:center;gap:var(--s3);min-width:0;text-decoration:none;font-size:1.5rem;font-weight:800;line-height:1.05;letter-spacing:-.02em}
 .brand:hover{color:inherit}
 .brand-mark{flex:none;height:44px;width:auto}
 .tabs{position:relative;display:grid;grid-template-columns:repeat(3,1fr);background:conic-gradient(var(--yellow-3) 25%,var(--yellow-2) 0 50%,var(--yellow-3) 0 75%,var(--yellow-2) 0) 0 0/calc(200%/3) calc(200%/3)}
@@ -730,7 +730,7 @@ select.dd-native{position:absolute!important;width:1px;height:1px;min-height:0;o
 @media (max-width:640px){
   :root{--gutter:16px}
   .shell{padding-top:var(--s4)}
-  .brand{font-size:1rem;gap:var(--s2)}
+  .brand{font-size:1.2rem;gap:var(--s2)}
   .brand-mark{height:36px}
   .tools{gap:4px}
   .lang-switch button{min-width:36px}
