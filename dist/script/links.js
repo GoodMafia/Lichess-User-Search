@@ -2,7 +2,7 @@
 // A link that names everything it needs opens at once; only the challenge (one name)
 // waits, because the visitor has to add their own username. The address bar always
 // holds such a link for what is on screen, so reloading and Back keep the player.
-const PUBLIC_URL = 'https://goodmafia.github.io/Lichess-User-Search/dist/index.html';
+const PUBLIC_URL = 'https://chesspixels.com/';
 const LINK_USER = /^[a-z0-9_-]{2,30}$/i;
 const LINK_GAMES = [100, 300, 500, 1000, 5000];
 const LINK_SPEEDS = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence'];

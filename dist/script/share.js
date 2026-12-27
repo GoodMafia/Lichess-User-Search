@@ -94,7 +94,7 @@ function cardLevels(ctx, levels, x, max) {
 }
 
 // The site address goes on every picture: someone who sees it can try it.
-const CARD_SITE = 'goodmafia.github.io/Lichess-User-Search';
+const CARD_SITE = 'chesspixels.com';
 function cardFooter(ctx, spec) {
   ctx.fillStyle = ink.track;
   ctx.fillRect(72, CARD_H - 150, 936, 2);

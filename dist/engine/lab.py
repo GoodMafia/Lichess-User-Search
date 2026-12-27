@@ -225,10 +225,16 @@ def who(indexes, options):
                 ply = found[0][1]
                 if ply >= 4 and not any(uci in choices[o.id] for o in players if o is not player):
                     pool.setdefault(player.id, []).append((key, player, uci, found, choices, players))
+    def habit(item):
+        # Played more than once and more often than not from here: something to know,
+        # not a coin toss between two single games.
+        _, player, uci, found, choices, _ = item
+        return len(found) > 1 and 2 * len(found) > sum(map(len, choices[player.id].values()))
+
     for items in pool.values():
         items.sort(key=lambda item: (item[3][0][1], item[3][0][0].gid))
         seed.shuffle(items)
-        items.sort(key=lambda item: item[3][0][1] < 8)        # past the first moves first
+        items.sort(key=lambda item: (not habit(item), item[3][0][1] < 8))  # habits, past the first moves
     rounds = max(1, min(15, int(options.get("rounds", 7))))
     used, questions = set(), []
     owners = sorted(pool)
@@ -246,10 +252,8 @@ def who(indexes, options):
         entry, ply = found[0]
         fen = _fen4(entry, ply)
         names = [p.id for p in players]
-        others = [i for i in indexes if i not in names]
-        seed.shuffle(others)
+        # Only players who have been in this position can be the answer.
         offer = [player.id] + [n for n in names if n != player.id][:3]
-        offer += others[: max(0, 3 - len(offer))]
         seed.shuffle(offer)
         reveal = []
         for p in players:

@@ -6,7 +6,11 @@ async function labRun(node, task, draw, busy = t('lab.busy')) {
   const run = lab.run;
   node.innerHTML = labBusy(busy);
   try {
-    const result = await task((text) => run === lab.run && node.isConnected && (node.innerHTML = labBusy(text)));
+    // Only the words change while waiting, so the spinner keeps turning.
+    const result = await task((text) => {
+      const line = run === lab.run && node.isConnected && node.querySelector('.lab-busy');
+      if (line) line.lastChild.textContent = text;
+    });
     if (run === lab.run && node.isConnected) draw(result);
   } catch (error) {
     console.warn('lab', error);
@@ -44,7 +48,7 @@ LAB_VIEWS.who = (node) => {
   const deal = (seed) => {
     lab.keep.seed = seed;
     syncAddress(true);
-    labRun(box, () => labCall('who', lab.cast, { seed, rounds: 7 }), (data) => {
+    labRun(box, (say) => labCall('who', lab.cast, { seed, rounds: 7 }, say), (data) => {
       Object.assign(game, { data, at: 0, marks: [], points: 0, right: 0, streak: 0, best: 0, picked: null, left: null, recorded: false });
       paint();
     }, t('lab.wait'));
@@ -171,6 +175,11 @@ LAB_VIEWS.who = (node) => {
         syncAddress(true);
       }),
   );
+  // On a phone an open player form would push the ready challenges off the screen.
+  if (!lab.cast.length && lab.castOpen == null && matchMedia('(max-width: 600px)').matches) {
+    const cast = labRoot().querySelector('details.lab-cast');
+    if (cast) cast.open = false;
+  }
   if (game.auto) {
     game.auto = false;
     deal(labSeed());

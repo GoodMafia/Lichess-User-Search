@@ -73,6 +73,7 @@ class LabEngine(unittest.TestCase):
         self.assertTrue(result["questions"])
         for q in result["questions"]:
             self.assertIn(q["answer"], q["options"])
+            self.assertLessEqual(set(q["options"]), {r["id"] for r in q["reveal"]})  # all were there
             game = q["game"]
             board = chess.Board(q["fen"] + " 0 1")
             board.push_san(q["san"])            # legal in the position shown

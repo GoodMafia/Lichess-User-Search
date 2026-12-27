@@ -67,7 +67,7 @@ class LinkTest(unittest.TestCase):
     def test_built_links_hold_only_public_choices(self):
         page = self.open("")
         link = page.evaluate("buildLink({user: 'a_b-1', speed: 'blitz', tab: 'dna'})")
-        self.assertEqual(link, "https://goodmafia.github.io/Lichess-User-Search/dist/index.html?user=a_b-1&speed=blitz&tab=dna")
+        self.assertEqual(link, "https://chesspixels.com/?user=a_b-1&speed=blitz&tab=dna")
         self.assertTrue(page.evaluate("buildLink({compare: ['aa', 'bb']})").endswith("?compare=aa,bb"))
 
     def test_root_redirect_keeps_the_query(self):

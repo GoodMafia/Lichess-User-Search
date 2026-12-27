@@ -2,7 +2,7 @@
 
 Turns a player's rated Lichess or Chess.com games into readable statistics: openings, results after losses, clock use and playing style.
 
-**[Live demo](https://goodmafia.github.io/Lichess-User-Search/)** · Version 2.0.1 · Author: **Daniil Makagonov**
+**[Live demo](https://chesspixels.com)** · [Chess Lab](https://lab.chesspixels.com) · Author: **Daniil Makagonov**
 
 ![First screen: real games of a public account as squares of one piece](docs/screenshot.jpg)
 
@@ -136,7 +136,7 @@ FastAPI server (server/)              Web Worker + Pyodide
 
 ## Visit statistics and privacy
 
-Statistics are off until a Website ID is set in `dist/script/analytics.js`. With an ID, the published site (`goodmafia.github.io`) reports to [Umami Cloud](https://umami.is), which sets no cookies.
+Statistics are off until a Website ID is set in `dist/script/analytics.js`. With an ID, the published site (`chesspixels.com`) reports to [Umami Cloud](https://umami.is), which sets no cookies.
 
 **Sent:** a page view; the events `analysis_started`, `analysis_completed`, `analysis_failed`, `comparison_completed`, `wrapped_exported`, `dna_exported`, `mode_changed`, `language_changed` and `theme_changed`; with them only fixed words (kind of analysis, error code, mode, language, theme), the page path without its query, the origin of the referring site, and the browser language and screen size.
 

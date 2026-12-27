@@ -104,6 +104,7 @@ function labLoad(player, max = player.max || LAB_GAMES, speed = 'all') {
         onProgress: (p) => {
           if (p.count) player.count = p.count;
           labPaintCast();
+          player.watch?.();
         },
       });
       if (!data.count) throw fail('labFew');
@@ -131,8 +132,17 @@ async function labAsk(tool, players, options = {}) {
   return dispatch('lab', [tool, sources, options]);
 }
 // Runs a tool over players of the cast, loading whoever is missing first.
-async function labCall(tool, players, options) {
-  for (const player of players) if (player.status !== 'ready' && !(await labLoad(player))) throw player.error;
+// ``say`` hears which player is being read and how many games have arrived.
+async function labCall(tool, players, options, say) {
+  for (const [i, player] of players.entries()) {
+    if (player.status === 'ready') continue;
+    player.watch = () => say?.(t('lab.wait.player', { name: player.name, a: i + 1, b: players.length, n: player.count || 0 }));
+    const loading = labLoad(player);
+    player.watch();
+    const ok = await loading;
+    player.watch = null;
+    if (!ok) throw player.error;
+  }
   try {
     return await labAsk(tool, players, options);
   } catch (error) {

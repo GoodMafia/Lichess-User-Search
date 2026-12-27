@@ -362,6 +362,9 @@ details.lab-cast>.lab-cast-body{padding:0 var(--s4) var(--s4)}
 @media (min-width:901px) and (min-height:640px){
   .lab.playing .lab-duo{grid-template-columns:minmax(0,min(52cqi,max(26rem,calc(100vh - 230px)))) minmax(0,1fr)}
 }
+@media (min-width:901px) and (min-height:640px){
+  .lab.playing #who .lab-duo{grid-template-columns:minmax(0,min(52cqi,max(24rem,calc(100vh - 330px)))) minmax(0,1fr)}
+}
 .lab-twins>div{width:100%;max-width:min(36rem,calc(100vh - 220px));justify-self:center}
 
 @media (min-width:1101px){.lab-rank{flex:1 1 0}.lab .lab-rank button{padding:0 clamp(.4rem,.6vw,.75rem)}}
@@ -452,3 +455,22 @@ details.lab-cast>.lab-cast-body{padding:0 var(--s4) var(--s4)}
 .lab-web text.from{text-anchor:start}
 .lab-web text.to{text-anchor:end}
 .lab-body.is-viewer .lab-cast{display:none}
+
+/* Phones: the challenges are reachable at once, and a round with its answers fits one screen. */
+@media (max-width:600px){
+  .lab.playing :is(.lab-rank,#lab-theme,.lab-lang){display:none}
+  .lab.playing .lab-top{flex-wrap:nowrap;margin-bottom:var(--s2);padding-block:var(--s2)}
+  .lab.playing .lab-tools{width:auto;margin-left:auto}
+  .lab.playing .lab-tools #lab-exit{flex:none;min-width:48px}
+  .lab.playing #lab-exit span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .lab-start:has(#who-start:disabled) .lab-challenges{order:-1}
+  .lab.playing .lab-duo:has(.lab-choices){gap:var(--s3)}
+  .lab.playing .lab-duo:has(.lab-choices) .lab-stand{max-width:min(100%,42dvh)}
+  .lab.playing #who .lab-hud div{flex:1 1 0;min-width:0;padding:2px var(--s2)}
+  .lab.playing #who .lab-hud dt{font-size:.75rem}
+  .lab.playing #who .lab-hud dd{font-size:1.125rem}
+  .lab.playing #who :is(.lab-dots,.lab-fuse){margin-block:0}
+  .lab.playing #who .lab-panel h3{font-size:1.125rem;margin:0}
+  .lab.playing #who .lab-choices{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lab.playing #who .lab-choices button{min-height:52px;font-size:1rem;gap:var(--s2);padding-inline:var(--s2)}
+}

@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [3.0.1] - 2026-12-27
+
+- Pictures and links made on a local copy now lead to chesspixels.com instead of the old GitHub Pages address.
+- **Who Played It?** offers only players who have been in the position, and asks about habits (a move played more often than not) before single games.
+- Chess Lab says whose games it is loading and how many have arrived.
+- Phones: the grandmaster challenges come first when no players are chosen, and a round with its answer buttons fits the screen.
+
+## [3.0.0] - 2026-12-27
+
 - Renamed the app to **ChessPixels**. Sharper outline on board pieces.
 
 - **Chess Lab**: a separate space with eight tools built from real games: Who Played It?, Chess Multiverse, Recognize Yourself, The Game That Never Happened, Chess Crime Scene, Chess Conspiracy, Streamer Mode (rooms by link or Twitch chat votes) and Butterfly Effect. PNG cards, direct links, RU/EN, both themes. See `docs/CHESS_LAB.md`.
