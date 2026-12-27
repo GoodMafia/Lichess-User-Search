@@ -61,7 +61,7 @@ class LinkTest(unittest.TestCase):
         for query in ("?user=%3Cimg%20src=x%3E", "?user=", "?compare=a,b,c", "?compare=same,SAME", "?compare=%22,bob"):
             page = self.open(query)
             page.wait_for_selector(".app, .at-home .is-home")
-            self.assertIn("not valid", page.inner_text(".feedback"), query)
+            self.assertIn("doesn’t work", page.inner_text(".feedback"), query)
             self.assertEqual(self.lichess(), [], query)
 
     def test_built_links_hold_only_public_choices(self):

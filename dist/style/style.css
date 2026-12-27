@@ -253,7 +253,7 @@ input[type=text],input[type=search],input[type=number],input:not([type]),select{
 .archetype-teaser h2{margin-top:var(--s2);font-size:clamp(2.125rem,3.7vw,3.75rem);line-height:.95;letter-spacing:-.04em}
 .archetype-teaser p:not(.card-title){margin-top:var(--s4);font-size:1.125rem}
 .archetype-teaser .go{margin-top:auto}
-.archetype-teaser .piece{flex:none;align-self:flex-end;width:auto;height:330px;max-width:46%}
+.archetype-teaser .piece{flex:none;align-self:flex-end;width:auto;height:250px;max-width:46%}
 
 .version-bar{position:fixed;z-index:60;left:50%;bottom:var(--s4);transform:translateX(-50%);display:flex;align-items:center;gap:var(--s3);padding:var(--s2) var(--s2) var(--s2) var(--s4);border:1px solid var(--accent);background:var(--card);font-size:0.9375rem;box-shadow:none}
 
@@ -729,7 +729,7 @@ select.dd-native{position:absolute!important;width:1px;height:1px;min-height:0;o
   .data-grid{columns:1}
   .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .card.archetype-teaser{grid-row:auto;min-height:300px}
-  .archetype-teaser .piece{height:250px}
+  .archetype-teaser .piece{height:180px}
 }
 @media (max-width:640px){
   :root{--gutter:16px}

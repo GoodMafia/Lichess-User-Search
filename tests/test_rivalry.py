@@ -202,7 +202,7 @@ class PageTests(unittest.TestCase):
         self.assertIn("could not be checked", page.inner_text("#h2h"))
         self.assertTrue(page.is_visible(".duel-rating"))
         page = self.open(meetings=[], mode="advanced")
-        self.assertIn("lists no games", page.inner_text("#h2h"))
+        self.assertIn("has no games between", page.inner_text("#h2h"))
         self.assertEqual(sum(c.endswith("?vs") for c in self.lichess.calls), 0)
         self.assertEqual(page.errors, [])
 
@@ -220,7 +220,7 @@ class PageTests(unittest.TestCase):
 
     def test_no_shared_control_gives_no_style_verdict(self):
         page = self.open("Ultra,Slow")
-        self.assertIn("only within one time control", page.inner_text("#cmp-style"))
+        self.assertIn("compared within one time control", page.inner_text("#cmp-style"))
         self.assertEqual(page.locator("#cmp-style .twin").count(), 0)
         self.assertTrue(page.is_visible(".notice.warn"))
         page = self.open("Few,Slow")

@@ -110,7 +110,7 @@ class ChessComPageTests(unittest.TestCase):
         self.assertIn("Chess.com", page.inner_text("body"))
         self.chesscom.status = 429
         self.search(page, "gamma")
-        page.wait_for_function("document.body.innerText.includes('Chess.com asked for a pause')", timeout=WAIT)
+        page.wait_for_function("document.body.innerText.includes('Chess.com asked us to slow down')", timeout=WAIT)
         self.assertEqual(page.errors, [])
 
     def test_russian_phone_screen(self):

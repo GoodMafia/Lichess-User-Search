@@ -59,6 +59,7 @@ class DictionaryTests(unittest.TestCase):
         for key, value in self.ru.items():
             text = " ".join(value.values()) if isinstance(value, dict) else value
             text = re.sub(r"\{\w+\}", "", text)
+            text = re.sub(r"\b[a-h][1-8]\b", "", text)  # square names are chess notation, not English
             self.assertFalse(set(re.findall(r"[A-Za-z]+", text)) - allowed, key)
         for key, value in self.en.items():
             self.assertNotRegex(json.dumps(value, ensure_ascii=False), "[А-Яа-яЁё]", key)

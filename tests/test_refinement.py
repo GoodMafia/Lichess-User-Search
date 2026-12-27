@@ -227,7 +227,7 @@ class SectionTests(unittest.TestCase):
         page.fill("#username", "gamma")
         page.click("#search-button")
         # The pause the site asked for is kept, said once, and ends without another click.
-        self.assertIn("asked for a pause", page.inner_text(".load-head"))
+        self.assertIn("asked us to slow down", page.inner_text(".load-head"))
         page.wait_for_selector(".ready", timeout=90_000)
         self.assertEqual(page.errors, [])
 

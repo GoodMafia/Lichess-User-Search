@@ -2,12 +2,21 @@
 
 ## [Unreleased]
 
+### Changed
+- All interface text on both sites was rewritten in Russian and English: shorter, without literal
+  translation, and neutral in findings, since the analysed account may be somebody else's.
+- Renamed: Coach is now Training; Chess Rivalry is Player comparison. Chess Lab games "Кто это
+  сыграл?", "Шахматная мультивселенная" and "Шахматный заговор" are now "Чей это ход?", "Развилки"
+  and "Цепочка побед" (Whose Move?, Crossroads, Chain of Wins).
+- New link preview pictures for both sites.
 ### Fixed
 - The section board no longer loses its dark square after returning from Chess Lab.
 - Openings: the London System and other named setups are no longer counted as "Queen's Pawn Game".
 - A London reached through an early c3, which Lichess leaves unnamed, is now recognised from the moves.
 - Chess DNA says why a time control has too few games and can load that control alone.
 - Chess Lab's start page says "pick a game" instead of "pick a door".
+- A long player type no longer runs over the piece on the Overview card.
+- In Russian, an opening variation without its own name is shown by the opening, not in English.
 
 ### Added
 - The opening view of the games field shows the first moves under each name.

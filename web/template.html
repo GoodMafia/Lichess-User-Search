@@ -22,7 +22,7 @@
     <script>(function(){var lab=location.hostname.indexOf("lab.")===0||/[?&]lab(=|&|$)/.test(location.search),url=lab?"https://lab.chesspixels.com/":"https://chesspixels.com/",title='ChessPixels: Lichess and Chess.com game analysis',text='Free analysis of your Lichess and Chess.com games: playing style, openings, rating, weak spots and opponent preparation.';
       function tag(name,attrs){var n=document.head.appendChild(document.createElement(name));for(var k in attrs)n.setAttribute(k,attrs[k]);return n}
       function set(p,v){document.querySelector('meta[property="'+p+'"]').content=v}
-      if(lab){title='Chess Lab: games built from real chess games | ChessPixels';text='Eight chess mini-games built from real Lichess and Chess.com games: guess the player, explore move trees and face a style imitation.';document.title=title;document.querySelector('meta[name="description"]').content=text;set("og:title",title);set("og:description",text);set("og:image","https://chesspixels.com/img/og-lab.png")}
+      if(lab){title='Chess Lab: games built from real chess games | ChessPixels';text='Eight chess mini-games built from real Lichess and Chess.com games. Guess whose move it was, find your own game and follow opening crossroads.';document.title=title;document.querySelector('meta[name="description"]').content=text;set("og:title",title);set("og:description",text);set("og:image","https://chesspixels.com/img/og-lab.png")}
       tag("link",{rel:"canonical",href:url});tag("meta",{property:"og:url",content:url});
       tag("script",{type:"application/ld+json"}).textContent=JSON.stringify({"@context":"https://schema.org","@type":"WebApplication",name:lab?"Chess Lab":"ChessPixels",url:url,description:text,applicationCategory:lab?"GameApplication":"UtilitiesApplication",operatingSystem:"Any",inLanguage:["en","ru"],offers:{"@type":"Offer",price:"0",priceCurrency:"USD"}})})()</script>
     <style>/*STYLES*/</style>
@@ -43,7 +43,7 @@
         <div class="mode-box" id="mode-box" hidden>
           <button type="button" class="mode-menu" id="mode-menu" aria-expanded="false" aria-controls="mode-switch"><span></span></button>
           <div class="mode-switch" id="mode-switch" role="group" aria-label="Level of detail" data-i18n-aria="mode.label">
-            <button type="button" data-mode="simple" aria-pressed="true" data-i18n="mode.simple">Summary</button>
+            <button type="button" data-mode="simple" aria-pressed="true" data-i18n="mode.simple">Simple</button>
             <button type="button" data-mode="advanced" aria-pressed="false" data-i18n="mode.advanced">Detailed</button>
           </div>
         </div>
@@ -73,7 +73,7 @@
     <main class="shell">
       <h1 class="sr-only" data-i18n="app.h1">Chess game analytics for Lichess and Chess.com</h1>
       <section class="search-panel is-home" aria-label="Choose a player" data-i18n-aria="search.region">
-        <div class="welcome"><h2 data-i18n="welcome.title">Understand your chess in a minute</h2><p data-i18n="welcome.text">Your style, openings and habits from your Lichess or Chess.com games.</p></div>
+        <div class="welcome"><h2 data-i18n="welcome.title">Which piece are you?</h2><p data-i18n="welcome.text">Every game becomes a square. Together they form your piece and show style, openings and habits.</p></div>
         <form id="search-form" class="search-form">
           <div class="platform-switch" role="group" aria-label="Where you play" data-i18n-aria="platform.label">
             <button type="button" data-platform="lichess" aria-pressed="true">Lichess</button>
@@ -114,7 +114,7 @@
               <option value="5000" data-i18n="search.games" data-count="5000">5000 games</option>
             </select></label
           ></div>
-  <p class="search-hint" id="cache-note" hidden><span data-i18n="cache.note">Loaded games are saved in this browser, so the next visit downloads only new ones.</span> <button type="button" class="text-button" id="clear-cache" data-i18n="cache.clear">Clear saved games</button> <span id="cache-status" role="status"></span></p></div>
+  <p class="search-hint" id="cache-note" hidden><span data-i18n="cache.note">Games are saved in this browser, so next time only new ones download.</span> <button type="button" class="text-button" id="clear-cache" data-i18n="cache.clear">Clear saved games</button> <span id="cache-status" role="status"></span></p></div>
   </details>
         </form>
         <p class="goal-hint" id="goal-hint" role="status"></p>
@@ -122,10 +122,7 @@
         <form id="import-form" class="import-form" hidden>
           <div>
             <strong data-i18n="import.title">Import your games</strong>
-            <p data-i18n="import.help">
-              Enter the username in the search field and choose a PGN or NDJSON file up to 32 MiB.
-              All time controls in the file are kept.
-            </p>
+            <p data-i18n="import.help">Type the username in the search field, then choose a PGN or NDJSON file (up to 32 MiB). Every time control in the file is kept.</p>
           </div>
           <label class="file-label"
             ><span id="file-name">Choose file</span
@@ -135,7 +132,7 @@
               accept=".pgn,.ndjson,.json,.jsonl,application/x-ndjson,text/plain,application/json" /></label
           ><button class="secondary" type="submit" data-i18n="import.open">Open file</button>
         </form>
-        <div class="goals" role="group" aria-label="What do you want to find out?" data-i18n-aria="goal.title"><button type="button" class="goal" data-goal="dna" aria-pressed="false"><span><strong data-i18n="goal.dna">My playing style</strong><small data-i18n="goal.dna.sub">Five traits of your play and your archetype</small></span></button><button type="button" class="goal" data-goal="openings" aria-pressed="false"><span><strong data-i18n="goal.openings">My openings</strong><small data-i18n="goal.openings.sub">What scores for you as White and Black</small></span></button><button type="button" class="goal" data-goal="compare" aria-pressed="false"><span><strong data-i18n="goal.compare">Me against a friend</strong><small data-i18n="goal.compare.sub">Ratings, style and your games against each other</small></span></button><button type="button" class="goal" id="open-scout"><span><strong data-i18n="goal.scout">Prepare for an opponent</strong><small data-i18n="goal.scout.sub">What your opponent tends to open with</small></span></button></div>
+        <div class="goals" role="group" aria-label="What would you like to see?" data-i18n-aria="goal.title"><button type="button" class="goal" data-goal="dna" aria-pressed="false"><span><strong data-i18n="goal.dna">Playing style</strong><small data-i18n="goal.dna.sub">Five traits and a player type</small></span></button><button type="button" class="goal" data-goal="openings" aria-pressed="false"><span><strong data-i18n="goal.openings">Openings</strong><small data-i18n="goal.openings.sub">What scores as White and as Black</small></span></button><button type="button" class="goal" data-goal="compare" aria-pressed="false"><span><strong data-i18n="goal.compare">Compare with a friend</strong><small data-i18n="goal.compare.sub">Ratings, style and head-to-head games</small></span></button><button type="button" class="goal" id="open-scout"><span><strong data-i18n="goal.scout">Prepare for an opponent</strong><small data-i18n="goal.scout.sub">How your opponent usually opens</small></span></button></div>
         <div class="hero-board"><p class="demo-who" id="demo-who"></p><div id="demo"></div><p class="try"><button type="button" class="secondary" id="try-example"></button></p></div>
         
       </section>
@@ -143,7 +140,7 @@
         <div id="stage-head"></div>
         <header class="section-head" id="section-head"></header>
         <div class="field" id="field" hidden>
-          <div class="field-head"><div id="field-title"></div><div class="field-views" id="field-views" role="group" aria-label="Lay the games out by" data-i18n-aria="field.views"></div></div>
+          <div class="field-head"><div id="field-title"></div><div class="field-views" id="field-views" role="group" aria-label="Group games by" data-i18n-aria="field.views"></div></div>
           <div id="field-body"></div>
         </div>
       </section>

@@ -41,15 +41,15 @@ assumption, but the sample was too small to show that losses caused it.
 | **Results** | Results by time control, next-game outcome forecast and model comparison |
 | **Openings** | Top openings by color, W/D/L, score against expectation, a cautious weakness detector ([rules](docs/ANALYTICS_V1_1.md)), and an opening tree with a board that flags branches scoring clearly lower than your other games of that color |
 | **Time & Tilt** | Results after 1, 2 and 3+ losses, playing sessions, clock use by move number and exact time control, breaks, hours and saved games ([rules](docs/ANALYTICS_V1_1.md)) |
-| **Coach** | Up to three training priorities from your own findings and a seven-day plan, saved plans with a before and after comparison, export and import. Everything stays in this browser |
-| **Compare** | Chess Rivalry: two players in their shared time control over the same number of games, with ratings, styles, repertoires, common opening lines and every game Lichess lists between them |
+| **Training** | Up to three training priorities from your own findings and a seven-day plan, saved plans with a before and after comparison, export and import. Everything stays in this browser |
+| **Compare** | Player comparison: two players in their shared time control over the same number of games, with ratings, styles, repertoires, common opening lines and every game Lichess lists between them |
 | **Opponent** | Opponent Blueprint: what they usually play with each color and one line to prepare with a board and example games; in Detailed also the repertoire, older against newer games, and a downloadable report |
 | **Matchup Predictor** | Part of Compare: Elo expected score, win/draw/loss when a draw rate can be measured, matches of 1, 3, 5 or 10 games ([model](docs/MATCHUP_PREDICTOR.md)) |
 | **Wrapped** | Monthly, yearly or loaded-history recap as six cards, each downloaded or copied exactly as shown |
 
 - **Lichess and Chess.com**: pick the site before searching; the page shows where the games came from, and two players from different sites can be compared (their ratings are not compared).
 - **Chess Identity**: a card with a player's archetype, three traits, favorite openings, one fact and the sample behind it, in four layouts. **Identity VS** puts two players on one card. Both download as PNG and copy to the clipboard where the browser allows it.
-- PNG share cards for Chess DNA, Chess Rivalry and Wrapped.
+- PNG share cards for Chess DNA, player comparison and Wrapped.
 - English (default) and Russian interface; switching does not download games again.
 - Player search, or import of a PGN/NDJSON file.
 - UltraBullet is a separate time control everywhere.
@@ -175,7 +175,7 @@ After updating the files, restart the server: the page reports an error if an ol
 2. Move between the sections on the nine-square board; they all use the same download. Choose **Detailed** under the board for all numbers.
 3. In **Compare**, enter a second username to see both players and the matchup estimate.
 4. Pick a card layout in Chess DNA or Compare and press the PNG button; Wrapped cards download as shown.
-5. In **Coach**, save a plan, play, load the games again and see the comparison. **Export progress** keeps a copy outside the browser.
+5. In **Training**, save a plan, play, load the games again and see the comparison. **Export progress** keeps a copy outside the browser.
 
 **Through the API** (server on port 8000)
 
@@ -221,7 +221,7 @@ After editing `web/`, `dist/script/`, `dist/style/` or `dist/engine/`, rebuild t
 - Only rated standard games are analyzed.
 - Chess.com publishes less than Lichess: no computer analysis per move, no UltraBullet or Classical, and ratings after each game rather than before it, so the rating change of the oldest loaded game is unknown. Its Blitz and Rapid boundaries differ from Lichess's.
 - Chess.com is read one month at a time, at most 60 months back. Games between two players are found only among loaded games.
-- Saved Coach plans live in one browser; clearing site data removes them unless they were exported.
+- Saved training plans live in one browser; clearing site data removes them unless they were exported.
 - A comparison of two periods shows a difference, not its cause.
 - "All loaded history" means the latest 100–5,000 games; the page marks partial coverage.
 - Lichess throttles exports, so loading 5,000 games takes several minutes.
