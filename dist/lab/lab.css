@@ -131,6 +131,7 @@ details.lab-cast>.lab-cast-body{padding:0 var(--s4) var(--s4)}
 
 /* Boards */
 .lab-board{display:block;width:100%;height:auto;aspect-ratio:1;shape-rendering:crispEdges}
+.lab-board .coords{fill:var(--lab-text);font:700 4.5px system-ui,sans-serif;text-anchor:middle;shape-rendering:auto}
 .lab-board .light{fill:var(--lab-sq-a)}
 .lab-board .dark{fill:var(--lab-sq-b)}
 .lab-board .mark{fill:#ffe14d;opacity:.75}

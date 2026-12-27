@@ -230,12 +230,12 @@ function labBindCast() {
 
 // ---- Boards: pixel pieces on squares ------------------------------------------
 const LAB_PIECES = {
-  p: '.......... .......... ....##.... ...####... ...####... ....##.... ...####... ...####... ..######.. .########.',
-  n: '....#..... ...###.... ..#####... .##.####.. .#######.. .##..###.. ....####.. ...####... ..######.. .########.',
-  b: '....##.... ...####... ..###.##.. ..##.###.. ..######.. ...####... ....##.... ...####... ..######.. .########.',
-  r: '.......... .##.##.##. .########. ..######.. ...####... ...####... ...####... ..######.. .########. .########.',
-  q: '.#..##..#. .#.####.#. .########. ..######.. ..######.. ...####... ...####... ..######.. .########. .########.',
-  k: '....##.... ..######.. ....##.... .###..###. .########. ..######.. ...####... ..######.. .########. .########.',
+  p: '.......... .......... .......... ....##.... ...####... ....##.... ....##.... ...####... ..######.. ..######..',
+  n: '...#.#.... ...####... ..######.. .###.####. #########. ###..####. ....#####. ...#####.. ..######.. .########.',
+  b: '....##.... ...###.... ...###.#.. ..###.##.. ..##.###.. ..######.. ...####... ....##.... ..######.. .########.',
+  r: '.......... .##.##.##. .##.##.##. .########. ..######.. ..######.. ..######.. ..######.. .########. .########.',
+  q: '#...##...# ##..##..## .#..##..#. .##.##.##. .########. ..######.. ...####... ...####... ..######.. .########.',
+  k: '....##.... ..######.. ....##.... ....##.... .###..###. ########## .########. ..######.. ..######.. .########.',
 };
 // Each row as runs, so that a piece is a short path.
 const labRuns = (bitmap) => bitmap.split(' ').flatMap((row, y) => [...row.matchAll(/#+/g)].map((m) => [m.index, y, m[0].length]));
@@ -269,7 +269,11 @@ function boardSVG(placement, { flip = false, last = null, label = '', hidden = f
   const rings = spots
     .map(([square, kind]) => `<rect class="spot ${kind || ''}" x="${xy(labAt(square))[0] + 0.75}" y="${xy(labAt(square))[1] + 0.75}" width="10.5" height="10.5"/>`)
     .join('');
-  return `<svg class="lab-board" viewBox="0 0 96 96" ${hidden ? 'aria-hidden="true"' : `role="img" aria-label="${esc(label || t('lab.board'))}"`}><rect class="light" width="96" height="96"/><path class="dark" d="${squares}"/>${marks}${pieces}${rings}</svg>`;
+  // Files and ranks in a margin, so that a move like Nc6 can be found on the board.
+  const coords = hidden
+    ? ''
+    : `<g class="coords" aria-hidden="true">${[...Array(8).keys()].map((i) => `<text x="${i * 12 + 6}" y="101">${'abcdefgh'[flip ? 7 - i : i]}</text><text x="-3" y="${i * 12 + 8}">${flip ? i + 1 : 8 - i}</text>`).join('')}</g>`;
+  return `<svg class="lab-board" viewBox="${hidden ? '0 0 96 96' : '-6 0 102 102'}" ${hidden ? 'aria-hidden="true"' : `role="img" aria-label="${esc(label || t('lab.board'))}"`}><rect class="light" width="96" height="96"/><path class="dark" d="${squares}"/>${marks}${pieces}${rings}${coords}</svg>`;
 }
 const labStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // The piece that moved slides from where it stood.
