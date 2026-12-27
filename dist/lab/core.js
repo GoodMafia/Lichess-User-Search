@@ -703,6 +703,7 @@ function closeLab() {
   document.body.classList.remove('in-lab');
   labRoot().hidden = true;
   $('#lab-open').setAttribute('aria-pressed', 'false');
+  moveInk(); // the board is visible again and can be measured
   syncAddress();
 }
 const labRoom = {};

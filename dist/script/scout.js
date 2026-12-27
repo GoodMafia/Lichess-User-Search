@@ -143,7 +143,7 @@ function blueprintHTML(d) {
 }
 
 // A short text report: the same three conclusions and the repertoire, with full links.
-function scoutReport(d, dataset) {
+function scoutReport(d, dataset, found) {
   const links = (ids, color) => (ids || []).map((id) => `  - ${gameUrl(id, color)}`);
   const out = [`# ${t('scout.reportTitle', { name: dataset.username })}`, '',
     `${siteName(dataset.platform)} · ${gameCount(d.n)} · ${date(d.from)} – ${date(d.to)}`, ''];
@@ -159,6 +159,10 @@ function scoutReport(d, dataset) {
     for (const o of d.openings[color].rows)
       out.push(`- ${openingName(o.name)} — ${pct(o.share)}. ${t('scout.openingFacts', { n: num(o.n), score: pct(o.score) })}`);
     out.push('');
+  }
+  if (found?.source) {
+    const facts = mistakeFacts(found);
+    out.push(`## ${t('scout.mistakes.title')}`, facts.head, facts.pieces, ...facts.causes.map((c) => `- ${c.text} ${c.tip}`), '', facts.method, '');
   }
   out.push(t('scout.caution'), '', `ChessPixels — ${CARD_SITE}`, '');
   return out.join('\n');
@@ -176,6 +180,47 @@ function shiftTable(d) {
     })
     .join('');
   return blocks ? `<article class="card gap"><h3>${t('scout.shift')}</h3>${blocks}<p class="table-note">${t('scout.shiftNote')}</p></article>` : '';
+}
+
+// Where the opponent goes wrong. Counted by its own report, so the rest of the page does not wait.
+const mistakeLinks = (rows) =>
+  rows.length
+    ? `<span class="scout-links">${rows.map((x, i) => `<a href="${gameUrl(x.id, x.color)}${x.id.length > 8 ? '' : '#' + x.ply}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t('scout.example', { n: i + 1 }))}">${i + 1}↗</a>`).join('')}</span>`
+    : '';
+
+// The sentences behind the card, shared by the page and the downloaded report.
+function mistakeFacts(d) {
+  const measured = d.phases.filter((p) => p.moves >= 50);
+  const worst = measured.reduce((a, b) => (!a || b.rate > a.rate ? b : a), null);
+  return {
+    head: worst ? t('scout.mistakes.head.' + worst.key, { rate: num(worst.rate) }) : '',
+    pieces: d.pieces.length ? t('scout.mistakes.pieces', { list: d.pieces.slice(0, 3).map((p) => `${t('scout.mistakes.piece.' + p.key)} ${pct(p.share)}`).join(', ') }) : '',
+    causes: d.causes.slice(0, 2).map((c) => ({
+      text: t('scout.mistakes.cause.' + c.key, { in: num(c.in.rate), out: num(c.out.rate), moves: num(c.in.moves) }),
+      tip: t('scout.mistakes.tip.' + c.key),
+      ids: c.ids,
+    })),
+    method: t('scout.mistakes.method.' + d.source, { games: num(d.source === 'engine' ? d.analysed : d.games), errors: num(d.errors), moves: num(d.moves) }),
+  };
+}
+
+function mistakesHTML(d) {
+  if (!d.board) return `<p class="muted">${t('common.noData')}</p>`;
+  if (!d.source) return `<p class="muted">${esc(t('scout.mistakes.few', { n: num(d.errors), min: d.minErrors, games: num(d.games) }))}</p>`;
+  const facts = mistakeFacts(d);
+  const top = Math.max(...d.phases.map((p) => p.rate || 0)) || 1;
+  const bar = (label, width, value, ids) =>
+    `<div class="mini-row"><span class="label">${esc(label)}</span><span class="bar"><i style="width:${width}%"></i></span><strong>${esc(value)}</strong>${mistakeLinks(ids)}</div>`;
+  const phases = d.phases.map((p) => bar(t('scout.mistakes.phase.' + p.key), ((p.rate || 0) / top) * 100, p.moves >= 50 ? num(p.rate) : '—', p.ids)).join('');
+  const types = d.types.map((x) => bar(t('scout.mistakes.type.' + x.key), x.share * 100, pct(x.share), x.ids)).join('');
+  const causes = facts.causes.length
+    ? facts.causes.map((c) => `<p>${esc(c.text)} ${mistakeLinks(c.ids)}<br><strong>${esc(c.tip)}</strong></p>`).join('')
+    : `<p>${esc(t('scout.mistakes.noCause'))}</p>`;
+  return `${facts.head ? `<p class="answer-head">${esc(facts.head)}</p>` : ''}
+    <h4>${t('scout.mistakes.per100')}</h4><div class="mini-list">${phases}</div>
+    <h4>${t('scout.mistakes.what')}</h4><div class="mini-list">${types}</div>${facts.pieces ? `<p>${esc(facts.pieces)}</p>` : ''}
+    <h4>${t('scout.mistakes.why')}</h4>${causes}
+    <p class="table-note">${esc(facts.method)}</p>`;
 }
 
 function drawScout(slot, job) {
@@ -218,6 +263,7 @@ function drawScout(slot, job) {
       <p>${main ? esc(t('profile.rating', { speed: speedName(main) })) + ': <strong>' + num(rating) + '</strong> · ' : ''}${gameCount(d.n)} · ${date(d.from)} – ${date(d.to)}</p><p class="scout-type" id="scout-type"></p></div><div id="scout-piece"></div></article>
     ${d.n < SCOUT_MIN ? `<p class="notice warn">${t('scout.small', { n: d.n })}</p>` : ''}
     <h2 class="block-title">${t('scout.before')}</h2>${blueprintHTML(d)}<p class="table-note">${esc(t('scout.caution') + speedNote)}</p>
+    <h2 class="block-title">${t('scout.mistakes.title')}</h2><article class="card" id="scout-mistakes"><p class="muted"><span class="spinner"></span> ${t('common.calculating')}</p></article>
     ${isSimple() ? `${linkBox('', '', save + goButton('scout:advanced', 'simple.allNumbers'), t('scout.share'))}` : `<div class="stat-row gap">${colorStat('white')}${colorStat('black')}${stat(t('scout.last', { n: d.last.n }), pct(d.last.score), `${d.last.wins} / ${d.last.draws} / ${d.last.losses}`)}</div>
     <div class="below-grid">${openings('white')}${openings('black')}</div>
     ${second ? `<article class="card gap bp-second"><h3>${t('scout.lineOther', { color: t('color.' + other) })}</h3><p class="bp-line">${esc(lineText(second.moves))}</p>${lineBoard(second)}<p>${esc(t('scout.bp.line.' + other, { n: num(second.n), of: num(second.of), share: pct(second.share), score: pct(second.score) }))} ${exampleLinks(second.ids, other)}</p></article>` : ''}
@@ -227,9 +273,17 @@ function drawScout(slot, job) {
     <article class="card gap"><h3>${t('scout.style')}</h3><div id="scout-style"><p class="muted"><span class="spinner"></span> ${t('common.calculating')}</p></div></article>
     <p class="table-note">${t('simple.scoring')}</p>
     ${linkBox(t('scout.share'), t('scout.shareNote'), save)}`}`;
+  let found = null; // also goes into the downloaded report once counted
+  const errorsBox = $('#scout-mistakes');
+  report('mistakes', dataset, { window: scoutState.window, speed: job.speed || null })
+    .then((result) => {
+      found = result;
+      if (errorsBox.isConnected) errorsBox.innerHTML = mistakesHTML(result);
+    })
+    .catch((error) => errorsBox.isConnected && (errorsBox.textContent = errorText(error)));
   slot.querySelector('[data-report]').onclick = () => {
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([scoutReport(d, dataset)], { type: 'text/markdown;charset=utf-8' }));
+    link.href = URL.createObjectURL(new Blob([scoutReport(d, dataset, found)], { type: 'text/markdown;charset=utf-8' }));
     link.download = `scout-${dataset.username}.md`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 10_000);

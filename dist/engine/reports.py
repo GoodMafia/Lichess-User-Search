@@ -4,6 +4,7 @@ from .analytics import analyze
 from .coach import coach
 from .compare import compare
 from .dna import chess_dna, dna_evolution
+from .mistakes import mistakes
 from .rivalry import MAX_MEETINGS, meetings
 from .scout import scout
 from .tree import opening_tree
@@ -39,6 +40,8 @@ def build_report(kind, games, username, options=None, other=None):
         return dna_evolution(games, username, speed)
     if kind == "scout":
         return scout(games, username, speed, _window(options.get("window")))
+    if kind == "mistakes":
+        return mistakes(games, username, speed, _window(options.get("window")))
     if kind == "wrapped":
         requested = options.get("requested")
         return wrapped(

@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Fixed
+- The section board no longer loses its dark square after returning from Chess Lab.
+
+### Added
+- Opponent: "Where they go wrong" — mistakes by game phase, what gets taken, and a likely reason
+  (low clock, haste or phase) when the difference is clear. Uses Lichess computer analysis when at
+  least 10 games have it, and otherwise counts lost material from the moves. Also in the downloaded report.
+
 ## [3.0.1] - 2026-12-27
 
 - Pictures and links made on a local copy now lead to chesspixels.com instead of the old GitHub Pages address.

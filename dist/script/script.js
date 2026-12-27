@@ -168,7 +168,8 @@ const nav = { side: $('#side'), list: $('#tabs'), toggle: $('#nav-toggle'), lang
 function moveInk() {
   const ink = nav.list.querySelector('.tab-ink'),
     on = nav.list.querySelector('[aria-selected=true]');
-  if (!ink) return;
+  // A board that is not laid out (behind Chess Lab) measures as zero: keep the square where it was.
+  if (!ink || (on && !on.offsetWidth)) return;
   ink.hidden = !on;
   if (on) ink.style.transform = `translate(${on.offsetLeft}px,${on.offsetTop}px)`;
 }
