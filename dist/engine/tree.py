@@ -88,7 +88,12 @@ class _Color:
                 "drop": drop, "low": drop - 1.96 * error, "high": min(0.0, drop + 1.96 * error), "rated": n}
 
     def _name(self, keys):
-        for pick in (lambda g: g.opening, opening_family):
+        def full(game):
+            # Where the moves say more than the name (a London that Lichess did not name), use that.
+            family = opening_family(game)
+            return game.opening if family and family in game.opening else family
+
+        for pick in (full, opening_family):
             names = Counter(filter(None, (pick(self.lines[k][0]) for k in keys)))
             if names:
                 name, count = names.most_common(1)[0]

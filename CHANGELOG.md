@@ -5,6 +5,8 @@
 ### Fixed
 - The section board no longer loses its dark square after returning from Chess Lab.
 - Openings: the London System and other named setups are no longer counted as "Queen's Pawn Game".
+- A London reached through an early c3, which Lichess leaves unnamed, is now recognised from the moves.
+- Chess DNA says why a time control has too few games and can load that control alone.
 - Chess Lab's start page says "pick a game" instead of "pick a door".
 
 ### Added

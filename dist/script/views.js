@@ -295,8 +295,12 @@ function drawDna(d) {
   const title = a ? t(`archetype.${a.key}`) : t('dna.noArchetype');
   paintStage({ games: d.enough ? stageGames(d) || [] : [], metrics: d.metrics, title, text: about, note: t('field.pieceNote', { n: d.n }) });
   let body;
-  if (!d.enough)
-    body = `<div class="card empty"><strong>${t('dna.tooFewTitle')}</strong>${t('dna.tooFew', { min: d.minGames, n: d.n })}</div>`;
+  if (!d.enough) {
+    // A time control can be short of games only because the last N of all controls were loaded.
+    const speed = viewState.dnaSpeed,
+      wider = speed && state.dataset.origin !== 'file' && $('#speed').value === 'all' && [...$('#speed').options].some((o) => o.value === speed);
+    body = `<div class="card empty"><strong>${t('dna.tooFewTitle')}</strong>${t('dna.tooFew', { min: d.minGames, n: d.n })}${wider ? `<p>${esc(t('dna.onlyLoaded', { total: num(stageGames()?.length), speed: speedName(speed), n: num(d.n) }))}</p><button type="button" class="secondary" id="dna-load-speed">${esc(t('dna.loadSpeed', { speed: speedName(speed).toLocaleLowerCase(locale()) }))}</button>` : ''}</div>`;
+  }
   else {
     const prefs = ['white', 'black']
       .flatMap((c) => d.openings[c].map((o) => [`${t('color.' + c)} · ${openingName(o.name)}`, o]));
@@ -348,6 +352,11 @@ function drawDna(d) {
       $('#rival')?.focus();
     };
   }
+  $('#dna-load-speed')?.addEventListener('click', () => {
+    $('#speed').value = viewState.dnaSpeed;
+    state.nextTab = 'dna';
+    $('#search-form').requestSubmit();
+  });
   $('#dna-window').onchange = (e) => {
     viewState.dnaWindow = Number(e.target.value);
     dnaView();

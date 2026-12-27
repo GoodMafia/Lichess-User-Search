@@ -486,7 +486,7 @@ function paintStage(piece = null) {
   stage.field.set(
     piece
       ? { games, metrics: piece.metrics, label: t('field.pieceLabel', { name: piece.title }), note: piece.note }
-      : { games, groups: FIELD_GROUPS[view](games), wordy: view !== 'hour', label: t('field.label', { view: t('field.title.' + view) }), note: t(games[0].byRating ? 'field.note' : view === 'hour' ? 'field.noteHour' : view === 'weekday' ? 'field.noteDay' : 'field.noteBlocks') },
+      : { games, groups: FIELD_GROUPS[view](games), wordy: view !== 'hour', label: t('field.label', { view: t('field.title.' + view) }), note: t(games[0].byRating ? 'field.note' : view === 'opening' ? 'field.noteOpening' : view === 'hour' ? 'field.noteHour' : view === 'weekday' ? 'field.noteDay' : 'field.noteBlocks') },
     !quiet,
   );
 }

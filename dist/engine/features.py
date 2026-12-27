@@ -116,8 +116,26 @@ def family_of(name):
     return family or name
 
 
+def _london_setup(game):
+    """d4 and an early Bf4 by White, without c4 or Nc3 first. Reached through an early c3,
+    Lichess still calls it only "Queen's Pawn Game", so the moves have to say it."""
+    moves = game.raw.get("moves")
+    if not isinstance(moves, str):
+        return False
+    white = [m.rstrip("+#!?") for m in moves.split(None, 8)[:8:2]]
+    if "d4" not in white or "Bf4" not in white:
+        return False
+    before = white[:white.index("Bf4")]
+    return "c4" not in before and "Nc3" not in before
+
+
 def opening_family(game):
-    return family_of(game.opening) if game.opening else None
+    if not game.opening:
+        return None
+    family = family_of(game.opening)
+    if family in UMBRELLA_OPENINGS and _london_setup(game):
+        return "London System"
+    return family
 
 
 def clock_initial(game):
