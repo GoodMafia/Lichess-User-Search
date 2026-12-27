@@ -99,10 +99,25 @@ def move_features(game, endgames=True):
     }
 
 
+# Names that only say which pawn or piece moved first. Under them a named setup,
+# such as the London System, is the opening that the player actually chose.
+UMBRELLA_OPENINGS = ("Queen's Pawn Game", "King's Pawn Game", "Indian Defense")
+
+
+def family_of(name):
+    """"Sicilian Defense: Najdorf" → "Sicilian Defense";
+    "Queen's Pawn Game: Accelerated London System" → "London System"."""
+    head, _, rest = name.partition(":")
+    family = head.split(",", 1)[0].strip()
+    if family in UMBRELLA_OPENINGS:
+        line = rest.split(",", 1)[0].strip().removeprefix("Accelerated ")
+        if line.endswith((" System", " Attack")):
+            return line
+    return family or name
+
+
 def opening_family(game):
-    if not game.opening:
-        return None
-    return game.opening.split(":", 1)[0].split(",", 1)[0].strip() or game.opening
+    return family_of(game.opening) if game.opening else None
 
 
 def clock_initial(game):

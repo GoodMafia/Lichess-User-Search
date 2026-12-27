@@ -85,6 +85,25 @@ def _rating_history(games):
 ENDINGS = {"mate": "mate", "resign": "resign", "outoftime": "time", "timeout": "time"}
 
 
+MAX_LINE = 6  # half-moves
+
+
+def _common_line(games):
+    """The first moves that most games of one opening share."""
+    line = []
+    while len(line) < MAX_LINE:
+        following = Counter(g[len(line)] for g in games if len(g) > len(line))
+        if not following:
+            break
+        move, count = following.most_common(1)[0]
+        # The first move is always named; later ones only while most games agree.
+        if line and count * 2 <= len(games):
+            break
+        line.append(move)
+        games = [g for g in games if len(g) >= len(line) and g[len(line) - 1] == move]
+    return line
+
+
 def field_rows(games):
     """Every game as one short row, for the field on which each game is a square.
 
@@ -92,19 +111,25 @@ def field_rows(games):
     own rating, full moves, ending, whether the time of day is known.
     """
     names = {}
+    played = []  # for each opening, the move lists of its games
     rows = []
     for game in games:
         family = opening_family(game)
         moves = game.raw.get("moves")
-        plies = len(moves.split()) if isinstance(moves, str) else 0
+        moves = moves.split() if isinstance(moves, str) else []
+        plies = len(moves)
+        if family:
+            if names.setdefault(family, len(names)) == len(played):
+                played.append([])
+            played[names[family]].append(moves[:MAX_LINE])
         rows.append([
             game.id, game.start, RESULTS.index(game.result), COLORS.index(game.color),
-            names.setdefault(family, len(names)) if family else -1,
+            names[family] if family else -1,
             game.opponent, game.opponent_rating, game.rating, (plies + 1) // 2 or None,
             "draw" if game.result == "draw" else ENDINGS.get(game.raw.get("status"), "other"),
             int(_precise_start(game)),
         ])
-    return {"openings": list(names), "rows": rows}
+    return {"openings": list(names), "lines": [_common_line(g) for g in played], "rows": rows}
 
 
 def _precise_start(game):
@@ -217,7 +242,7 @@ def _openings(games):
     groups = {}
     for game in games:
         if game.opening:
-            family = game.opening.split(":", 1)[0].split(",", 1)[0].strip() or game.opening
+            family = opening_family(game)
             groups.setdefault((family, game.color), []).append(game)
 
     results = []

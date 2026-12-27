@@ -15,7 +15,7 @@ function fieldGames(source) {
     fieldCache.set(
       source,
       source.rows.map(([id, start, result, color, opening, opponent, opponentRating, rating, moves, ending, precise], i) => ({
-        id, key: id || `n${i}`, start, result, color, opening: source.openings[opening] || '', opponent, opponentRating, rating, moves, ending, precise,
+        id, key: id || `n${i}`, start, result, color, opening: source.openings[opening] || '', line: source.lines?.[opening], opponent, opponentRating, rating, moves, ending, precise,
       })),
     );
   return fieldCache.get(source);
@@ -65,7 +65,9 @@ const FIELD_GROUPS = {
     for (const g of games) if (g.opening) counts.set(g.opening, (counts.get(g.opening) || 0) + 1);
     const top = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([name]) => name);
     const rest = games.some((g) => !top.includes(g.opening));
-    return bucketed(games, rest ? [...top, ''] : top, (g) => (top.includes(g.opening) ? g.opening : ''), (k) => (k ? openingName(k) : t('field.others')));
+    const groups = bucketed(games, rest ? [...top, ''] : top, (g) => (top.includes(g.opening) ? g.opening : ''), (k) => (k ? openingName(k) : t('field.others')));
+    // Under a name, the moves that it stands for.
+    return groups.map((g) => ({ ...g, moves: g.key && g.games[0]?.line?.length ? moveText(g.games[0].line) : '' }));
   },
   moves: (games) =>
     bucketed(games, ['20', '30', '40', '60', '61'], (g) => (g.moves == null ? null : g.moves <= 20 ? '20' : g.moves <= 30 ? '30' : g.moves <= 40 ? '40' : g.moves <= 60 ? '60' : '61'), (k) => t('field.moves.' + k)),
@@ -266,7 +268,7 @@ function createField(host) {
     labels.innerHTML = groups
       .map((g, i) => {
         const score = scoreOf(g.games);
-        return `<div class="field-label${few(g.games)}" style="left:${g.x}px;width:${Math.max(wide[i], least)}px" title="${spoken(g, score)}"><b>${esc(g.label)}</b><span>${num(g.games.length)}${score ? ` · ${score}` : ''}</span></div>`;
+        return `<div class="field-label${few(g.games)}" style="left:${g.x}px;width:${Math.max(wide[i], least)}px" title="${spoken(g, score)}"><b>${esc(g.label)}</b><span>${num(g.games.length)}${score ? ` · ${score}` : ''}</span>${g.moves ? `<small>${esc(g.moves)}</small>` : ''}</div>`;
       })
       .join('');
     return place;
@@ -293,7 +295,7 @@ function createField(host) {
   // On a phone names do not fit under blocks: each group is a band of its own.
   function bands(groups) {
     const place = new Map(),
-      head = 28, foot = 18;
+      head = groups.some((g) => g.moves) ? 48 : 28, foot = 18;
     let pitch = 15, per = 1, rows = [];
     do {
       pitch -= 0.25;
@@ -312,7 +314,7 @@ function createField(host) {
     labels.innerHTML = groups
       .map((g, i) => {
         const score = scoreOf(g.games);
-        return `<div class="field-band${few(g.games)}" style="top:${tops[i]}px"><b>${esc(g.label)}</b><span>${num(g.games.length)}${score ? ` · ${score}` : ''}</span></div>`;
+        return `<div class="field-band${few(g.games)}" style="top:${tops[i]}px"><b>${esc(g.label)}</b><span>${num(g.games.length)}${score ? ` · ${score}` : ''}</span>${g.moves ? `<small>${esc(g.moves)}</small>` : ''}</div>`;
       })
       .join('');
     return place;

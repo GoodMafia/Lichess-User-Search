@@ -209,6 +209,10 @@ input[type=text],input[type=search],input[type=number],input:not([type]),select{
 .field-band{position:absolute;left:0;right:0;display:flex;align-items:center;height:24px;justify-content:space-between;gap:var(--s3);font-size:1rem;line-height:20px}
 .field-band b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
 .field-band span{flex:none;color:var(--muted);font-variant-numeric:tabular-nums}
+/* The moves of an opening, under its name. */
+.field-label small,.field-band small{display:block;color:var(--muted);font-size:0.875rem;line-height:18px;font-variant-numeric:tabular-nums}
+.field-band small{flex-basis:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.field-band:has(small){flex-wrap:wrap;align-content:center;height:42px;row-gap:0}
 .field-label.tick b{white-space:nowrap}
 .field-label.few,.field-band.few{opacity:.86}
 .field-readout{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s4);min-height:26px;margin-top:var(--s3);font-size:0.9375rem}

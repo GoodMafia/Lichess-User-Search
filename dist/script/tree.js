@@ -90,7 +90,14 @@ function treeNode(tree, color, moves) {
 // The first moves of an opening as this player reaches it: the shallowest position
 // that carries its name, followed down its biggest branch.
 function openingLine(tree, name, color) {
-  const family = (value) => (value || '').split(/[:,]/)[0].trim();
+  // The same rule as features.family_of in the engine.
+  const family = (value) => {
+    const [head, rest = ''] = (value || '').split(':');
+    const first = head.split(',')[0].trim();
+    if (!["Queen's Pawn Game", "King's Pawn Game", 'Indian Defense'].includes(first)) return first;
+    const line = rest.split(',')[0].trim().replace(/^Accelerated /, '');
+    return / (System|Attack)$/.test(line) ? line : first;
+  };
   let queue = tree.colors[color].c.map((node) => ({ node, path: [node.m] }));
   while (queue.length) {
     const found = queue.filter((q) => family(q.node.name) === name).sort((a, b) => b.node.n - a.node.n)[0];

@@ -17,7 +17,7 @@ from statistics import fmean
 from . import insights
 from .analytics import _chronological_features, _openings, _rating_history
 from .dna import _insights
-from .features import game_moves, move_features, opening_family
+from .features import family_of, game_moves, move_features, opening_family
 from .schema import select_games
 from .tree import opening_tree
 
@@ -289,7 +289,7 @@ def coach(games, username, speed=None, since=None, watch=None):
         sessions = insights._sessions(selected, contexts)
         tree = opening_tree(games, username, speed)
         findings += _leaks(tree, total)
-        covered = {(leak["name"].split(":")[0].split(",")[0].strip(), leak["color"])
+        covered = {(family_of(leak["name"]), leak["color"])
                    for leak in tree["leaks"] if leak["name"]}
         findings += _weak_openings(selected, total, covered)
         findings += _after_losses(sessions, total)
