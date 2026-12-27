@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#11175c" />
     <script>try{if(localStorage.getItem("lda-theme")==="light")document.documentElement.dataset.theme="light"}catch(e){}</script>
-    <!-- A page that opens straight into the Lab stays blank until the Lab is drawn. -->
-    <style>html.lab-boot{background:#171128}html.lab-boot[data-theme=light]{background:#faf8ff}html.lab-boot body{visibility:hidden}</style>
+    <!-- A page that opens straight into the Lab never shows analytics: a header stands in until the Lab is drawn. -->
+    <style>html.lab-boot :is(.topbar,.side,.shell){display:none!important}html.lab-boot body::before{content:"Chess Lab…";display:block;padding:20px;font:800 1.5rem system-ui,sans-serif}</style>
     <script>if(location.hostname.indexOf("lab.")===0||/[?&]lab(=|&|$)/.test(location.search)){document.documentElement.classList.add("lab-boot");setTimeout(function(){document.documentElement.classList.remove("lab-boot")},15000)}</script>
     <meta name="description" content="Interactive analysis of your Lichess and Chess.com games" />
     <title>ChessPixels</title>

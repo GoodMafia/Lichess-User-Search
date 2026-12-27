@@ -972,8 +972,9 @@ backend().then((server) => ($('#cache-note').hidden = server || !gameCache.avail
   if (!document.documentElement.dataset.theme) document.documentElement.dataset.theme = 'dark';
   const link = parseLink(location.search);
   if (link?.type === 'lab') {
-    // The example stays behind the Lab, so that leaving it shows a page.
-    await setData(SAMPLE_DATA, ++state.request);
+    // The example stays behind the Lab, so that leaving it shows a page. Not on
+    // the Lab's own domain: leaving it goes to another address.
+    if (!location.hostname.startsWith('lab.')) await setData(SAMPLE_DATA, ++state.request);
     return showLab(link.params);
   }
   if (link?.type === 'tool') {

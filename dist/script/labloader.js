@@ -12,9 +12,12 @@ function loadLab() {
         };
         document.head.append(node);
       });
-    await add('link', { rel: 'stylesheet', href: `lab/lab.css?v=${LAB_ID}` });
-    // In order: each file uses what the one before it declared.
-    for (const file of LAB_FILES) await add('script', { src: `lab/${file}?v=${LAB_ID}` });
+    // All requested at once; async=false still runs the scripts in this order,
+    // and each file uses what the one before it declared.
+    await Promise.all([
+      add('link', { rel: 'stylesheet', href: `lab/lab.css?v=${LAB_ID}` }),
+      ...LAB_FILES.map((file) => add('script', { src: `lab/${file}?v=${LAB_ID}`, async: false })),
+    ]);
   })();
   return labLoading;
 }
