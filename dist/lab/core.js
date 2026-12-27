@@ -149,13 +149,22 @@ window.labForgetCache = () => players.clear();
 function labPaintCast() {
   const list = $('#lab-cast-list');
   if (!list) return;
+  // Loading reports progress many times a second. Only the status line changes
+  // then: rebuilding the chips would restart their animations and jolt the page.
+  const shape = JSON.stringify([language, lab.cast.map((p) => [p.id, p.name, p.status, p.count >= LAB_GAMES - 10, p.max])]);
+  const loading = (p) => `${siteName(p.platform)} · ${t('lab.cast.loading')} ${p.count || ''}`;
+  if (list.dataset.shape === shape) {
+    lab.cast.forEach((p, i) => p.status === 'loading' && (list.children[i].querySelector('small').textContent = loading(p)));
+    return;
+  }
+  list.dataset.shape = shape;
   list.innerHTML = lab.cast.length
     ? lab.cast
         .map((p) => {
           const state =
             p.status === 'loading' ? `${t('lab.cast.loading')} ${p.count || ''}` : p.status === 'error' ? esc(errorText(p.error)) : p.status === 'ready' ? t('lab.cast.n', { n: p.count }) : '';
           return `<li class="lab-chip is-${p.status}"><b>${esc(p.name)}</b><small>${siteName(p.platform)}${state ? ' · ' + state : ''}</small>${
-            p.status === 'ready' && p.count >= LAB_GAMES - 10 && (p.max || LAB_GAMES) < 1000 ? `<button type="button" data-more="${esc(p.id)}">${t('lab.never.more', { n: 1000 })}</button>` : ''
+            p.status === 'ready' && p.count >= LAB_GAMES - 10 && (p.max || LAB_GAMES) < 1000 ? `<button type="button" data-more="${esc(p.id)}" title="${esc(t('lab.never.more', { n: 1000 }))}" aria-label="${esc(t('lab.never.more', { n: 1000 }))}">+1000</button>` : ''
           }${
             p.status === 'error' ? `<button type="button" data-retry="${esc(p.id)}">${t('lab.cast.retry')}</button>` : ''
           }<button type="button" class="lab-x" data-remove="${esc(p.id)}" aria-label="${esc(t('lab.cast.remove', { name: p.name }))}">×</button></li>`;
@@ -186,7 +195,7 @@ function labCastBody() {
     <form id="lab-add" class="lab-row"><select id="lab-add-site" aria-label="${esc(t('lab.cast.site'))}"><option value="lichess">Lichess</option><option value="chesscom">Chess.com</option></select>
     <input id="lab-add-name" type="text" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${esc(t('lab.cast.name'))}" aria-label="${esc(t('lab.cast.name'))}">
     <button type="submit" class="lab-go">${t('lab.cast.add')}</button></form>
-    <div class="lab-masters"><span>${t('lab.cast.masters')}:</span>${LAB_MASTERS.map(([site, name, who], i) => `<button type="button" data-master="${i}" title="${esc(siteName(site) + ' · ' + name)}">+ ${esc(who)}</button>`).join('')}</div>
+    <div class="lab-masters"><span>${t('lab.cast.masters')}</span>${LAB_MASTERS.map(([site, name, who], i) => `<button type="button" data-master="${i}" title="${esc(siteName(site) + ' · ' + name)}">${esc(who)}</button>`).join('')}</div>
     <p class="lab-note">${t('lab.cast.note')}</p><p id="lab-cast-status" role="status"></p></div>`;
 }
 function labBindCast() {
@@ -590,7 +599,7 @@ function labBar() {
 }
 function labCastSummary() {
   const list = lab.cast.map((p) => p.name).join(', ');
-  return lab.cast.length ? `${t('lab.cast')}: <b>${esc(list)}</b>` : t('lab.cast.empty');
+  return lab.cast.length ? `${t('lab.cast')}: <b>${esc(list)}</b>` : t('lab.cast');
 }
 function labRender() {
   const root = labRoot();

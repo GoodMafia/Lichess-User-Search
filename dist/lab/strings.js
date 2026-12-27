@@ -2,10 +2,10 @@
 const LAB_TEXT = {
   en: {
     'lab.title': 'Chess Lab', 'lab.lead': 'Eight games made of real games.', 'lab.back': 'Back to analytics', 'lab.files': 'Lab tools',
-    'lab.cast': 'Players in the Lab', 'lab.cast.empty': 'Nobody yet. Add yourself, then a friend or a grandmaster.',
+    'lab.cast': 'Players', 'lab.cast.empty': 'Add yourself, a friend or a grandmaster.',
     'lab.cast.name': 'Username', 'lab.cast.add': 'Add', 'lab.cast.remove': 'Remove {name}', 'lab.cast.retry': 'Retry',
     'lab.cast.loading': 'loading…', 'lab.cast.n': { one: '{n} game', other: '{n} games' }, 'lab.cast.full': 'Ten players is the limit. Remove one first.',
-    'lab.cast.masters': 'Add a grandmaster', 'lab.cast.site': 'Site', 'lab.cast.note': 'The latest 300 rated games of each. Only public usernames are remembered in this browser.',
+    'lab.cast.masters': 'Grandmasters', 'lab.cast.site': 'Site', 'lab.cast.note': '300 latest rated games each.',
     'lab.need.one': 'Add a player above to start.', 'lab.need.two': 'Add at least two players above to start.', 'lab.busy': 'Working…', 'lab.wait': 'Loading games…',
     'lab.again': 'Play again', 'lab.next': 'Next', 'lab.score': '{a} of {b}', 'lab.open': 'Open the game', 'lab.link': 'Copy link', 'lab.copied': 'Link copied', 'lab.png': 'Download PNG', 'lab.share': 'Share',
     'lab.white': 'White', 'lab.black': 'Black', 'lab.draw': 'Draw', 'lab.move': 'Move {n}', 'lab.first': 'Start', 'lab.prev': 'Back', 'lab.fwd': 'Forward', 'lab.last': 'End', 'lab.play': 'Play', 'lab.pause': 'Pause',
@@ -218,10 +218,10 @@ const LAB_TEXT = {
   },
   ru: {
     'lab.title': 'Chess Lab', 'lab.lead': 'Восемь игр из настоящих партий.', 'lab.back': 'К аналитике', 'lab.files': 'Инструменты лаборатории',
-    'lab.cast': 'Игроки в лаборатории', 'lab.cast.empty': 'Пока никого. Добавь себя, потом друга или гроссмейстера.',
+    'lab.cast': 'Игроки', 'lab.cast.empty': 'Добавь себя, друга или гроссмейстера.',
     'lab.cast.name': 'Ник', 'lab.cast.add': 'Добавить', 'lab.cast.remove': 'Убрать {name}', 'lab.cast.retry': 'Повторить',
     'lab.cast.loading': 'загрузка…', 'lab.cast.n': { one: '{n} партия', few: '{n} партии', many: '{n} партий', other: '{n} партии' }, 'lab.cast.full': 'Максимум десять игроков. Сначала убери кого-нибудь.',
-    'lab.cast.masters': 'Добавить гроссмейстера', 'lab.cast.site': 'Сайт', 'lab.cast.note': 'По 300 последних рейтинговых партий. В браузере запоминаются только публичные ники.',
+    'lab.cast.masters': 'Гроссмейстеры', 'lab.cast.site': 'Сайт', 'lab.cast.note': 'По 300 последних рейтинговых партий.',
     'lab.need.one': 'Добавь игрока выше, чтобы начать.', 'lab.need.two': 'Добавь выше хотя бы двух игроков, чтобы начать.', 'lab.busy': 'Считаю…', 'lab.wait': 'Загружаю партии…',
     'lab.again': 'Сыграть ещё', 'lab.next': 'Дальше', 'lab.score': '{a} из {b}', 'lab.open': 'Открыть партию', 'lab.link': 'Копировать ссылку', 'lab.copied': 'Ссылка скопирована', 'lab.png': 'Скачать PNG', 'lab.share': 'Поделиться',
     'lab.white': 'Белые', 'lab.black': 'Чёрные', 'lab.draw': 'Ничья', 'lab.move': 'Ход {n}', 'lab.first': 'В начало', 'lab.prev': 'Назад', 'lab.fwd': 'Вперёд', 'lab.last': 'В конец', 'lab.play': 'Играть', 'lab.pause': 'Пауза',
