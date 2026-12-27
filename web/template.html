@@ -8,13 +8,29 @@
     <!-- A page that opens straight into the Lab never shows analytics: a header stands in until the Lab is drawn. -->
     <style>html.lab-boot :is(.topbar,.side,.shell){display:none!important}html.lab-boot body::before{content:"Chess Lab…";display:block;padding:20px;font:800 1.5rem system-ui,sans-serif}</style>
     <script>if(location.hostname.indexOf("lab.")===0||/[?&]lab(=|&|$)/.test(location.search)){document.documentElement.classList.add("lab-boot");setTimeout(function(){document.documentElement.classList.remove("lab-boot")},15000)}</script>
-    <meta name="description" content="Interactive analysis of your Lichess and Chess.com games" />
-    <title>ChessPixels</title>
+    <meta name="description" content="Free analysis of your Lichess and Chess.com games: playing style, openings, rating, weak spots and opponent preparation." />
+    <title>ChessPixels: Lichess and Chess.com game analysis</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ChessPixels" />
+    <meta property="og:title" content="ChessPixels: Lichess and Chess.com game analysis" />
+    <meta property="og:description" content="Free analysis of your Lichess and Chess.com games: playing style, openings, rating, weak spots and opponent preparation." />
+    <meta property="og:image" content="https://chesspixels.com/img/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- Both domains serve this file, so the address-dependent tags are written here. -->
+    <script>(function(){var lab=location.hostname.indexOf("lab.")===0||/[?&]lab(=|&|$)/.test(location.search),url=lab?"https://lab.chesspixels.com/":"https://chesspixels.com/",title='ChessPixels: Lichess and Chess.com game analysis',text='Free analysis of your Lichess and Chess.com games: playing style, openings, rating, weak spots and opponent preparation.';
+      function tag(name,attrs){var n=document.head.appendChild(document.createElement(name));for(var k in attrs)n.setAttribute(k,attrs[k]);return n}
+      function set(p,v){document.querySelector('meta[property="'+p+'"]').content=v}
+      if(lab){title='Chess Lab: games built from real chess games | ChessPixels';text='Eight chess mini-games built from real Lichess and Chess.com games: guess the player, explore move trees and face a style imitation.';document.title=title;document.querySelector('meta[name="description"]').content=text;set("og:title",title);set("og:description",text);set("og:image","https://chesspixels.com/img/og-lab.png")}
+      tag("link",{rel:"canonical",href:url});tag("meta",{property:"og:url",content:url});
+      tag("script",{type:"application/ld+json"}).textContent=JSON.stringify({"@context":"https://schema.org","@type":"WebApplication",name:lab?"Chess Lab":"ChessPixels",url:url,description:text,applicationCategory:lab?"GameApplication":"UtilitiesApplication",operatingSystem:"Any",inLanguage:["en","ru"],offers:{"@type":"Offer",price:"0",priceCurrency:"USD"}})})()</script>
     <style>/*STYLES*/</style>
 
     <link rel="icon" href="./img/knight.svg" type="image/svg+xml" />
   </head>
   <body>
+    <noscript><p>Free analysis of your Lichess and Chess.com games: playing style, openings, rating, weak spots and opponent preparation. <a href="https://chesspixels.com/">ChessPixels</a>, <a href="https://lab.chesspixels.com/">Chess Lab</a>.</p></noscript>
     <header class="topbar">
       <a class="brand" href="./" aria-label="ChessPixels — home" data-i18n-aria="app.home"
         ><svg class="brand-mark" viewBox="0 0 7 8" aria-hidden="true"><path fill="currentColor" d="M2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM2 1h1v1h-1zM3 1h1v1h-1zM4 1h1v1h-1zM3 2h1v1h-1zM1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM5 3h1v1h-1zM3 4h1v1h-1zM2 5h1v1h-1zM3 5h1v1h-1zM4 5h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM0 7h1v1h-1zM1 7h1v1h-1zM2 7h1v1h-1zM3 7h1v1h-1zM4 7h1v1h-1zM5 7h1v1h-1zM6 7h1v1h-1z" /></svg

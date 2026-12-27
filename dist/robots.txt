@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://chesspixels.com/sitemap.xml
+Sitemap: https://lab.chesspixels.com/sitemap.xml

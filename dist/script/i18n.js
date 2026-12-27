@@ -11,8 +11,10 @@ const I18N = {
     'error.labPosition': 'This position cannot be read.', 'error.labFilter': 'Choose one of the filters.', 'error.labTool': 'There is no such tool.', 'error.labOffline': 'The room server does not answer.',
     'lab.button': 'Eight games from real games',
     'error.labFiles': 'Chess Lab could not be loaded. Check the connection and try again.',
-    'app.title': 'ChessPixels — chess performance intelligence',
-    'app.description': 'Interactive analysis of your Lichess and Chess.com games',
+    'app.title': 'ChessPixels: Lichess and Chess.com game analysis',
+    'app.description': 'Free analysis of your Lichess and Chess.com games: playing style, openings, rating, weak spots and opponent preparation.',
+    'app.labTitle': 'Chess Lab: games built from real chess games | ChessPixels',
+    'app.labDescription': 'Eight chess mini-games built from real Lichess and Chess.com games: guess the player, explore move trees and face a style imitation.',
     'app.h1': 'Chess game analytics for Lichess and Chess.com',
     'app.home': 'ChessPixels — home',
     'header.source': 'Lichess data',
@@ -1412,8 +1414,10 @@ const I18N = {
     'error.labPosition': 'Эту позицию не прочитать.', 'error.labFilter': 'Выбери один из фильтров.', 'error.labTool': 'Такого инструмента нет.', 'error.labOffline': 'Сервер комнат не отвечает.',
     'lab.button': 'Восемь игр из настоящих партий',
     'error.labFiles': 'Лаборатория не загрузилась. Проверь связь и попробуй ещё раз.',
-    'app.title': 'ChessPixels — анализ шахматных результатов',
-    'app.description': 'Интерактивный анализ партий с Lichess и Chess.com',
+    'app.title': 'ChessPixels: анализ партий Lichess и Chess.com',
+    'app.description': 'Бесплатный анализ партий Lichess и Chess.com: стиль игры, дебюты, рейтинг, слабые места и подготовка к сопернику.',
+    'app.labTitle': 'Chess Lab: игры на настоящих шахматных партиях | ChessPixels',
+    'app.labDescription': 'Восемь шахматных мини-игр на реальных партиях Lichess и Chess.com: угадай игрока, изучи дерево ходов, сыграй против имитации стиля.',
     'app.h1': 'Аналитика шахматных партий Lichess и Chess.com',
     'app.home': 'ChessPixels — на главную',
     'header.source': 'Данные Lichess',
@@ -2993,8 +2997,9 @@ function translatePage(root = document) {
   root.querySelectorAll('[data-i18n-placeholder]').forEach((el) => (el.placeholder = t(el.dataset.i18nPlaceholder)));
   root.querySelectorAll('[data-i18n-aria]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
   document.documentElement.lang = language;
-  document.title = t('app.title');
-  document.querySelector('meta[name="description"]')?.setAttribute('content', t('app.description'));
+  const lab = location.hostname.startsWith('lab.');
+  document.title = t(lab ? 'app.labTitle' : 'app.title');
+  document.querySelector('meta[name="description"]')?.setAttribute('content', t(lab ? 'app.labDescription' : 'app.description'));
 }
 
 function setLanguage(value) {
