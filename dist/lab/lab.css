@@ -414,6 +414,20 @@ details.lab-cast>.lab-cast-body{padding:0 var(--s4) var(--s4)}
 @media (max-width:480px){
   .lab-doors{grid-template-columns:minmax(0,1fr)}
 }
+/* The mark, the switches and the way back: the three things to find at once. */
+.lab .lab-top .lab-home{padding:10px 16px;background:#ffe14d;color:#171128}
+.lab-word{height:34px}
+.lab-tools{display:flex;align-items:center;gap:var(--s3);margin-left:auto}
+.lab-tools svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:square}
+.lab .lab-tools #lab-theme{display:grid;place-items:center;width:46px;height:46px;min-height:0;padding:0;border:2px solid var(--lab-text);background:none;color:var(--lab-text)}
+.lab-lang{display:flex;border:2px solid var(--lab-text)}
+.lab .lab-tools .lab-lang button{min-width:44px;height:42px;min-height:0;padding:0;border:0;box-shadow:none;background:none;color:var(--lab-text);font-weight:700}
+.lab .lab-tools .lab-lang button[aria-pressed=true]{background:var(--lab-text);color:var(--lab-bg)}
+.lab .lab-tools #lab-exit{display:flex;align-items:center;justify-content:center;gap:10px;height:46px;padding:0 20px;border:2px solid #ffe14d;background:#ffe14d;color:#171128;font-weight:800}
+:root[data-theme=light] .lab .lab-tools #lab-exit,:root[data-theme=light] .lab .lab-top .lab-home{border-color:#171128}
+@media (max-width:640px){.lab-word{height:22px}.lab-tools{width:100%;margin-left:0;flex-wrap:wrap}.lab .lab-tools #lab-exit{flex:1 1 100%;order:-1}.lab-lang{margin-left:auto}}
+@media (min-width:641px) and (max-width:1500px){.lab .lab-top .lab-rank{order:3;flex:1 1 100%}}
+@media (max-width:640px){.lab .lab-tools #lab-theme{flex:none;width:46px}}
 @media print{.lab-cast,.lab-top{display:none}}
 .lab-web text.from{text-anchor:start}
 .lab-web text.to{text-anchor:end}

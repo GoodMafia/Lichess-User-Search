@@ -575,13 +575,18 @@ function labWordmark(text) {
   }
   return `<svg class="lab-word" viewBox="0 0 ${x - 1} 5" role="img" aria-label="${esc(text)}"><path fill="currentColor" d="${path}"/></svg>`;
 }
+// The same sun and moon as in the analytics header.
+const labThemeIcon = (light) =>
+  `<svg viewBox="0 0 24 24" aria-hidden="true">${light ? '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>' : '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>'}</svg>`;
 function labBar() {
   const light = isLight();
   return `<header class="lab-top"><button type="button" class="lab-home" data-tool="" aria-current="${lab.tool ? 'false' : 'page'}">${labWordmark('CHESS LAB')}</button>
     <nav class="lab-rank" aria-label="${esc(t('lab.files'))}">${LAB_TOOLS.map(
       (id) => `<button type="button" data-tool="${id}" aria-current="${id === lab.tool ? 'page' : 'false'}" style="--tool:${LAB_ACCENT[id]}" title="${esc(t(`lab.${id}.name`))}">${labIcon(id)}<span>${t(`lab.${id}.short`)}</span></button>`,
     ).join('')}</nav>
-    <div class="lab-tools"><button type="button" id="lab-lang">${language === 'ru' ? 'EN' : 'RU'}</button><button type="button" id="lab-theme">${t(light ? 'lab.dark' : 'lab.light')}</button><button type="button" id="lab-exit">${t('lab.back')}</button></div></header>`;
+    <div class="lab-tools"><button type="button" id="lab-theme" aria-label="${esc(t(light ? 'lab.dark' : 'lab.light'))}" title="${esc(t(light ? 'lab.dark' : 'lab.light'))}">${labThemeIcon(light)}</button>
+    <div class="lab-lang" role="group" aria-label="${esc(t('header.language'))}">${['en', 'ru'].map((code) => `<button type="button" data-lab-lang="${code}" lang="${code}" aria-pressed="${language === code}">${code.toUpperCase()}</button>`).join('')}</div>
+    <button type="button" id="lab-exit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 4 12l7 7M4 12h16"/></svg><span>${t('lab.back')}</span></button></div></header>`;
 }
 function labCastSummary() {
   const list = lab.cast.map((p) => p.name).join(', ');
@@ -606,10 +611,14 @@ function labRender() {
       <div class="lab-body">${tool === 'chain' ? '' : labCastBar()}<div class="lab-main" id="lab-main"></div></div>`;
   }
   $('#lab-exit').onclick = () => (location.hostname === 'lab.chesspixels.com' ? location.assign('https://chesspixels.com/') : closeLab());
-  $('#lab-lang').onclick = () => document.querySelector(`.lang-switch [data-lang="${language === 'ru' ? 'en' : 'ru'}"]`).click();
+  root.querySelectorAll('[data-lab-lang]').forEach((b) => (b.onclick = () => document.querySelector(`.lang-switch [data-lang="${b.dataset.labLang}"]`).click()));
   $('#lab-theme').onclick = () => {
     $('#theme-toggle').click();
-    $('#lab-theme').textContent = t(isLight() ? 'lab.dark' : 'lab.light');
+    const light = isLight();
+    const button = $('#lab-theme');
+    button.innerHTML = labThemeIcon(light);
+    button.title = t(light ? 'lab.dark' : 'lab.light');
+    button.setAttribute('aria-label', button.title);
   };
   root.querySelectorAll('[data-tool]').forEach((b) => b.tagName === 'BUTTON' && (b.onclick = () => labShow(b.dataset.tool || null)));
   if (!tool) return labHub($('#lab-main'));
