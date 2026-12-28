@@ -64,6 +64,8 @@ def build_id(page):
 if __name__ == "__main__":
     text = build()
     (DIST / "index.html").write_text(text, encoding="utf-8", newline="\n")
+    # The same page under the address /survival, which static hosts serve from this file.
+    (DIST / "survival.html").write_text(text, encoding="utf-8", newline="\n")
     build_name = text.split("const BUILD_ID = '", 1)[1][:12]
     (DIST / "version.json").write_text(json.dumps({"build": build_name}) + "\n", encoding="utf-8", newline="\n")
     print(f"Wrote dist/index.html and dist/version.json, build {build_name}")

@@ -17,8 +17,11 @@ function linkView(tab) {
 // Links without "platform" are Lichess ones, as every link made before Chess.com was.
 const linkSite = (value) => (value === 'chesscom' ? 'chesscom' : 'lichess');
 
+const isSurvivalPath = () => /\/survival(\.html)?$/.test(location.pathname);
 function parseLink(search) {
   const params = new URLSearchParams(search);
+  // Pixel Survival also has an address of its own.
+  if (isSurvivalPath()) params.set('lab', 'survival');
   if (params.has('lab') || location.hostname.startsWith('lab.')) return { type: 'lab', params };
   const speed = LINK_SPEEDS.includes(params.get('speed')) ? params.get('speed') : '',
     platform = linkSite(params.get('platform')),
@@ -90,9 +93,14 @@ function syncAddress(replace = false) {
   let query = currentQuery();
   // lab.chesspixels.com is the lobby itself and needs no parameters.
   if (location.hostname.startsWith('lab.') && /[?&]lab=hub/.test(query)) query = '';
-  if (query.toLowerCase() !== decodeURIComponent(location.search).toLowerCase() && !restoring)
+  let path = location.pathname;
+  if (location.hostname.startsWith('lab.') && query === '?lab=survival') {
+    path = '/survival';
+    query = '';
+  } else if (isSurvivalPath()) path = path.replace(/survival(\.html)?$/, '');
+  if ((query.toLowerCase() !== decodeURIComponent(location.search).toLowerCase() || path !== location.pathname) && !restoring)
     try {
-      history[replace || arriving ? 'replaceState' : 'pushState'](null, '', location.pathname + query);
+      history[replace || arriving ? 'replaceState' : 'pushState'](null, '', path + query);
     } catch {
       // Some browsers do not let a page opened from a file change its address.
     }

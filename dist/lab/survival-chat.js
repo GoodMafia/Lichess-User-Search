@@ -1,0 +1,171 @@
+// Pixel Survival with a Twitch chat: every viewer is a pixel with one life. The chat
+// is read by the browser itself (read-only guest, no sign-in, no server); names stay
+// on this screen and are never stored or sent anywhere.
+const SURVIVAL_CHAT_SECONDS = 30; // chat messages reach the screen late
+const SURVIVAL_WALL = 600;
+let svChat = null; // {channel, state, socket, players: Map(name → {vote, out, lived}), fell: Set, retry}
+
+const survivalSeconds = () => (svChat ? SURVIVAL_CHAT_SECONDS : SURVIVAL_SECONDS);
+
+// What a viewer typed, as a legal move of this moment, or null. Short notation
+// (Qxb7, Nc3, O-O), squares (b3b7, b3-b7) and Russian piece letters all count.
+function survivalChatMove(text, moment) {
+  const typed = String(text).replace(/[\u{E0000}\u034F]/gu, '').trim().replace(/[+#!?.]+$/, '');
+  if (!typed || typed.length > 8) return null;
+  const latin = (s) => s.replace(/[асех]/g, (c) => ({ а: 'a', с: 'c', е: 'e', х: 'x' })[c]).replace(/^[0оОoO]-[0оОoO](-[0оОoO])?$/, (_, long) => (long ? 'O-O-O' : 'O-O'));
+  const russian = typed.replace(/^Кр/, 'K').replace(/^Ф/, 'Q').replace(/^Л/, 'R').replace(/^С/, 'B').replace(/^К/, 'N');
+  // A phone keyboard capitalises the first letter: «С4» may also mean the square c4.
+  const readings = [latin(russian), latin(typed.replace(/^С/, 'c'))];
+  const moves = Object.keys(moment.ev).map((uci) => [uci, survivalSan(moment, uci)]);
+  const only = (test) => {
+    const found = moves.filter(test);
+    return found.length === 1 ? found[0][0] : null;
+  };
+  for (const s of readings) {
+    const squares = /^([a-h][1-8])[- ]?([a-h][1-8])q?$/.exec(s.toLowerCase());
+    const move =
+      (squares && only(([uci]) => uci === squares[1] + squares[2] || uci === `${squares[1]}${squares[2]}q`)) ||
+      only(([, san]) => san === s) ||
+      only(([, san]) => san.replace(/[x=]/g, '') === s.replace(/[x=]/g, '')) ||
+      only(([, san]) => san.replace(/[x=]/g, '').toLowerCase() === s.replace(/[x=]/g, '').toLowerCase());
+    if (move) return move;
+  }
+  return null;
+}
+
+function survivalChatSaid(name, text) {
+  if (!svChat || survival?.phase !== 'play') return;
+  const move = survivalChatMove(text, survivalMoment());
+  if (!move) return;
+  let player = svChat.players.get(name);
+  // Viewers join on the first moment; the last move typed before the clock stops counts.
+  if (!player) {
+    if (survival.at) return;
+    svChat.players.set(name, (player = { vote: null, out: false, lived: 0 }));
+  }
+  if (player.out) return;
+  player.vote = move;
+  survivalChatPaint();
+}
+
+function survivalChatConnect(channel) {
+  survivalChatStop();
+  svChat = { channel, state: 'joining', socket: null, players: new Map(), fell: new Set(), retry: 0 };
+  survivalChatOpen(svChat);
+}
+function survivalChatOpen(chat) {
+  const socket = (chat.socket = new WebSocket('wss://irc-ws.chat.twitch.tv:443'));
+  const state = (value) => {
+    if (svChat !== chat) return;
+    chat.state = value;
+    survivalChatStatus();
+  };
+  // A channel that does not exist never answers.
+  const patience = setTimeout(() => chat.state === 'joining' && state('silent'), 8000);
+  socket.onopen = () => {
+    socket.send(`NICK justinfan${10000 + Math.floor(Math.random() * 80000)}`);
+    socket.send(`JOIN #${chat.channel}`);
+  };
+  socket.onmessage = ({ data }) => {
+    for (const line of String(data).split('\r\n')) {
+      if (line.startsWith('PING')) socket.send('PONG :tmi.twitch.tv');
+      else if (/^:\S+ 366 /.test(line)) state('on');
+      else if (/^:\S+ RECONNECT/.test(line)) socket.close();
+      const said = /^(?:@\S+ )?:([a-z0-9_]{1,25})!\S+ PRIVMSG #\S+ :(.*)$/i.exec(line);
+      if (said) survivalChatSaid(said[1], said[2]);
+    }
+  };
+  socket.onclose = () => {
+    clearTimeout(patience);
+    if (svChat !== chat || chat.socket !== socket) return;
+    state('lost');
+    chat.retry = setTimeout(() => svChat === chat && survivalChatOpen(chat), 3000);
+  };
+}
+function survivalChatStop() {
+  if (!svChat) return;
+  const chat = svChat;
+  svChat = null;
+  clearTimeout(chat.retry);
+  chat.socket?.close();
+}
+
+// A new round empties the wall; a new moment empties the ballot.
+function survivalChatRound() {
+  if (!svChat) return;
+  if (!survival.at) svChat.players.clear();
+  svChat.fell = new Set();
+  for (const player of svChat.players.values()) player.vote = null;
+}
+function survivalChatReveal(moment) {
+  if (!svChat) return;
+  for (const [name, player] of svChat.players) {
+    if (player.out) continue;
+    if (survivalFails(moment, player.vote)) {
+      player.out = true;
+      svChat.fell.add(name);
+    } else player.lived++;
+  }
+}
+
+const survivalChatAlive = () => [...svChat.players.values()].filter((p) => !p.out).length;
+function survivalChatWall() {
+  const shown = survival.phase !== 'play';
+  const cells = [...svChat.players]
+    .slice(0, SURVIVAL_WALL)
+    .map(([name, p], i) => `<i class="${p.out ? (shown && svChat.fell.has(name) ? 'fell' : 'out') : shown || p.vote ? 'in' : ''}" style="--i:${i % 24}"></i>`)
+    .join('');
+  return `<div class="sv-wall" aria-hidden="true">${cells}</div>`;
+}
+// The panel beside the board. While the clock runs it never says who chose what.
+function survivalChatPanel() {
+  const total = svChat.players.size,
+    voted = [...svChat.players.values()].filter((p) => p.vote).length;
+  const count =
+    survival.phase === 'play'
+      ? t('sv.chat.voted', { n: voted })
+      : t('sv.chat.alive', { a: survivalChatAlive(), b: total });
+  const hint = survival.phase === 'play' && !survival.at ? `<p class="sv-note">${t('sv.chat.how')}</p>` : '';
+  return `<p class="sv-chat-count" role="status">${count}</p>${hint}${survivalChatWall()}`;
+}
+function survivalChatPaint() {
+  const panel = document.querySelector('#sv-chat');
+  if (panel) panel.innerHTML = survivalChatPanel();
+}
+
+const survivalChatState = () => (svChat ? t(`sv.chat.${svChat.state}`, { name: esc(svChat.channel) }) : '');
+function survivalChatStatus() {
+  const line = document.querySelector('#sv-chat-status');
+  if (line) line.innerHTML = survivalChatState();
+}
+
+// The way in, under the start button.
+function survivalChatForm(node) {
+  node.innerHTML = `<form class="sv-chat-form" id="sv-chat-form"><label for="sv-channel">${t('sv.chat.label')}</label><div><input id="sv-channel" type="text" maxlength="60" value="${esc(svChat?.channel || '')}" autocomplete="off" spellcheck="false"><button type="submit">${t('sv.chat.connect')}</button>${svChat ? `<button type="button" id="sv-chat-off">${t('sv.chat.off')}</button>` : ''}</div></form><p id="sv-chat-status" role="status">${survivalChatState()}</p>`;
+  node.querySelector('form').onsubmit = (event) => {
+    event.preventDefault();
+    const channel = node.querySelector('input').value.trim().replace(/^#|^.*twitch\.tv\//, '').replace(/\/+$/, '').toLowerCase();
+    if (!/^[a-z0-9_]{2,25}$/.test(channel)) {
+      node.querySelector('#sv-chat-status').textContent = t('sv.chat.bad');
+      return;
+    }
+    survivalChatConnect(channel);
+    labRender();
+  };
+  const off = node.querySelector('#sv-chat-off');
+  if (off)
+    off.onclick = () => {
+      survivalChatStop();
+      labRender();
+    };
+}
+
+// The last word on the chat: did anyone outlive the streamer?
+function survivalChatResult(reach, total) {
+  if (!svChat?.players.size) return '';
+  const best = Math.max(...[...svChat.players.values()].map((p) => p.lived));
+  const last = [...svChat.players].filter(([, p]) => p.lived === best).map(([name]) => name);
+  const verdict = best > reach ? 'sv.chat.won' : best < reach ? 'sv.chat.beaten' : best === total ? 'sv.chat.both' : 'sv.chat.tie';
+  const names = best ? `<p class="sv-chat-names">${t('sv.chat.longest', { n: best })} ${last.slice(0, 12).map(esc).join(', ')}${last.length > 12 ? ` +${last.length - 12}` : ''}</p>` : '';
+  return `<p class="sv-chat-verdict">${t(verdict)}</p><p>${t('sv.chat.lived', { a: survivalChatAlive(), b: svChat.players.size })}</p>${names}${survivalChatWall()}`;
+}

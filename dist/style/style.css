@@ -1086,3 +1086,4 @@ select.dd-native{position:absolute!important;width:1px;height:1px;min-height:0;o
   .lab-button small{display:none}
   body.in-lab .import-toggle{display:none}
 }
+.sv-link{margin-top:var(--s3)}.sv-link a{display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--s2);min-height:44px;color:inherit;text-underline-offset:4px}.sv-link a::before{content:"";width:12px;height:12px;background:#ffe14d;box-shadow:0 0 0 2px #1b1430}

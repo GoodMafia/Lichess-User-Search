@@ -63,13 +63,14 @@ function labPaintRecords() {
 
 function labHub(node) {
   const have = lab.cast.length;
-  node.innerHTML = `<section class="lab-hero"><div><h1>${t('lab.hub.title')}</h1><p>${t('lab.hub.lead')}</p></div><div class="lab-cast is-hub"><h2>${t('lab.cast')}</h2>${labCastBody()}</div></section>
+  node.innerHTML = `${survivalStrip()}<section class="lab-hero"><div><h1>${t('lab.hub.title')}</h1><p>${t('lab.hub.lead')}</p></div><div class="lab-cast is-hub"><h2>${t('lab.cast')}</h2>${labCastBody()}</div></section>
     <section class="lab-doors" aria-label="${esc(t('lab.files'))}">${LAB_TOOLS.map((id) => {
       const best = labBest(id),
         need = LAB_NEEDS[id];
       return `<button type="button" class="lab-door" data-door="${id}" style="--tool:${LAB_ACCENT[id]}">${labScene(id)}<span class="lab-door-text"><b>${t(`lab.${id}.name`)}</b><span>${t(`lab.${id}.lead`)}</span><small>${best ? t('lab.best', { v: labRecordText(best) }) : need > have ? t(need === 1 ? 'lab.door.one' : 'lab.door.two') : t('lab.door.ready')}</small></span><i>${t('lab.door.play')}</i></button>`;
     }).join('')}</section><section class="lab-records" id="lab-records"></section>`;
   labBindCast();
+  survivalBindStrip();
   node.querySelectorAll('[data-door]').forEach((b) => (b.onclick = () => labShow(b.dataset.door)));
   labPaintRecords();
 }

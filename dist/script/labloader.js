@@ -1,5 +1,5 @@
 // Chess Lab lives in dist/lab/ and is downloaded only when somebody opens it.
-const LAB_FILES = ['strings.js', 'core.js', 'hub.js', 'tools.js', 'chain.js', 'stream.js'];
+const LAB_FILES = ['strings.js', 'core.js', 'hub.js', 'tools.js', 'chain.js', 'stream.js', 'survival.js', 'survival-data.js', 'survival-chat.js'];
 let labLoading = null;
 function loadLab() {
   labLoading ??= (async () => {
@@ -16,6 +16,7 @@ function loadLab() {
     // and each file uses what the one before it declared.
     await Promise.all([
       add('link', { rel: 'stylesheet', href: `lab/lab.css?v=${LAB_ID}` }),
+      add('link', { rel: 'stylesheet', href: `lab/survival.css?v=${LAB_ID}` }),
       ...LAB_FILES.map((file) => add('script', { src: `lab/${file}?v=${LAB_ID}`, async: false })),
     ]);
   })();
@@ -50,3 +51,7 @@ async function showLab(params) {
 }
 const leaveLab = () => labIsOpen() && closeLab();
 document.querySelector('#lab-open').onclick = () => (labIsOpen() ? closeLab() : showLab(new URLSearchParams()));
+document.querySelector('#survival-link').onclick = (event) => {
+  event.preventDefault();
+  showLab(new URLSearchParams({ lab: 'survival' }));
+};

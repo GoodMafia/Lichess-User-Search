@@ -4,7 +4,7 @@
 
 // Eight tools, eight files of one rank.
 const LAB_TOOLS = ['who', 'multi', 'me', 'never', 'crime', 'chain', 'stream', 'fly'];
-const LAB_ACCENT = { who: '#ffe14d', multi: '#7fd4ff', me: '#ffb3c7', never: '#b9a4ff', crime: '#ff8a70', chain: '#72efc0', stream: '#ffb95e', fly: '#cdf26a' };
+const LAB_ACCENT = { who: '#ffe14d', multi: '#7fd4ff', me: '#ffb3c7', never: '#b9a4ff', crime: '#ff8a70', chain: '#72efc0', stream: '#ffb95e', fly: '#cdf26a', survival: '#ffe14d' };
 const LAB_ICONS = {
   who: '.###. #...# ....# ...#. ..#.. ..... ..#..',
   multi: '#...# #...# .#.#. ..#.. ..#.. ..#.. ..#..',
@@ -484,6 +484,7 @@ const labLinkTo = (tool, extra = {}, list = lab.cast) => {
   return `${isLocal() ? PUBLIC_URL : location.origin + location.pathname}?${params.toString().replace(/%3A/g, ':').replace(/%2C/g, ',')}`;
 };
 const labQuery = () => {
+  if (lab.tool === 'survival') return '?lab=survival';
   if (!lab.tool) return labLinkTo('hub').replace(/^[^?]*/, '');
   const extra = {};
   if (lab.tool === 'who' && lab.keep.seed) extra.seed = lab.keep.seed;
@@ -626,7 +627,10 @@ function labRender() {
   const tool = lab.tool;
   root.style.setProperty('--tool', tool ? LAB_ACCENT[tool] : '#ffe14d');
   root.dataset.tool = tool || 'hub';
-  if (!tool) {
+  const survivalOn = tool === 'survival';
+  if (survivalOn) {
+    root.innerHTML = `${labBar()}<div class="sv-page" id="lab-main"></div>`;
+  } else if (!tool) {
     root.innerHTML = labBar() + `<div class="lab-hub" id="lab-main"></div>`;
   } else {
     const best = labBest(tool);
@@ -645,12 +649,18 @@ function labRender() {
   };
   root.querySelectorAll('[data-tool]').forEach((b) => b.tagName === 'BUTTON' && (b.onclick = () => labShow(b.dataset.tool || null)));
   if (!tool) return labHub($('#lab-main'));
+  if (survivalOn) return survivalView($('#lab-main'));
   if (tool !== 'chain') labBindCast();
   LAB_VIEWS[tool]($('#lab-main'));
 }
 // While a game is on, the banner and the players step aside and the board gets the screen.
 const labPlaying = (on) => labRoot().classList.toggle('playing', on);
 function labShow(tool) {
+  // Leaving the round ends it: its clock must not run unseen.
+  if (tool !== 'survival') {
+    survival = null;
+    survivalChatStop();
+  }
   lab.tool = tool;
   if (tool) track('lab_tool_opened', { tool });
   labRender();
@@ -667,7 +677,8 @@ addEventListener('keydown', (event) => {
 
 function openLab(params = new URLSearchParams()) {
   const wanted = params.get('lab');
-  lab.tool = LAB_TOOLS.includes(wanted) ? wanted : null;
+  lab.tool = LAB_TOOLS.includes(wanted) || wanted === 'survival' ? wanted : null;
+  survival = null;
   lab.params = params;
   const listed = (params.get('players') || '')
     .split(',')
@@ -696,6 +707,7 @@ function openLab(params = new URLSearchParams()) {
 }
 function closeLab() {
   if (!lab.open) return;
+  survivalChatStop();
   lab.open = false;
   lab.run++;
   labStopTimers();

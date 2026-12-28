@@ -7,7 +7,7 @@
     <script>try{if(localStorage.getItem("lda-theme")==="light")document.documentElement.dataset.theme="light"}catch(e){}</script>
     <!-- A page that opens straight into the Lab never shows analytics: a header stands in until the Lab is drawn. -->
     <style>html.lab-boot :is(.topbar,.side,.shell){display:none!important}html.lab-boot body::before{content:"Chess Lab…";display:block;padding:20px;font:800 1.5rem system-ui,sans-serif}</style>
-    <script>if(location.hostname.indexOf("lab.")===0||/[?&]lab(=|&|$)/.test(location.search)){document.documentElement.classList.add("lab-boot");setTimeout(function(){document.documentElement.classList.remove("lab-boot")},15000)}</script>
+    <script>if(location.hostname.indexOf("lab.")===0||/[?&]lab(=|&|$)/.test(location.search)||/\/survival(\.html)?$/.test(location.pathname)){document.documentElement.classList.add("lab-boot");setTimeout(function(){document.documentElement.classList.remove("lab-boot")},15000)}</script>
     <meta name="description" content="Free analysis of your Lichess and Chess.com games: playing style, openings, rating, weak spots and opponent preparation." />
     <title>ChessPixels: Lichess and Chess.com game analysis</title>
     <meta property="og:type" content="website" />
@@ -19,10 +19,11 @@
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <!-- Both domains serve this file, so the address-dependent tags are written here. -->
-    <script>(function(){var lab=location.hostname.indexOf("lab.")===0||/[?&]lab(=|&|$)/.test(location.search),url=lab?"https://lab.chesspixels.com/":"https://chesspixels.com/",title='ChessPixels: Lichess and Chess.com game analysis',text='Free analysis of your Lichess and Chess.com games: playing style, openings, rating, weak spots and opponent preparation.';
+    <script>(function(){var sv=/\/survival(\.html)?$/.test(location.pathname),lab=sv||location.hostname.indexOf("lab.")===0||/[?&]lab(=|&|$)/.test(location.search),url=lab?"https://lab.chesspixels.com/":"https://chesspixels.com/",title='ChessPixels: Lichess and Chess.com game analysis',text='Free analysis of your Lichess and Chess.com games: playing style, openings, rating, weak spots and opponent preparation.';
       function tag(name,attrs){var n=document.head.appendChild(document.createElement(name));for(var k in attrs)n.setAttribute(k,attrs[k]);return n}
       function set(p,v){document.querySelector('meta[property="'+p+'"]').content=v}
       if(lab){title='Chess Lab: games built from real chess games | ChessPixels';text='Eight chess mini-games built from real Lichess and Chess.com games. Guess whose move it was, find your own game and follow opening crossroads.';document.title=title;document.querySelector('meta[name="description"]').content=text;set("og:title",title);set("og:description",text);set("og:image","https://chesspixels.com/img/og-lab.png")}
+      if(sv){url="https://lab.chesspixels.com/survival";title='Pixel Survival: one game, one life | Chess Lab';text='Play the hard moments of a real chess game. Fifteen seconds a move, one serious mistake and you are out.';document.title=title;document.querySelector('meta[name="description"]').content=text;set("og:title",title);set("og:description",text)}
       tag("link",{rel:"canonical",href:url});tag("meta",{property:"og:url",content:url});
       tag("script",{type:"application/ld+json"}).textContent=JSON.stringify({"@context":"https://schema.org","@type":"WebApplication",name:lab?"Chess Lab":"ChessPixels",url:url,description:text,applicationCategory:lab?"GameApplication":"UtilitiesApplication",operatingSystem:"Any",inLanguage:["en","ru"],offers:{"@type":"Offer",price:"0",priceCurrency:"USD"}})})()</script>
     <style>/*STYLES*/</style>
@@ -73,7 +74,7 @@
     <main class="shell">
       <h1 class="sr-only" data-i18n="app.h1">Chess game analytics for Lichess and Chess.com</h1>
       <section class="search-panel is-home" aria-label="Choose a player" data-i18n-aria="search.region">
-        <div class="welcome"><h2 data-i18n="welcome.title">Which piece are you?</h2><p data-i18n="welcome.text">Every game becomes a square. Together they form your piece and show style, openings and habits.</p></div>
+        <div class="welcome"><h2 data-i18n="welcome.title">Which piece are you?</h2><p data-i18n="welcome.text">Every game becomes a square. Together they form your piece and show style, openings and habits.</p><p class="sv-link"><a href="?lab=survival" id="survival-link"><b>Pixel Survival</b> <span data-i18n="survival.link">One game, one life</span></a></p></div>
         <form id="search-form" class="search-form">
           <div class="platform-switch" role="group" aria-label="Where you play" data-i18n-aria="platform.label">
             <button type="button" data-platform="lichess" aria-pressed="true">Lichess</button>

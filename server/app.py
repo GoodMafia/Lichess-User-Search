@@ -13,6 +13,7 @@ from urllib.parse import quote
 from fastapi import FastAPI, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 import httpx
 
@@ -630,4 +631,10 @@ async def revalidate_page(request: Request, call_next):
 
 
 app.include_router(rooms)
+@app.get("/survival")
+def survival_page():
+    """Static hosts serve survival.html here by themselves."""
+    return FileResponse(ROOT / "dist" / "survival.html")
+
+
 app.mount("/", StaticFiles(directory=ROOT / "dist", html=True), name="site")

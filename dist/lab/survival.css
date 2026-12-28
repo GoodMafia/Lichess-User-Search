@@ -1,0 +1,128 @@
+/* Pixel Survival: the queen, the strip above the lobby, and the round. */
+.sv-queen{display:block;width:100%;height:auto;overflow:visible;shape-rendering:crispEdges;fill:#ffe14d}
+:root[data-theme=light] .sv-queen{fill:#1b1430}
+.sv-queen rect{transform-box:fill-box}
+.sv-queen .loop{animation:sv-crumble 4.8s cubic-bezier(.45,0,.2,1) var(--d) infinite}
+.sv-queen .gone{animation:sv-fall .7s cubic-bezier(.4,0,.8,.6) var(--d) both}
+/* Cells drop to the foot of the drawing, lie there faded and climb back. */
+@keyframes sv-crumble{0%,22%,86%,100%{transform:none;opacity:1}44%,62%{transform:translate(var(--dx),7px) rotate(90deg);opacity:0}}
+@keyframes sv-fall{to{transform:translate(var(--dx),6px) rotate(90deg);opacity:.12}}
+
+/* The pixel title: two words that wrap on narrow screens. */
+.sv-title{display:flex;flex-wrap:wrap;gap:.4em .7em;margin:0;line-height:0;font-size:36px}
+.sv-word-part{height:1em;width:auto;shape-rendering:crispEdges}
+
+.lab .sv-play{min-height:56px;padding:0 var(--s7);border:0;background:#ffe14d;color:#1b1430;font-size:1.25rem;font-weight:800;box-shadow:6px 6px 0 #8a6d00}
+.lab .sv-play:active:not(:disabled){transform:translate(3px,3px);box-shadow:3px 3px 0 #8a6d00}
+
+.sv-strip{display:grid;grid-template-columns:96px minmax(0,1fr) auto;align-items:center;gap:var(--s6);padding:var(--s4) var(--s6);background:#1b1430;color:#fff;border:2px solid #ffe14d}
+.sv-strip .sv-strip-art .sv-queen,.sv-strip .sv-queen{fill:#ffe14d}
+:root[data-theme=light] .sv-strip .sv-queen{fill:#ffe14d}
+.sv-strip-text{display:grid;gap:var(--s3)}
+.sv-strip-text p{margin:0;font-size:1.25rem;font-weight:600;color:#d8d0f5}
+.lab-hub .sv-strip{margin-bottom:calc(-1 * var(--s3))}
+
+.sv-intro,.sv-end-main{display:grid;justify-items:center;gap:var(--s4);max-width:36rem;margin:0 auto;text-align:center}
+.sv-intro .sv-queen,.sv-end .sv-queen{width:min(220px,46vw)}
+.sv-intro .sv-title,.sv-end .sv-title{justify-content:center}
+.sv-slogan{margin:0;font-size:1.5rem;font-weight:800}
+.sv-rules{margin:0;font-size:1.125rem;line-height:1.5;text-wrap:balance}
+.sv-fine{margin:0;font-size:.875rem;color:var(--lab-muted)}
+
+.sv-game{display:grid;grid-template-columns:minmax(0,auto) minmax(0,24rem);grid-template-areas:"head head" "board side";justify-content:center;column-gap:var(--s7);row-gap:var(--s4);align-items:start}
+.sv-head{grid-area:head;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s3)}
+.sv-head p{margin:0;font-weight:800}
+.sv-tag{margin-left:var(--s2);padding:2px var(--s2);border:2px dashed currentColor}
+.sv-board-wrap{grid-area:board;width:min(36rem,calc(100dvh - 220px),calc(100vw - 28px));display:grid;gap:var(--s3)}
+.sv-board{position:relative}
+.sv-board svg{display:block;width:100%;height:auto}
+.is-ghost .sv-board{opacity:.72}
+/* The squares of boardSVG: its view box is 102 wide, with a margin of 6 on the left. */
+.sv-squares{position:absolute;left:5.882%;top:0;width:94.118%;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr)}
+.lab .sv-squares button{min-height:0;min-width:0;padding:0;border:0;background:transparent;position:relative;touch-action:manipulation}
+.lab .sv-squares button:active:not(:disabled){transform:none}
+.lab .sv-squares button.picked{background:#ffe14d99}
+.sv-squares button.target::after{content:"";position:absolute;inset:36%;background:#1b1430;opacity:.6}
+.sv-squares button.taken::after{inset:4%;background:transparent;border:4px solid #1b1430;opacity:.75}
+.sv-clock{display:grid;grid-template-columns:minmax(0,1fr) 2.5ch;align-items:center;gap:var(--s3);padding-left:5.882%;font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums}
+.sv-clock i{height:14px;background:#ffe14d;transform-origin:left;transition:transform .1s linear}
+:root[data-theme=light] .sv-clock i{background:#1b1430}
+.sv-clock.low i{background:var(--lab-bad)}.sv-clock.low span{color:var(--lab-bad)}
+.sv-side{grid-area:side;display:grid;gap:var(--s3);align-content:start}
+.sv-side p{margin:0;line-height:1.45}
+.sv-verdict{display:grid;justify-items:start;gap:var(--s3);padding:var(--s5);background:var(--lab-card);border-top:8px solid var(--lab-good);animation:sv-in .22s cubic-bezier(.23,1,.32,1)}
+.sv-verdict.bad{border-top-color:var(--lab-bad)}
+.sv-verdict .sv-queen{width:96px}
+.sv-verdict h2{font-size:2rem}
+.sv-note{color:var(--lab-muted)}
+.sv-verdict .sv-play{margin-top:var(--s3);padding:0 var(--s5)}
+@keyframes sv-in{from{opacity:0;transform:translateY(8px)}}
+
+.sv-dots{display:flex;gap:6px;margin:0;padding:0;list-style:none}
+.sv-dots li{width:22px;height:22px;border:2px solid var(--lab-line)}
+.sv-dots li.now{border-color:var(--lab-text)}
+.sv-dots li.good{background:var(--lab-good);border-color:var(--lab-good)}
+.sv-dots li.bad{background:var(--lab-bad);border-color:var(--lab-bad)}
+.sv-dots li.ghost{opacity:.4}
+.sv-end h1{font-size:clamp(2rem,5vw,3.5rem);text-wrap:balance}
+.sv-versus{margin:0;font-size:1.25rem;font-weight:800;text-wrap:balance}
+.sv-end p{margin:0}
+.sv-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s3);margin-top:var(--s3)}
+.sv-actions button{min-height:56px}
+
+/* The Twitch chat: a way in, and a wall with one cell per viewer. */
+.sv-strip-go{display:grid;justify-items:center;gap:var(--s2)}
+.lab .sv-strip-chat{min-height:32px;padding:0 var(--s2);border:0;background:none;color:#d8d0f5;font-size:.875rem;text-decoration:underline;text-underline-offset:3px}
+.sv-chat-form{display:grid;justify-items:center;gap:var(--s2);margin-top:var(--s4)}
+.sv-chat-form label{font-weight:800}
+.sv-chat-form div{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s2)}
+.sv-chat-form input{min-height:44px;width:14rem}
+.lab .sv-chat-form button{min-height:44px}
+.sv-intro p[role=status]:empty{display:none}
+.sv-chat{display:grid;gap:var(--s3)}
+.sv-side .sv-chat-count{font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums}
+.sv-wall{display:flex;flex-wrap:wrap;gap:2px;max-height:16rem;overflow:hidden}
+.sv-wall i{width:11px;height:11px;border:2px solid var(--lab-line)}
+.sv-wall i.in{background:#ffe14d;border-color:#ffe14d}
+:root[data-theme=light] .sv-wall i.in{background:#1b1430;border-color:#1b1430}
+.sv-wall i.out{opacity:.35}
+.sv-wall i.fell{background:var(--lab-bad);border-color:var(--lab-bad);animation:sv-cell .7s cubic-bezier(.4,0,.8,.6) calc(var(--i) * 30ms + .3s) both}
+@keyframes sv-cell{to{transform:translateY(5px) rotate(90deg);opacity:.2}}
+.sv-end .sv-wall{justify-content:center}
+.sv-chat-verdict{font-size:1.75rem;font-weight:800;text-wrap:balance}
+.sv-chat-names{overflow-wrap:anywhere}
+.lab #sv-reveal{justify-self:start;min-height:44px}
+
+@media (max-width:860px){
+  .sv-game{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "board" "side";justify-items:center}
+  .sv-head,.sv-side{width:min(36rem,100%)}
+  .sv-board-wrap{width:min(36rem,100%,calc(100dvh - 200px))}
+}
+@media (max-width:640px){
+  .sv-strip{grid-template-columns:56px minmax(0,1fr);gap:var(--s3) var(--s4);padding:var(--s3) var(--s4)}
+  .sv-strip .sv-title{font-size:20px}
+  .sv-strip-text{gap:var(--s2)}
+  .sv-strip-text p{font-size:1rem}
+  .sv-strip-go{grid-column:1/-1;justify-items:stretch}
+  .sv-strip .sv-play{min-height:48px}
+  .sv-title{font-size:28px}
+}
+/* Phones: the eight games step aside so the round fits one screen. */
+@media (max-width:600px){
+  .lab:has(.sv-page) :is(.lab-rank,#lab-theme,.lab-lang){display:none}
+  .lab:has(.sv-page) .lab-top{flex-wrap:nowrap;margin-bottom:var(--s2);padding-block:var(--s2)}
+  .lab:has(.sv-page) .lab-tools{width:auto;margin-left:auto}
+  .lab:has(.sv-page) .lab-tools #lab-exit{flex:none;min-width:48px}
+  .lab:has(.sv-page) #lab-exit span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .sv-intro .sv-queen,.sv-end .sv-queen{width:min(180px,44vw)}
+  .sv-verdict{position:relative;padding:var(--s4);gap:var(--s2)}
+  .sv-verdict .sv-queen{position:absolute;top:var(--s3);right:var(--s3);width:42px}
+  .sv-verdict .sv-play{justify-self:stretch}
+}
+/* A tall phone keeps the way on in sight under the board. */
+@media (max-width:600px) and (min-height:700px){.sv-verdict .sv-play{position:sticky;bottom:var(--s3)}}
+@media (prefers-reduced-motion:reduce){
+  .sv-queen .loop,.sv-queen .gone,.sv-verdict,.sv-wall i.fell{animation:none}
+  .sv-wall i.fell{opacity:.4}
+  .sv-queen .gone{opacity:.12}
+}
