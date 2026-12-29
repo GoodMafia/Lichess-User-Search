@@ -20,14 +20,8 @@ function fieldGames(source) {
     );
   return fieldCache.get(source);
 }
-// The saved example keeps ratings without results: its squares say how the rating moved.
-function ratingGames(history) {
-  const points = chartPoints(history);
-  return points.map((p, i) => {
-    const diff = i ? p.rating - points[i - 1].rating : 0;
-    return { id: p.id, key: p.id, start: p.date, result: diff > 0 ? 0 : diff < 0 ? 2 : 1, rating: p.rating, precise: 1, byRating: true };
-  });
-}
+// The saved example keeps the date, the rating and the result of each game.
+const ratingGames = (history) => chartPoints(history).map((p) => ({ id: p.id, key: p.id, start: p.date, result: RESULT_KEYS.indexOf(p.result), rating: p.rating, precise: 1, brief: true }));
 
 // ---- Layouts: which column a game belongs to --------------------------------
 
@@ -44,16 +38,16 @@ const FIELD_GROUPS = {
   month(games) {
     const at = (g) => new Date(g.start);
     const scales = [
-      [(d) => d.getUTCFullYear() * 12 + d.getUTCMonth(), (k) => new Date(Date.UTC(Math.floor(k / 12), k % 12, 15)).toLocaleDateString(locale(), { month: 'short', year: '2-digit', timeZone: 'UTC' }).replace(/ г\.$/, '')],
-      [(d) => d.getUTCFullYear() * 4 + Math.floor(d.getUTCMonth() / 3), (k) => t('field.quarter', { q: (k % 4) + 1, y: String(Math.floor(k / 4)).slice(2) })],
-      [(d) => d.getUTCFullYear(), String],
+      [(d) => d.getFullYear() * 12 + d.getMonth(), (k) => new Date(Date.UTC(Math.floor(k / 12), k % 12, 15)).toLocaleDateString(locale(), { month: 'short', year: 'numeric', timeZone: 'UTC' }).replace(/ г\.$/, '')],
+      [(d) => d.getFullYear() * 4 + Math.floor(d.getMonth() / 3), (k) => t('field.quarter', { q: (k % 4) + 1, y: String(Math.floor(k / 4)).slice(2) })],
+      [(d) => d.getFullYear(), String],
     ];
     for (const [keyOf, label] of scales) {
       const keys = [...new Set(games.map((g) => keyOf(at(g))))].sort((a, b) => a - b);
-      if (keys.length <= 12 || keyOf === scales[2][0]) return bucketed(games, keys, (g) => keyOf(at(g)), label);
+      if (keys.length <= 12 || keyOf === scales[2][0]) return Object.assign(bucketed(games, keys, (g) => keyOf(at(g)), label), { scale: ['month', 'quarter', 'year'][scales.findIndex((s) => s[0] === keyOf)] });
     }
   },
-  result: (games) => bucketed(games, [0, 1, 2], (g) => g.result, (k) => t((games[0]?.byRating ? 'field.rating.' : 'field.result.') + RESULT_KEYS[k])),
+  result: (games) => bucketed(games, [0, 1, 2], (g) => g.result, (k) => t('field.result.' + RESULT_KEYS[k])),
   opponent: (games) =>
     bucketed(games, ['w2', 'w1', 'eq', 's1', 's2'], (g) => {
       if (g.rating == null || g.opponentRating == null) return null;
@@ -71,14 +65,16 @@ const FIELD_GROUPS = {
   },
   moves: (games) =>
     bucketed(games, ['20', '30', '40', '60', '61'], (g) => (g.moves == null ? null : g.moves <= 20 ? '20' : g.moves <= 30 ? '30' : g.moves <= 40 ? '40' : g.moves <= 60 ? '60' : '61'), (k) => t('field.moves.' + k)),
-  hour: (games) => bucketed(games, Array.from({ length: 24 }, (_, h) => h), (g) => (g.precise ? new Date(g.start).getUTCHours() : null), (h) => String(h).padStart(2, '0')),
+  hour: (games) => bucketed(games, Array.from({ length: 24 }, (_, h) => h), (g) => (g.precise ? new Date(g.start).getHours() : null), (h) => String(h).padStart(2, '0')),
   weekday: (games) =>
-    bucketed(games, [1, 2, 3, 4, 5, 6, 0], (g) => new Date(g.start).getUTCDay(), (d) => new Date(Date.UTC(2024, 0, 7 + d)).toLocaleDateString(locale(), { weekday: 'long', timeZone: 'UTC' })),
+    bucketed(games, [1, 2, 3, 4, 5, 6, 0], (g) => new Date(g.start).getDay(), (d) => new Date(Date.UTC(2024, 0, 7 + d)).toLocaleDateString(locale(), { weekday: 'long', timeZone: 'UTC' })),
   ending: (games) =>
     // Wins and losses end in the same ways; the colour tells them apart.
     bucketed(games, ['mate', 'resign', 'time', 'draw', 'other'], (g) => g.ending, (k) => t('field.ending.' + k)).filter((g) => g.key !== 'other' || g.games.length),
   color: (games) => bucketed(games, [0, 1], (g) => g.color, (k) => t(k ? 'color.black' : 'color.white')),
 };
+// The title names the step that the games were really grouped by.
+const monthScale = (games) => FIELD_GROUPS.month(games).scale;
 const RATING_VIEWS = ['month', 'result', 'hour', 'weekday']; // what the saved example can show
 
 // ---- The piece ---------------------------------------------------------------
@@ -160,7 +156,7 @@ const calmMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const easeMove = (k) => (k < 0.5 ? 8 * k ** 4 : 1 - (-2 * k + 2) ** 4 / 2);
 
 function gameLine(g) {
-  if (g.byRating) return `${date(g.start)} · ${num(g.rating)} · ${t('field.rating.' + RESULT_KEYS[g.result])}`;
+  if (g.brief) return `${t('result.' + RESULT_KEYS[g.result])} · ${date(g.start)} · ${num(g.rating)}`;
   const who = [g.opponent, g.opponentRating && `(${num(g.opponentRating)})`].filter(Boolean).join(' ');
   return [t('result.' + RESULT_KEYS[g.result]), who && t('field.against', { name: who }), g.opening && openingName(g.opening), g.moves && t('field.movesN', { n: g.moves }), date(g.start)].filter(Boolean).join(' · ');
 }
@@ -214,8 +210,7 @@ function createField(host) {
   };
 
   function legend() {
-    const kind = items[0]?.game.byRating ? 'field.rating.' : 'field.result.';
-    readout.innerHTML = `${RESULT_KEYS.map((key) => `<span class="key key-${key}">${esc(t(kind + key))}</span>`).join('')}<span class="field-note">${esc((current?.note !== t('field.noteBlocks') || !inBands()) && current?.note ? current.note : t('field.note'))}</span>`;
+    readout.innerHTML = `${RESULT_KEYS.map((key) => `<span class="key legend key-${key}">${esc(t('field.result.' + key))}</span>`).join('')}<span class="field-note">${esc((current?.note !== t('field.noteBlocks') || !inBands()) && current?.note ? current.note : t('field.note'))}</span>`;
   }
   function choose(i, pin = false) {
     chosen = i;
@@ -234,7 +229,7 @@ function createField(host) {
   const inset = (pitch) => pitch - (pitch > 7 ? 2 : pitch > 3 ? 1 : 0.4);
   const ordered = (list) => [...list].sort((a, b) => a.result - b.result || a.start - b.start);
   const scoreOf = (list) =>
-    list.length && !list[0].byRating ? pct(list.reduce((sum, g) => sum + [1, 0.5, 0][g.result], 0) / list.length) : '';
+    list.length ? pct(list.reduce((sum, g) => sum + [1, 0.5, 0][g.result], 0) / list.length) : '';
   const few = (list) => (list.length < LOW_SAMPLE ? ' few' : '');
   const spoken = (g, score) => esc(`${g.label}: ${gameCount(g.games.length)}${score && `, ${t('field.points', { score })}`}`);
 
@@ -268,7 +263,7 @@ function createField(host) {
     labels.innerHTML = groups
       .map((g, i) => {
         const score = scoreOf(g.games);
-        return `<div class="field-label${few(g.games)}" style="left:${g.x}px;width:${Math.max(wide[i], least)}px" title="${spoken(g, score)}"><b>${esc(g.label)}</b><span>${num(g.games.length)}${score ? ` · ${score}` : ''}</span>${g.moves ? `<small>${esc(g.moves)}</small>` : ''}</div>`;
+        return `<div class="field-label${few(g.games)}" style="left:${g.x}px;width:${Math.max(wide[i], least)}px" title="${spoken(g, score)}"><b>${esc(g.label)}</b><span>${esc(gameCount(g.games.length))}</span>${score ? `<span>${esc(t('field.points', { score }))}</span>` : ''}${g.moves ? `<small>${esc(g.moves)}</small>` : ''}</div>`;
       })
       .join('');
     return place;
@@ -295,13 +290,13 @@ function createField(host) {
   // On a phone names do not fit under blocks: each group is a band of its own.
   function bands(groups) {
     const place = new Map(),
-      head = groups.some((g) => g.moves) ? 48 : 28, foot = 18;
+      head = groups.some((g) => g.moves) ? 72 : 28, foot = 22;
     let pitch = 15, per = 1, rows = [];
     do {
       pitch -= 0.25;
       per = Math.max(1, Math.floor(width / pitch));
       rows = groups.map((g) => Math.max(1, Math.ceil(g.games.length / per)));
-    } while (pitch > 1.5 && rows.reduce((sum, r) => sum + r * pitch + head + foot, 0) > Math.max(420, groups.length * 74));
+    } while (pitch > 1.5 && rows.reduce((sum, r) => sum + r * pitch + head + foot, 0) > Math.max(420, groups.length * (head + foot + 26)));
     cell = inset(pitch);
     const tops = [];
     let y = 0;
@@ -314,9 +309,41 @@ function createField(host) {
     labels.innerHTML = groups
       .map((g, i) => {
         const score = scoreOf(g.games);
-        return `<div class="field-band${few(g.games)}" style="top:${tops[i]}px"><b>${esc(g.label)}</b><span>${num(g.games.length)}${score ? ` · ${score}` : ''}</span>${g.moves ? `<small>${esc(g.moves)}</small>` : ''}</div>`;
+        return `<div class="field-band${few(g.games)}" style="top:${tops[i]}px"><b>${esc(g.label)}</b><span>${esc(gameCount(g.games.length))}${score ? ` · ${esc(t('field.points', { score }))}` : ''}</span>${g.moves ? `<small><i>${esc(g.moves)}</i>${drill(g)}</small>` : ''}</div>`;
       })
       .join('');
+    return place;
+  }
+  // Long names on a wide screen: the name stands before its squares, in full.
+  const drill = (group) => {
+    if (!group.key || !group.games[0]?.line?.length) return '';
+    const family = openingFamily(group.games[0].opening);
+    const link = (url, key) => `<a class="field-drill" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(`${t(key)}: ${group.label}`)}">${esc(t(key))} ↗</a>`;
+    // The moves first: they teach the opening. Puzzles are tactics from later in such games.
+    return link(`https://lichess.org/analysis/pgn/${group.games[0].line.map(encodeURIComponent).join('_')}#explorer`, 'field.moves') + (PUZZLE_OPENINGS.has(family) ? link(`https://lichess.org/training/${openingSlug(family)}`, 'field.tactics') : '');
+  };
+  function lines(groups) {
+    const place = new Map(),
+      left = Math.min(330, width * 0.36),
+      room = width - left - 390, // the numbers and the link stand at the right edge
+      most = Math.max(1, ...groups.map((g) => g.games.length));
+    let pitch = 18;
+    while (pitch > 3 && Math.ceil(most / Math.floor(room / pitch)) * pitch > 40) pitch -= 0.25;
+    const per = Math.max(1, Math.floor(room / pitch));
+    cell = inset(pitch);
+    let y = 0;
+    labels.innerHTML = groups
+      .map((group) => {
+        const tall = Math.max(66, Math.ceil(group.games.length / per) * pitch + 30),
+          top = y + (tall - Math.ceil(group.games.length / per) * pitch) / 2,
+          score = scoreOf(group.games);
+        ordered(group.games).forEach((g, k) => place.set(g.key, [left + (k % per) * pitch, top + Math.floor(k / per) * pitch]));
+        const html = `<div class="field-line${few(group.games)}" style="top:${y}px;height:${tall}px;--name:${left - 24}px" title="${spoken(group, score)}"><span><b>${esc(group.label)}</b>${group.moves ? `<small>${esc(group.moves)}</small>` : ''}</span><span>${num(group.games.length)}${score ? ` · ${t('field.points', { score })}` : ''}</span><span class="field-act">${drill(group)}</span></div>`;
+        y += tall;
+        return html;
+      })
+      .join('');
+    setHeight(y);
     return place;
   }
   function piece(games, metrics) {
@@ -351,15 +378,16 @@ function createField(host) {
   const letter = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const inBands = () => {
     const count = current?.groups?.length;
-    return Boolean(count > 2 && current.wordy && (plot.clientWidth < 640 || plot.clientWidth / count < letter() * 6.6));
+    return Boolean(count > 2 && current.wordy && !(current.long && plot.clientWidth >= 640) && (plot.clientWidth < 640 || plot.clientWidth / count < letter() * 6.6));
   };
+  const inLines = () => Boolean(current?.long && !inBands() && plot.clientWidth >= 640);
   function setHeight(value) {
     height = Math.ceil(value);
     canvas.style.height = `${height}px`;
   }
   function layout(animate) {
     if (!current) return;
-    host.classList.toggle('is-bands', inBands());
+    host.classList.toggle('is-bands', inBands() || inLines());
     const box = plot.getBoundingClientRect(), ratio = Math.min(3, devicePixelRatio || 1);
     if (!box.width) return;
     const k = progress(), before = new Map();
@@ -367,9 +395,9 @@ function createField(host) {
     from = items.length ? from + (cell - from) * easeMove(k) : 0;
     width = box.width;
     const tallest = Math.max(190, Math.min(300, innerHeight * 0.3));
-    const place = current.metrics ? piece(current.games, current.metrics) : inBands() ? bands(current.groups) : current.wordy ? blocks(current.groups, tallest) : histogram(current.groups, tallest);
+    const place = current.metrics ? piece(current.games, current.metrics) : inLines() ? lines(current.groups) : inBands() ? bands(current.groups) : current.wordy ? blocks(current.groups, tallest) : histogram(current.groups, tallest);
     // The line of names is as high as its longest name.
-    labels.style.height = current.metrics || inBands() ? '' : `${Math.max(0, ...[...labels.children].map((l) => l.offsetTop + l.offsetHeight))}px`;
+    labels.style.height = current.metrics || inBands() || inLines() ? '' : `${Math.max(0, ...[...labels.children].map((l) => l.offsetTop + l.offsetHeight))}px`;
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -418,7 +446,7 @@ function createField(host) {
   new ResizeObserver(() => {
     if (current && Math.abs(plot.getBoundingClientRect().width - width) > 1) layout(false);
   }).observe(host);
-  new MutationObserver(repaint).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  new MutationObserver(repaint).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-palette'] });
 
   return {
     // {games, groups} for columns, {games, metrics} for the piece.
@@ -455,17 +483,22 @@ function paintStage(piece = null) {
   // Chess DNA waits for its numbers with the squares where they were.
   if (state.tab === 'dna' && !piece && stage.field && !box.hidden) return;
   box.hidden = !shown;
+  fold(box, 'months', Boolean(shown) && !piece && isSimple() && state.tab === 'overview');
   if (!shown) {
     stage.field?.clear();
     return;
   }
   stage.field ??= createField($('#field-body'));
-  const views = piece ? [] : games[0].byRating ? RATING_VIEWS : FIELD_VIEWS;
+  // Other ways to group the games belong to Overview; elsewhere the section's own one is enough.
+  const views = piece || (isSimple() && state.tab !== 'overview') ? [] : games[0].brief ? RATING_VIEWS : FIELD_VIEWS;
   if (stage.tab !== state.tab) Object.assign(stage, { tab: state.tab, view: '' });
-  const view = views.includes(stage.view) ? stage.view : views.includes(TAB_FIELD[state.tab]) ? TAB_FIELD[state.tab] : 'month';
+  const known = piece ? [] : games[0].brief ? RATING_VIEWS : FIELD_VIEWS;
+  let view = views.includes(stage.view) ? stage.view : known.includes(TAB_FIELD[state.tab]) ? TAB_FIELD[state.tab] : 'month';
+  // One month is one block and says nothing: show how the games ended instead.
+  if (view === 'month' && stage.view !== 'month' && known.includes('result') && FIELD_GROUPS.month(games).length < 2) view = 'result';
   $('#field-title').innerHTML = piece
     ? `<h2>${esc(piece.title)}</h2><p>${esc(piece.text)}</p>`
-    : `<h3>${esc(t('field.title.' + view))}</h3>`;
+    : `<h3>${esc(t(view === 'month' ? 'field.title.' + monthScale(games) : 'field.title.' + view))}</h3><p class="field-how"><b>${esc(t('field.how'))}</b>${RESULT_KEYS.map((key) => `<span class="key key-${key}">${esc(t('field.result.' + key))}</span>`).join('')}</p>`;
   $('#field-views').innerHTML = views.map((v) => `<button type="button" data-field="${v}" aria-pressed="${v === view}">${esc(t('field.view.' + v))}</button>`).join('');
   document.querySelectorAll('[data-field]').forEach((b) => {
     b.onclick = () => {
@@ -486,7 +519,7 @@ function paintStage(piece = null) {
   stage.field.set(
     piece
       ? { games, metrics: piece.metrics, label: t('field.pieceLabel', { name: piece.title }), note: piece.note }
-      : { games, groups: FIELD_GROUPS[view](games), wordy: view !== 'hour', label: t('field.label', { view: t('field.title.' + view) }), note: t(games[0].byRating ? 'field.note' : view === 'opening' ? 'field.noteOpening' : view === 'hour' ? 'field.noteHour' : view === 'weekday' ? 'field.noteDay' : 'field.noteBlocks') },
+      : { games, groups: FIELD_GROUPS[view](games), wordy: view !== 'hour', long: view === 'opening', label: t('field.label', { view: t('field.title.' + view) }), note: t(view === 'opening' ? 'field.noteOpening' : view === 'hour' ? 'field.noteHour' : view === 'weekday' ? 'field.noteDay' : 'field.noteBlocks', { zone: zoneName() }) },
     !quiet,
   );
 }

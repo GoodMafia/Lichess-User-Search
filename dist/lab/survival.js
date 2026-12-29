@@ -50,7 +50,7 @@ const survivalTitle = (tag) =>
 
 // The strip above the lobby.
 const survivalStrip = () =>
-  `<section class="sv-strip" aria-label="Pixel Survival">${survivalQueen()}<div class="sv-strip-text">${survivalTitle('h2')}<p>${t('sv.slogan')}</p></div><div class="sv-strip-go"><button type="button" class="sv-play" id="sv-strip-play">${t('sv.play')}</button><button type="button" class="sv-strip-chat" id="sv-strip-chat">${t('sv.chat.open')}</button></div></section>`;
+  `<section class="sv-strip" aria-label="Pixel Survival">${survivalQueen()}<div class="sv-strip-text">${survivalTitle('h3')}<p>${t('sv.what', { s: SURVIVAL_SECONDS })}</p></div><div class="sv-strip-go"><button type="button" class="sv-play" id="sv-strip-play">${t('sv.play')}</button><button type="button" class="sv-strip-chat" id="sv-strip-chat">${t('sv.chat.open')}</button></div></section>`;
 function survivalBindStrip() {
   $('#sv-strip-play').onclick = () => {
     survivalNew();
@@ -71,13 +71,14 @@ function survivalGameIndex() {
     lab.params.delete('g');
     return asked - 1;
   }
-  let last = -1;
+  // The first game is any of them, then they go in turn, so none repeats early.
+  let last = null;
   try {
-    last = Number(localStorage.getItem('lda-survival-last') ?? -1);
+    last = localStorage.getItem('lda-survival-last');
   } catch {
-    // The first game then comes first.
+    // Any game will do.
   }
-  return (last + 1) % SURVIVAL_GAMES.length;
+  return last == null ? Math.floor(Math.random() * SURVIVAL_GAMES.length) : (Number(last) + 1) % SURVIVAL_GAMES.length;
 }
 function survivalNew({ intro = false, game = survivalGameIndex() } = {}) {
   survival = { game, at: 0, marks: [], phase: intro ? 'intro' : 'play', pick: null, move: null, deadline: 0 };
@@ -183,23 +184,30 @@ function survivalBoard(node) {
     ghost = survivalDead() && !survival.fell && survival.marks.length > (shown ? survivalReach(survival.marks) : -1);
   const fen = shown && survival.move ? survivalAfter(moment.fen, survival.move) : moment.fen;
   const last = shown ? survival.move : moment.last;
-  let verdict = '';
+  let verdict = '',
+    spots = [];
   if (shown) {
+    // The strongest move is framed on the board too, not only named in the text.
+    if (moment.top !== survival.move) spots = [moment.top.slice(0, 2), moment.top.slice(2, 4)].map((square) => [square, 'good']);
     const mine = survival.move ? survivalSan(moment, survival.move) : null;
     const heading = !good ? (survival.fell ? t('sv.out') : t('sv.miss')) : ghost ? t('sv.ghost.good') : t('sv.alive');
     const lines = [
       mine ? t(good ? 'sv.yours.good' : 'sv.yours.bad', { move: mine, lost: Math.max(0, Math.round(moment.best - moment.ev[survival.move])) }) : t('sv.late'),
-      t('sv.original', { move: survivalSan(moment, moment.played) }),
     ];
-    if (moment.top !== moment.played && moment.top !== survival.move) lines.push(t('sv.engine', { move: survivalSan(moment, moment.top) }));
+    const frame = moment.top === survival.move ? '' : '<i class="sv-frame"></i>';
+    if (moment.top === moment.played) lines.push(frame + t('sv.agree', { move: survivalSan(moment, moment.top) }));
+    else {
+      lines.push(t('sv.original', { move: survivalSan(moment, moment.played) }));
+      if (frame) lines.push(frame + t('sv.engine', { move: survivalSan(moment, moment.top) }));
+    }
     lines.push(t('sv.share.of', { a: moment.ok, b: Object.keys(moment.ev).length }));
-    verdict = `<div class="sv-verdict ${good ? 'good' : 'bad'}">${survival.fell ? survivalQueen(1) : ''}<h2>${heading}</h2>${lines.map((l) => `<p>${l}</p>`).join('')}${survival.fell && survival.at + 1 < total ? `<p class="sv-note">${t('sv.ghost.hint')}</p>` : ''}<button type="button" class="sv-play" id="sv-next">${t(survival.at + 1 >= total ? 'sv.result' : survival.fell ? 'sv.ghost.go' : 'sv.next')}</button></div>`;
+    verdict = `<div class="sv-verdict ${good ? 'good' : 'bad'}">${survival.fell ? survivalQueen(1) : ''}<h2>${heading}</h2><p class="sv-main">${lines[0]}</p><button type="button" class="sv-play" id="sv-next">${t(survival.at + 1 >= total ? 'sv.result' : survival.fell ? 'sv.ghost.go' : 'sv.next')}</button>${lines.slice(1).map((l) => `<p>${l}</p>`).join('')}${survival.fell && survival.at + 1 < total ? `<p class="sv-note">${t('sv.ghost.hint')}</p>` : ''}</div>`;
   }
   node.innerHTML = `<section class="sv-game${ghost ? ' is-ghost' : ''}">
     <div class="sv-head">${survivalDots(total)}<p>${t('sv.moment', { a: survival.at + 1, b: total })}${ghost ? ` <b class="sv-tag">${t('sv.ghost')}</b>` : ''}</p></div>
     <div class="sv-board-wrap">
       <div class="sv-clock" role="timer" aria-label="${esc(t('sv.clock'))}"><i></i><span></span></div>
-      <div class="sv-board">${boardSVG(fen, { last })}${shown || survival.held ? '' : '<div class="sv-squares"></div>'}</div>
+      <div class="sv-board">${boardSVG(fen, { last, spots })}${shown || survival.held ? '' : '<div class="sv-squares"></div>'}</div>
     </div>
     <div class="sv-side">${shown ? verdict : survival.held ? `<h2>${t('sv.chat.held')}</h2><p>${t('sv.chat.wait')}</p>` : `<h2>${t('sv.your.move')}</h2><p>${t('sv.tap')}</p>`}${svChat ? `<div class="sv-chat" id="sv-chat">${survivalChatPanel()}</div>${shown ? '' : `<button type="button" id="sv-reveal">${t('sv.chat.reveal')}</button>`}` : ''}</div></section>`;
   const clock = node.querySelector('.sv-clock');

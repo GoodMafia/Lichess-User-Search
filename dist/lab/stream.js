@@ -2,7 +2,7 @@
 // (server/rooms.py), or the Twitch chat, read anonymously straight from the browser.
 
 const STREAM_SECONDS = 30;
-const stream = { mode: 'room', server: '', room: null, me: null, socket: null, chat: null };
+const stream = { mode: 'twitch', server: '', room: null, me: null, socket: null, chat: null };
 
 const streamServer = (value) => {
   try {
@@ -59,7 +59,7 @@ LAB_VIEWS.stream = (node) => {
   const code = (lab.params?.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
   const given = streamServer(lab.params?.get('server') || '');
   if (code && !stream.room) stream.mode = 'room';
-  node.innerHTML = `<div class="lab-seg" role="group" aria-label="${esc(t('lab.stream.mode'))}">${['room', 'twitch'].map((m) => `<button type="button" data-how="${m}" aria-pressed="${m === stream.mode}">${t('lab.stream.' + m)}</button>`).join('')}</div><div id="stream"></div>`;
+  node.innerHTML = `<div class="lab-seg" role="group" aria-label="${esc(t('lab.stream.mode'))}">${['twitch', 'room'].map((m) => `<button type="button" data-how="${m}" aria-pressed="${m === stream.mode}">${t('lab.stream.' + m)}</button>`).join('')}</div><div id="stream"></div>`;
   node.querySelectorAll('[data-how]').forEach(
     (b) =>
       (b.onclick = () => {

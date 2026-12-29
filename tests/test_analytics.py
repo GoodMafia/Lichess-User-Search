@@ -29,6 +29,12 @@ READY = "state.job?.stage === 'complete' && !document.querySelector('#tab-conten
 
 
 @unittest.skipIf(sync_playwright is None, "Playwright is not installed")
+def set_theme(page, choice):
+    page.click("#settings-open")
+    page.click(f"#set-theme [value={choice}]")
+    page.click("#settings-close")
+
+
 class AnalyticsTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -108,7 +114,7 @@ class AnalyticsTests(unittest.TestCase):
         set_mode(page, "advanced")
         page.click("[data-lang=ru]")
         page.click("[data-lang=ru]")
-        page.click("#theme-toggle")
+        set_theme(page, "light")
         open_tab(page, "wrapped")
         page.wait_for_selector("[data-share=download]")
         with page.expect_download():
@@ -160,7 +166,7 @@ class AnalyticsTests(unittest.TestCase):
     def test_the_site_works_when_the_service_is_unreachable(self):
         page = self.open(script="blocked")
         self.analyze(page)
-        page.click("#theme-toggle")
+        set_theme(page, "light")
         self.assertEqual(len(self.requests), 1)
         self.assertEqual(page.errors, [])
 
@@ -169,7 +175,7 @@ class AnalyticsTests(unittest.TestCase):
             with self.subTest(options=list(options)):
                 page = self.open(**options)
                 self.analyze(page)
-                page.click("#theme-toggle")
+                set_theme(page, "light")
                 self.assertEqual((self.requests, page.errors), ([], []))
 
 

@@ -4,10 +4,32 @@ const scoutState = { name: '', platform: '', speed: '', window: 300, job: null }
 const scoutPlatform = () => scoutState.platform || state.platform;
 const SCOUT_MIN = 10; // fewer games than this make no observation
 
-const exampleLinks = (ids, color) =>
-  (ids || []).length
-    ? `<span class="scout-links">${ids.map((id, i) => `<a href="${gameUrl(id, color)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t('scout.example', { n: i + 1 }))}">${i + 1}↗</a>`).join('')}</span>`
+// "Examples: 1, 2, 3": each number opens a game. ``ply`` opens it at that move.
+const numberedLinks = (urls) =>
+  urls.length
+    ? `<span class="scout-links"><span>${t('scout.examples')}</span>${urls.map((url, i) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t('scout.example', { n: i + 1 }))}">${i + 1}</a>`).join('')}</span>`
     : '';
+const exampleLinks = (ids, color) => numberedLinks((ids || []).map((id) => gameUrl(id, color)));
+
+// Names to start with: the latest opponents of the open report, else two well-known players.
+function quickNames() {
+  const live = isLive(state.dataset) && !isExample(),
+    seen = new Set();
+  const rivals = !live ? [] : [...(stageGames() || [])].reverse().map((g) => g.opponent).filter((name) => name && LINK_USER.test(name) && !seen.has(name) && seen.add(name)).slice(0, 4);
+  const names = rivals.length ? rivals.map((name) => [state.dataset.platform, name, name]) : [['lichess', 'DrNykterstein', 'DrNykterstein (Lichess)'], ['chesscom', 'Hikaru', 'Hikaru (Chess.com)']];
+  return `<p class="quick-names"><span>${t(rivals.length ? 'quick.rivals' : 'quick.examples')}</span>${names.map(([platform, name, label]) => `<button type="button" class="text-button" data-quick="${esc(name)}" data-site="${platform}">${esc(label)}</button>`).join('')}</p>`;
+}
+function bindQuickNames(field, site, form, choose) {
+  document.querySelectorAll('[data-quick]').forEach((button) => {
+    button.onclick = () => {
+      choose(button.dataset.site); // may draw the form again
+      const input = $(field);
+      input.value = button.dataset.quick;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      $(form).requestSubmit();
+    };
+  });
+}
 
 // Puts Opponent Scout on screen, with or without an analysis of your own.
 function showScout(focus = true) {
@@ -19,7 +41,12 @@ function scoutView() {
   state.view++;
   const speeds = PLATFORM_SPEEDS[scoutPlatform()];
   if (!speeds.includes(scoutState.speed)) scoutState.speed = '';
-  $('#tab-content').innerHTML = `<form id="scout-form" class="controls"><input id="scout-name" type="text" maxlength="30" required autocomplete="off" placeholder="${esc(t('scout.name'))}" aria-label="${esc(t('scout.name'))}" value="${esc(scoutState.name)}"><select id="scout-platform" aria-label="${esc(t('platform.rival'))}">${options(Object.entries(PLATFORMS), scoutPlatform())}</select><select id="scout-speed" aria-label="${esc(t('search.speed'))}">${options([['', t('speed.all')], ...speeds.map((s) => [s, speedName(s)])], scoutState.speed)}</select><select id="scout-window" aria-label="${esc(t('search.count'))}">${options([100, 300, 500, 1000].map((n) => [n, t('compare.upTo', { n })]), scoutState.window)}</select><button class="primary" type="submit">${t('scout.submit')}</button></form><div id="scout-result"></div>`;
+  $('#tab-content').innerHTML = `<form id="scout-form" class="controls"><input id="scout-name" type="text" maxlength="30" required autocomplete="off" placeholder="${esc(t('scout.name'))}" aria-label="${esc(t('scout.name'))}" value="${esc(scoutState.name)}"><select id="scout-platform" aria-label="${esc(t('platform.rival'))}">${options(Object.entries(PLATFORMS), scoutPlatform())}</select><select id="scout-speed" aria-label="${esc(t('search.speed'))}">${options([['', t('speed.all')], ...speeds.map((s) => [s, speedName(s)])], scoutState.speed)}</select><select id="scout-window" aria-label="${esc(t('search.count'))}">${options([100, 300, 500, 1000].map((n) => [n, t('compare.upTo', { n })]), scoutState.window)}</select><button class="primary" type="submit">${t('scout.submit')}</button></form>${quickNames()}<div id="scout-result"></div>`;
+  bindQuickNames('#scout-name', '#scout-platform', '#scout-form', (platform) => {
+    if (platform === scoutPlatform()) return;
+    scoutState.platform = platform;
+    scoutView();
+  });
   $('#scout-name').oninput = (e) => (scoutState.name = e.target.value.trim());
   $('#scout-speed').onchange = (e) => (scoutState.speed = e.target.value);
   $('#scout-platform').onchange = (e) => {
@@ -183,10 +210,7 @@ function shiftTable(d) {
 }
 
 // Where the opponent goes wrong. Counted by its own report, so the rest of the page does not wait.
-const mistakeLinks = (rows) =>
-  rows.length
-    ? `<span class="scout-links">${rows.map((x, i) => `<a href="${gameUrl(x.id, x.color)}${x.id.length > 8 ? '' : '#' + x.ply}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t('scout.example', { n: i + 1 }))}">${i + 1}↗</a>`).join('')}</span>`
-    : '';
+const mistakeLinks = (rows) => numberedLinks(rows.map((x) => gameUrl(x.id, x.color) + (x.id.length > 8 ? '' : '#' + x.ply)));
 
 // The sentences behind the card, shared by the page and the downloaded report.
 function mistakeFacts(d) {
@@ -194,7 +218,7 @@ function mistakeFacts(d) {
   const worst = measured.reduce((a, b) => (!a || b.rate > a.rate ? b : a), null);
   return {
     head: worst ? t('scout.mistakes.head.' + worst.key, { rate: num(worst.rate) }) : '',
-    pieces: d.pieces.length ? t('scout.mistakes.pieces', { list: d.pieces.slice(0, 3).map((p) => `${t('scout.mistakes.piece.' + p.key)} ${pct(p.share)}`).join(', ') }) : '',
+    pieces: d.pieces.length ? t('scout.mistakes.pieces', { list: d.pieces.slice(0, 3).map((p) => `${t('scout.mistakes.piece.' + p.key)} — ${num(p.n)}`).join(', ') }) : '',
     causes: d.causes.slice(0, 2).map((c) => ({
       text: t('scout.mistakes.cause.' + c.key, { in: num(c.in.rate), out: num(c.out.rate), moves: num(c.in.moves) }),
       tip: t('scout.mistakes.tip.' + c.key),
@@ -218,7 +242,7 @@ function mistakesHTML(d) {
     : `<p>${esc(t('scout.mistakes.noCause'))}</p>`;
   return `${facts.head ? `<p class="answer-head">${esc(facts.head)}</p>` : ''}
     <h4>${t('scout.mistakes.per100')}</h4><div class="mini-list">${phases}</div>
-    <h4>${t('scout.mistakes.what')}</h4><div class="mini-list">${types}</div>${facts.pieces ? `<p>${esc(facts.pieces)}</p>` : ''}
+    <h4>${t('scout.mistakes.what')}</h4><p class="muted">${esc(t('scout.mistakes.share', { n: num(d.errors) }))}</p><div class="mini-list">${types}</div>${facts.pieces ? `<p>${esc(facts.pieces)}</p>` : ''}
     <h4>${t('scout.mistakes.why')}</h4>${causes}
     <p class="table-note">${esc(facts.method)}</p>`;
 }
@@ -296,12 +320,12 @@ function drawScout(slot, job) {
   report('dna', dataset, { window: scoutState.window > 500 ? 500 : scoutState.window, speed: job.speed || null })
     .then((dna) => {
       if (!face.isConnected) return;
-      const archetype = dna.enough && dna.archetype;
+      const type = typeWords(dna, false);
       if (dna.enough) face.innerHTML = pieceSVG(dna.metrics, dna.n);
-      if (archetype) $('#scout-type').textContent = t('archetype.' + archetype.key);
+      if (type) $('#scout-type').textContent = type.title;
       if (!style) return;
       style.innerHTML = dna.enough
-        ? `${archetype ? `<p class="answer-head">${esc(t('archetype.' + archetype.key))}</p>` : ''}${strandList(dna.metrics.filter((m) => m.group === 'style'))}<p class="table-note">${t('simple.styleNotStrength')}</p>`
+        ? `${type ? `<p class="answer-head">${esc(type.title)}</p><p>${esc(type.text)}</p>` : ''}${strandList(dna.metrics.filter((m) => m.group === 'style'))}<p class="table-note">${t('simple.styleNotStrength')}</p>`
         : `<p class="muted">${esc(t('dna.tooFew', { min: dna.minGames, n: dna.n }))}</p>`;
     })
     .catch((error) => style && (style.textContent = errorText(error)));

@@ -10,7 +10,7 @@ const LINK_SPEEDS = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'co
 const MODE_TABS = ['overview', 'performance', 'openings', 'time', 'coach'];
 // The time control a section is showing, when it is not the one a fresh load would.
 function linkView(tab) {
-  if (tab === 'dna') return viewState.dnaSpeed || '';
+  if (tab === 'dna') return viewState.dnaSpeed === state.speed ? '' : viewState.dnaSpeed || '';
   const speeds = datasetSpeeds();
   return MODE_TABS.includes(tab) && speeds.length > 1 && state.speed !== speeds[0] ? state.speed : '';
 }
@@ -45,7 +45,7 @@ function parseLink(search) {
     const user = params.get('user').trim();
     if (!LINK_USER.test(user)) return { type: 'invalid' };
     const games = LINK_GAMES.includes(Number(params.get('games'))) ? Number(params.get('games')) : 300;
-    const view = LINK_SPEEDS.includes(params.get('view')) ? params.get('view') : '';
+    const view = [...LINK_SPEEDS, 'all'].includes(params.get('view')) ? params.get('view') : '';
     return { type: 'player', user, speed, games, platform, view, tab: tabs.includes(params.get('tab')) ? params.get('tab') : '' };
   }
   if (ownTools.includes(params.get('tab'))) return { type: 'tool', tab: params.get('tab') };
@@ -146,8 +146,9 @@ let pendingLink = null;
 async function restoreView(link) {
   const tab = link.tab || 'overview';
   if (tab === 'dna') {
-    if (viewState.dnaSpeed === link.view || (link.view && !datasetSpeeds().includes(link.view))) return;
-    viewState.dnaSpeed = link.view;
+    const wanted = link.view || null;
+    if (viewState.dnaSpeed === wanted || (wanted && wanted !== 'all' && !datasetSpeeds().includes(wanted))) return;
+    viewState.dnaSpeed = wanted;
     return render();
   }
   const speeds = datasetSpeeds(),

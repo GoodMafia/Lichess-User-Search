@@ -1,5 +1,6 @@
 """Lichess Wrapped: a period summary that states exactly what it covers."""
 
+from bisect import bisect_right
 from collections import Counter
 from datetime import datetime, timezone
 
@@ -17,8 +18,23 @@ def _stamp(ms):
     return datetime.fromtimestamp(ms / 1000, timezone.utc)
 
 
+def _clock(zone):
+    """Moment → the same moment on the reader's clock, so that days and months are theirs.
+
+    ``zone`` is [[from, minutes east of UTC], ...], one entry for each change of the
+    clock, oldest first. Anything else leaves the times in UTC.
+    """
+    ok = (isinstance(zone, list) and 0 < len(zone) <= 200
+          and all(isinstance(z, (list, tuple)) and len(z) == 2 and all(type(v) in (int, float) for v in z)
+                  and abs(z[1]) <= 14 * 60 for z in zone))
+    if not ok:
+        return lambda ms: ms
+    starts, shifts = [z[0] for z in zone], [int(z[1]) * 60_000 for z in zone]
+    return lambda ms: ms + shifts[max(0, bisect_right(starts, ms) - 1)]
+
+
 def _period_bounds(period):
-    """``all``, ``YYYY`` or ``YYYY-MM`` → (start, end) in UTC milliseconds."""
+    """``all``, ``YYYY`` or ``YYYY-MM`` → (start, end) in milliseconds of the reader's clock."""
     if period == "all":
         return None, None
     try:
@@ -37,22 +53,22 @@ def _game_ref(game, **extra):
             "color": game.color, "result": game.result, **extra}
 
 
-def _streaks(games):
+def _streaks(games, local):
     best, run, days_best, days_run, previous = [], [], 0, 0, None
     for game in games:
         run = run + [game] if game.result == "win" else []
         if len(run) > len(best):
             best = run
-    for day in sorted({game.start // DAY for game in games}):
+    for day in sorted({local(game.start) // DAY for game in games}):
         days_run = days_run + 1 if previous == day - 1 else 1
         days_best, previous = max(days_best, days_run), day
     return best, days_best
 
 
-def _months(games):
+def _months(games, local):
     groups = {}
     for game in games:
-        groups.setdefault(_stamp(game.start).strftime("%Y-%m"), []).append(game)
+        groups.setdefault(_stamp(local(game.start)).strftime("%Y-%m"), []).append(game)
     return [{"month": month, **_record(group)} for month, group in sorted(groups.items())]
 
 
@@ -93,23 +109,26 @@ def _rival(games):
             "ids": [g.id for g in reversed(rows) if g.id][:3]}
 
 
-def wrapped(games, username, period="all", speed=None, requested=None, truncated=False, source_speed=None):
+def wrapped(games, username, period="all", speed=None, requested=None, truncated=False, source_speed=None,
+            zone=None):
     """Summarize one period.
 
     ``requested``/``truncated`` describe the download so that a truncated history
     is never presented as complete. ``source_speed`` is the download filter.
+    ``zone`` is the reader's clock (see ``_clock``).
     """
     everything = select_games(games, username, speed=speed, all_speeds=True)
     latest = LATEST.get(period)
+    local = _clock(zone)
     start, end = (None, None) if latest else _period_bounds(period)
-    chosen = [g for g in everything if start is None or start <= g.start < end]
+    chosen = [g for g in everything if start is None or start <= local(g.start) < end]
     if latest:
         chosen = chosen[-latest:]
-    available = sorted({_stamp(g.start).strftime("%Y-%m") for g in everything})
+    available = sorted({_stamp(local(g.start)).strftime("%Y-%m") for g in everything})
 
     oldest = min((g.start for g in select_games(games, username, all_speeds=True)), default=None)
     # The latest N are complete when N games are there, however long the history is.
-    complete = (not truncated or (start is not None and oldest is not None and oldest < start)
+    complete = (not truncated or (start is not None and oldest is not None and local(oldest) < start)
                 or (latest is not None and len(chosen) == latest))
     coverage = {
         "complete": complete, "truncated": truncated, "oldest": oldest,
@@ -132,8 +151,8 @@ def wrapped(games, username, period="all", speed=None, requested=None, truncated
     for color in ("white", "black"):
         counts = Counter(n for g in chosen if g.color == color and (n := opening_family(g)))
         openings[color] = [{"name": n, "n": c} for n, c in counts.most_common(3)]
-    best_streak, day_streak = _streaks(chosen)
-    months = _months(chosen)
+    best_streak, day_streak = _streaks(chosen, local)
+    months = _months(chosen, local)
 
     ratings = {}
     for name in SPEEDS:
@@ -147,7 +166,7 @@ def wrapped(games, username, period="all", speed=None, requested=None, truncated
                 "history": points[:: max(1, len(points) // 150)] + ([points[-1]] if len(points) > 150 else []),
             }
 
-    days = Counter(g.start // DAY for g in chosen)
+    days = Counter(local(g.start) // DAY for g in chosen)
     busiest_day, busiest_count = max(days.items(), key=lambda item: (item[1], item[0]))
     achievements = [
         {"key": "activeDays", "value": len(days)},

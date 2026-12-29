@@ -32,8 +32,33 @@ const LAB_CHALLENGES = [
   ['americans', [['chesscom', 'Hikaru'], ['chesscom', 'FabianoCaruana']]],
 ];
 const LAB_SECONDS = 20;
+const WHO_ROUNDS = [5, 10, 20, 30, 50];
+const WHO_GAMES = [300, 1000];
+const WHO_SET = 'lda-who-set';
+// Length of a game and how far back it reaches: from a challenge link, else the last choice.
+function whoSettings() {
+  let kept = {};
+  try {
+    kept = JSON.parse(localStorage.getItem(WHO_SET)) || {};
+  } catch {
+    // Nothing stored: the defaults apply.
+  }
+  const pick = (list, ...values) => values.map(Number).find((v) => list.includes(v));
+  return { rounds: pick(WHO_ROUNDS, lab.params?.get('n'), kept.rounds, 10), games: pick(WHO_GAMES, lab.params?.get('g'), kept.games, 300) };
+}
 const labMasterName = (name) => LAB_MASTERS.find((m) => m[1] === name)?.[2] || name;
 
+// A ready set of masters: starts at once. The players who were here can be brought back.
+function labChallenge(id) {
+  const set = LAB_CHALLENGES.find((c) => c[0] === id)[1],
+    known = (p) => LAB_CHALLENGES.some((c) => c[1].some((m) => m[0] === p.platform && m[1].toLowerCase() === p.name.toLowerCase()));
+  if (lab.cast.some((p) => !known(p))) lab.before = lab.cast.map((p) => [p.platform, p.name]);
+  const { timed = true, rounds, games } = lab.keep.who || {};
+  labSetCast(set);
+  lab.keep.who = { timed, ...(rounds ? { rounds, games } : whoSettings()), auto: true };
+  lab.castOpen = false;
+  labShow('who');
+}
 function labSetCast(list) {
   lab.cast = [];
   lab.keep = {};
@@ -42,15 +67,28 @@ function labSetCast(list) {
 
 LAB_VIEWS.who = (node) => {
   const game = (lab.keep.who ??= { timed: true });
+  if (!game.rounds) Object.assign(game, whoSettings());
   node.innerHTML = `<div id="who"></div>`;
   const box = $('#who');
   let timer = null;
   const deal = (seed) => {
     lab.keep.seed = seed;
     syncAddress(true);
-    labRun(box, (say) => labCall('who', lab.cast, { seed, rounds: 7 }, say), (data) => {
+    const load = async (say) => {
+      // Players read with a shorter history than asked for are read again.
+      for (const player of lab.cast) {
+        if (player.loading) await player.loading;
+        if ((player.max || LAB_GAMES) < game.games && (player.status !== 'ready' || player.count >= LAB_GAMES - 10)) {
+          player.max = game.games;
+          player.status = 'idle';
+        }
+      }
+      return labCall('who', lab.cast, { seed, rounds: game.rounds }, say);
+    };
+    labRun(box, load, (data) => {
       Object.assign(game, { data, at: 0, marks: [], points: 0, right: 0, streak: 0, best: 0, picked: null, left: null, recorded: false });
       paint();
+      if (data.questions.length && data.questions.length < game.rounds) labToast(t('lab.who.fewer', { n: data.questions.length }));
     }, t('lab.wait'));
   };
   const stopClock = () => {
@@ -148,32 +186,38 @@ LAB_VIEWS.who = (node) => {
     labBurst(box.querySelector('.lab-huge'), game.right * 10);
     $('#who-again').onclick = () => deal(labSeed());
     $('#who-menu').onclick = () => {
-      lab.keep.who = { timed: game.timed };
+      lab.keep.who = { timed: game.timed, rounds: game.rounds, games: game.games };
       labRender();
     };
     labShareBlock($('#who-share'), {
       tool: 'who', title: t('lab.who.name'), big: `${num(game.points)} · ${t('lab.score', { a: game.right, b: total })}`,
       fen: last.fen, flip: last.ply % 2 === 1, last: last.last,
       rows: [[t('lab.cast'), lab.cast.map((p) => p.name).join(', ')], [t('lab.who.streak', { n: game.best }), ''], [t('lab.who.shared', { n: data.shared }), '']],
-    }, labLinkTo('who', { seed: lab.keep.seed }));
+    }, labLinkTo('who', { seed: lab.keep.seed, n: game.rounds, g: game.games }));
   };
   if (game.data) return paint();
   const best = labBest('who');
   box.innerHTML = `<div class="lab-start"><div class="lab-start-main"><h3>${t('lab.who.yours')}</h3><p>${lab.cast.length >= 2 ? labCastSummary() : t('lab.need.two')}</p>
+      <div class="lab-row">${labSelect('who-rounds', t('lab.who.rounds'), WHO_ROUNDS.map((n) => `<option value="${n}"${n === game.rounds ? ' selected' : ''}>${n}</option>`).join(''))}${labSelect('who-games', t('lab.who.games'), WHO_GAMES.map((n) => `<option value="${n}"${n === game.games ? ' selected' : ''}>${num(n)}</option>`).join(''))}</div>
       <label class="lab-check"><input type="checkbox" id="who-timed"${game.timed ? ' checked' : ''}><span>${t('lab.who.timed', { n: LAB_SECONDS })}</span></label>
-      <button type="button" class="lab-go lab-big" id="who-start"${lab.cast.length >= 2 ? '' : ' disabled'}>${t('lab.who.start')}</button></div>
+      <button type="button" class="lab-go lab-big" id="who-start"${lab.cast.length >= 2 ? '' : ' disabled'}>${t('lab.who.start', { n: game.rounds })}</button></div>
     <div class="lab-challenges"><h3>${t('lab.who.challenges')}</h3>${LAB_CHALLENGES.map(([id, list]) => `<button type="button" data-challenge="${id}"><b>${t(`lab.who.ch.${id}`)}</b><small>${list.map((p) => esc(labMasterName(p[1]))).join(' · ')}</small></button>`).join('')}<p class="lab-note">${t('lab.who.chnote')}</p></div></div>`;
   $('#who-timed').onchange = () => (game.timed = $('#who-timed').checked);
+  const keep = () => {
+    game.rounds = Number($('#who-rounds').value);
+    game.games = Number($('#who-games').value);
+    $('#who-start').textContent = t('lab.who.start', { n: game.rounds });
+    try {
+      localStorage.setItem(WHO_SET, JSON.stringify({ rounds: game.rounds, games: game.games }));
+    } catch {
+      // The choice then lasts until the page is closed.
+    }
+  };
+  $('#who-rounds').onchange = $('#who-games').onchange = keep;
   $('#who-start').onclick = () => deal(Number(lab.params?.get('seed')) || labSeed());
   box.querySelectorAll('[data-challenge]').forEach(
     (b) =>
-      (b.onclick = () => {
-        labSetCast(LAB_CHALLENGES.find((c) => c[0] === b.dataset.challenge)[1]);
-        lab.keep.who = { timed: game.timed, auto: true };
-        lab.castOpen = false;
-        labRender();
-        syncAddress(true);
-      }),
+      (b.onclick = () => labChallenge(b.dataset.challenge)),
   );
   // On a phone an open player form would push the ready challenges off the screen.
   if (!lab.cast.length && lab.castOpen == null && matchMedia('(max-width: 600px)').matches) {
@@ -217,6 +261,14 @@ function labTreeSVG(root) {
     .join('')}</svg>`;
 }
 
+// The end of a line for a caption: from the start of a move, never from its middle.
+function labTail(line) {
+  const parts = line.split(' ');
+  let from = Math.max(0, parts.length - 3);
+  while (from > 0 && !/^\d+\./.test(parts[from])) from--;
+  return (from ? '… ' : '') + parts.slice(from).join(' ');
+}
+
 LAB_VIEWS.multi = (node) => {
   if (labNeed(node, 1)) return;
   const keep = (lab.keep.multi ??= { filter: 'branches', chosen: null, data: {}, seen: new Set() });
@@ -240,7 +292,7 @@ LAB_VIEWS.multi = (node) => {
     keep.chosen ??= 0;
     box.innerHTML = `<p class="lab-note">${t('lab.multi.found', { n: data.found })}</p><div class="lab-tiles">${data.positions
       .slice(0, 12)
-      .map((p, i) => `<button type="button" data-pos="${i}" aria-pressed="${i === keep.chosen}">${boardSVG(p.fen, { flip: p.side === 'black', hidden: true })}<b>${esc(p.line.split(' ').slice(-3).join(' '))}</b><small>${t('lab.multi.reached', { count: p.n })}</small></button>`)
+      .map((p, i) => `<button type="button" data-pos="${i}" aria-pressed="${i === keep.chosen}">${boardSVG(p.fen, { flip: p.side === 'black', hidden: true })}<b>${esc(labTail(p.line))}</b><small>${t('lab.multi.reached', { count: p.n })}</small></button>`)
       .join('')}</div><div id="multi-one"></div>`;
     box.querySelectorAll('[data-pos]').forEach(
       (b) =>
@@ -485,13 +537,19 @@ LAB_VIEWS.never = (node) => {
   const keep = (lab.keep.never ??= { a: lab.cast[0].id, b: lab.cast[1]?.id || lab.cast[0].id, aPart: 'all', bPart: 'all', mode: 'sample', seed: labSeed() });
   if (keep.a === keep.b && keep.aPart === keep.bPart) Object.assign(keep, { aPart: 'early', bPart: 'late' });
   const parts = (selected) => ['all', 'early', 'late'].map((v) => `<option value="${v}"${v === selected ? ' selected' : ''}>${t('lab.never.' + v)}</option>`).join('');
-  node.innerHTML = `<div class="lab-versus">${['a', 'b'].map((k) => `<fieldset><legend>${t(k === 'a' ? 'lab.never.white' : 'lab.never.black')}</legend>${labSelect('never-' + k, t('lab.player'), labOptions(keep[k]))}${labSelect(`never-${k}-part`, t('lab.never.period'), parts(keep[k + 'Part']))}</fieldset>`).join('')}</div>
-    <div class="lab-row">${labSelect('never-mode', t('lab.never.mode'), ['sample', 'top', 'long', 'ml'].map((m) => `<option value="${m}"${m === keep.mode ? ' selected' : ''}>${t('lab.never.' + m)}</option>`).join(''))}<button type="button" class="lab-go lab-big" id="never-go">${t('lab.never.go')}</button></div>
-    <div class="lab-row"><button type="button" id="never-more">${t('lab.never.more', { n: 1000 })}</button><button type="button" id="never-tree">${t('lab.never.tree')}</button><span id="never-load" role="status"></span></div>
+  node.innerHTML = `<div class="lab-versus">${['a', 'b'].map((k) => `<fieldset><legend>${t(k === 'a' ? 'lab.never.white' : 'lab.never.black')}</legend>${labSelect('never-' + k, t('lab.player'), labOptions(keep[k]))}</fieldset>`).join('')}</div>
+    <div class="lab-row"><button type="button" class="lab-go lab-big" id="never-go">${t('lab.never.go')}</button><button type="button" id="never-tree">${t('lab.never.tree')}</button></div>
+    <details class="lab-extra"${keep.extra || keep.a === keep.b ? ' open' : ''}><summary>${t('lab.never.extra')}</summary><div class="lab-row">${['a', 'b'].map((k) => labSelect(`never-${k}-part`, `${t(k === 'a' ? 'lab.never.white' : 'lab.never.black')}: ${lowerFirst(t('lab.never.period'))}`, parts(keep[k + 'Part']))).join('')}${labSelect('never-mode', t('lab.never.mode'), ['sample', 'top', 'long', 'ml'].map((m) => `<option value="${m}"${m === keep.mode ? ' selected' : ''}>${t('lab.never.' + m)}</option>`).join(''))}</div>
+    <div class="lab-row"><button type="button" id="never-more">${t('lab.never.more', { n: 1000 })}</button><span id="never-load" role="status"></span></div></details>
     <div id="never"></div><div id="never-explore"></div>`;
   const box = $('#never');
   for (const [id, key] of [['#never-a', 'a'], ['#never-b', 'b'], ['#never-a-part', 'aPart'], ['#never-b-part', 'bPart'], ['#never-mode', 'mode']])
-    $(id).onchange = () => (keep[key] = $(id).value);
+    $(id).onchange = () => {
+      keep[key] = $(id).value;
+      // One player on both sides needs two periods, and those are among the settings.
+      if (keep.a === keep.b) node.querySelector('.lab-extra').open = true;
+    };
+  node.querySelector('.lab-extra').ontoggle = (event) => (keep.extra = event.target.open);
   const chosen = () => [...new Set([labPlayer(keep.a), labPlayer(keep.b)])];
   $('#never-more').onclick = async (event) => {
     const button = event.target,
@@ -802,12 +860,12 @@ LAB_VIEWS.fly = (node) => {
     };
     const wing = (k, x) => `<article class="lab-wing ${k}"><h4>${t('lab.fly.' + k)}</h4><p class="lab-san">${esc(x.san)}</p>
       <p class="lab-num"><b>${pct(x.score)}</b> ${t('lab.fly.score').toLowerCase()} · ${t('lab.games', { count: x.n })}</p>
-      <div class="lab-interval" aria-hidden="true"><i style="left:${x.low * 100}%;width:${(x.high - x.low) * 100}%"></i><b style="left:${x.score * 100}%"></b><s style="left:${Math.max(0, Math.min(1, x.expected)) * 100}%"></s></div>
-      <p class="lab-meta">${t('lab.fly.wdl', { w: x.w, d: x.d, l: x.l })}<br>${t('lab.fly.interval', { a: pct(x.low), b: pct(x.high) })}<br>${t('lab.fly.expected', { p: pct(x.expected) })}${x.opponents ? ' · ' + t('lab.fly.opp', { n: x.opponents }) : ''}</p>${ends(x)}
+      <div class="lab-interval" role="img" title="${esc(t('lab.fly.interval', { a: pct(x.low), b: pct(x.high) }))}" aria-label="${esc(t('lab.fly.interval', { a: pct(x.low), b: pct(x.high) }))}"><i style="left:${x.low * 100}%;width:${(x.high - x.low) * 100}%"></i><b style="left:${x.score * 100}%"></b><s style="left:${Math.max(0, Math.min(1, x.expected)) * 100}%"></s></div>
+      <p class="lab-meta">${t('lab.fly.wdl', { w: x.w, d: x.d, l: x.l })}<br>${t('lab.fly.expected', { p: pct(x.expected) })}${x.opponents ? ' · ' + t('lab.fly.opp', { n: x.opponents }) : ''}</p>${ends(x)}
       <ul class="lab-reveal">${x.games.slice(0, 3).map((g) => `<li><span>${labPlayers(g)} ${labGameLink(g)}</span></li>`).join('')}</ul></article>`;
-    box.innerHTML = `<p class="lab-note">${t('lab.fly.tested', { n: data.tested })}</p><div class="lab-folders" role="group">${data.branches.map((x, i) => `<button type="button" data-fork="${i}" aria-pressed="${i === keep.at}">${esc(x.better.san)} / ${esc(x.worse.san)}</button>`).join('')}</div>
-      <p class="lab-line">${esc(b.line) || t('lab.first')}</p><p class="lab-verdict ${b.level === 'noise' ? '' : 'good'}">${t('lab.fly.level.' + b.level)}</p>
-      <p>${t('lab.fly.diff', { d: num(Math.round(b.diff * 100) / 100), a: num(Math.round(b.low * 100) / 100), b: num(Math.round(b.high * 100) / 100) })}</p>
+    box.innerHTML = `<p class="lab-note">${t('lab.fly.tested', { n: data.tested })}</p><div class="lab-folders" role="group">${data.branches.map((x, i) => `<button type="button" data-fork="${i}" aria-pressed="${i === keep.at}"><small>${esc(labTail(x.line)) || t('lab.first')}</small> ${esc(x.better.san)} / ${esc(x.worse.san)}</button>`).join('')}</div>
+      <p class="lab-line">${esc(b.line) || t('lab.first')}</p><p class="lab-verdict ${b.level === 'noise' ? '' : 'good'}">${t({ clear: 'tag.sure', maybe: 'tag.maybe', noise: 'tag.few' }[b.level])}: ${lowerFirst(t('lab.fly.level.' + b.level))}</p>
+      <p title="${esc(t('lab.fly.range', { a: num(Math.round(b.low * 100)), b: num(Math.round(b.high * 100)) }))}">${t('lab.fly.diff', { d: num(Math.round(b.diff * 100)), a: esc(b.better.san), b: esc(b.worse.san) })}</p>
       <div class="lab-explore fly"><div class="lab-scroll" tabindex="0">${labButterfly(b)}</div><aside class="lab-inspect"><div data-trunk></div><p class="lab-line" data-said></p></aside></div>
       <div class="lab-wings">${wing('better', b.better)}${wing('worse', b.worse)}</div><p class="lab-note">${t('lab.fly.note')}</p><div id="fly-share"></div>`;
     const trunk = box.querySelector('[data-trunk]');

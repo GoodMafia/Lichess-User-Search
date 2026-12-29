@@ -151,14 +151,21 @@ function importProgress(content) {
   return count;
 }
 
+// How sure a finding is, on the scale of simple.js: a plain count is sure by itself.
+const COACH_SURE = { clear: 'sure', fact: 'sure', possible: 'maybe' };
+// The one thing to work on: the same finding in Overview, Chess DNA, Openings and Training.
+const mainWeak = () => report('coach', state.dataset, treeSample()).then((r) => r.priorities?.[0] || null, () => null);
+const isOpeningKind = (x) => x?.kind === 'leak' || x?.kind === 'opening';
+
 const coachPoints = (v) => num(Math.round(Math.abs(v) * 100));
 
 // The words of one finding: a title, the numbers behind it and what to do.
 function coachWords(x) {
   const params = {
     line: x.moves ? moveText(x.moves) : '',
-    name: x.name ? openingName(x.name) : '',
+    name: x.name ? (x.moves ? branchName(x) : openingName(x.name)) : '',
     color: x.color ? t('color.' + x.color) : '',
+    hand: x.color ? t('with.' + x.color) : '',
     games: gameCount(x.n),
     n: num(x.n),
     score: pct(x.score),
@@ -171,14 +178,14 @@ function coachWords(x) {
     sample: num(x.sample),
   };
   const word = (part) => t(`coach.${x.kind}.${part}`, params);
-  return { title: word('title'), data: word('data'), improve: word('improve'), review: word('review'), practice: word('practice') };
+  return { title: x.kind === 'leak' || x.kind === 'opening' ? branchTitle(x) : word('title'), data: word('data'), improve: word('improve'), review: word('review'), practice: word('practice') };
 }
 
 function priorityCard(x, i) {
   const words = coachWords(x),
     target = COACH_TARGET[x.kind];
   const games = x.ids.length ? `<p class="coach-games">${t('coach.games')} ${branchLinks(x.ids, x.color || 'white', x.moves?.length || 0)}</p>` : '';
-  return `<li class="card priority"><p class="priority-rank">${t('coach.priority', { n: i + 1 })} <span class="tag ${x.level === 'clear' ? 'negative' : 'tag-maybe'}">${t('coach.level.' + x.level)}</span></p>
+  return `<li class="card priority"><p class="priority-rank">${t('coach.priority', { n: i + 1 })} ${tag(COACH_SURE[x.level])}</p>
     <h3>${esc(words.title)}</h3>
     <dl><dt>${t('coach.found')}</dt><dd>${esc(words.data)}</dd><dt>${t('coach.improve')}</dt><dd>${esc(words.improve)}</dd><dt>${t('coach.actions')}</dt><dd><ul><li>${esc(words.review)}</li><li>${esc(words.practice)}</li></ul></dd></dl>
     ${games}${goButton(`${target}:advanced`, 'coach.open.' + target)}</li>`;
@@ -237,8 +244,8 @@ function mainProblem(x) {
   const words = coachWords(x),
     target = COACH_TARGET[x.kind];
   const [value, caption] = x.drop != null ? ['−' + coachPoints(x.drop), t('coach.big.drop')] : [pct(x.share), t('coach.big.share')];
-  return `<article class="card coach-main"><div><p class="priority-rank">${t('coach.main')} <span class="tag ${x.level === 'clear' ? 'negative' : 'tag-maybe'}">${t('coach.level.' + x.level)}</span></p>
-      <h3>${esc(words.title)}</h3><p>${t('coach.why.' + x.kind)}</p>${goButton(`${target}:advanced`, 'coach.open.' + target)}</div>
+  return `<article class="card coach-main"><div><p class="priority-rank">${t('coach.main')} ${tag(COACH_SURE[x.level])}</p>
+      <h3>${esc(words.title)}</h3><p>${t('coach.why.' + x.kind)}</p><div class="more-row">${x.kind === 'leak' || x.kind === 'opening' ? puzzleLink(x) : ''}${goButton(`${target}:advanced`, 'coach.open.' + target)}</div></div>
     <p class="coach-big"><strong>${esc(value)}</strong><span>${esc(caption)}</span></p></article>`;
 }
 
@@ -312,6 +319,8 @@ function drawCoach(data) {
     ? t('coach.sample', { games: gameCount(r.n), speed: speedName(r.speed), from: date(r.from), to: date(r.to) })
     : '';
   const head = `<p class="coverage">${esc(sample)}</p>`;
+  const lead = $('#lead');
+  lead.innerHTML = '';
   const empty = t(r.n < r.minGames ? 'coach.few' : 'coach.none', { n: r.minGames });
   // A saved plan stays as it was saved; until then this is today's.
   const plan = entry || { priorities: r.priorities, tasks: r.plan, done: oldTicks(player) };
@@ -327,17 +336,19 @@ function drawCoach(data) {
     : '';
   const target = $('#tab-content');
   target.innerHTML = isSimple()
-    ? `${head}${since}${main}${plan.tasks.length ? stepCards(plan, entry) : ''}<div class="more-row">${goButton('coach:advanced', 'coach.fullPlan')}</div>`
+    ? `<div class="more-row">${goButton('coach:advanced', 'coach.fullPlan')}</div>`
     : `${head}${priorities}${plan.tasks.length ? planCard(plan, entry) : ''}${progressCard(r, entry, progress)}${historyCard(coachHistory()[player] || [])}${method}`;
-  bindSimple(target);
+  if (isSimple()) lead.innerHTML = `${since}${main}${plan.tasks.length ? stepCards(plan, entry) : ''}${head}`;
+  const root = isSimple() ? lead : target;
+  bindSimple($('.shell'));
   // Ticking and saving redraw from what is already loaded: no spinner, same place.
   const redraw = (saved, focus) => {
     saveEntry(player, saved);
     if (saved !== entry) Object.assign(data, { entry: saved, progress: { n: 0, measures: [] } });
     drawCoach(data);
-    target.querySelector(focus)?.focus({ preventScroll: true });
+    $('.shell').querySelector(focus)?.focus({ preventScroll: true });
   };
-  target.querySelectorAll('[data-task]').forEach(
+  root.querySelectorAll('[data-task]').forEach(
     (box) =>
       (box.onchange = () => {
         // The first tick saves the plan, so the list cannot change under the reader.
@@ -349,7 +360,7 @@ function drawCoach(data) {
         redraw(saved, `[data-task="${box.dataset.task.replace(/["\\]/g, '\\$&')}"]`);
       }),
   );
-  const save = target.querySelector('[data-save]');
+  const save = root.querySelector('[data-save]');
   if (save)
     save.onclick = () => {
       const fresh = newEntry(r, player);

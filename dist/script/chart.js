@@ -81,23 +81,24 @@ function chartHTML(history) {
     ${strip}<p class="chart-axis">${esc(t('chart.axis', { from: date(m.games[0].date), to: date(m.games.at(-1).date) }))}${strip ? ` <span class="strip-key">${esc(t('chart.strip'))}</span>` : ''}</p>`;
 }
 
-function chartCard(r) {
+// ``brief``: the line alone, for Overview; periods and dates are chosen in Rating.
+function chartCard(r, brief = false) {
   const total = chartPoints(r.history).length,
     range = chartRangeFor(total);
-  const choices = [...CHART_RANGES.map((n) => [n, esc(t('chart.last', { n }))]), [0, `<span class="full">${esc(t('chart.all', { n: num(total) }))}</span><span class="short">${esc(t('chart.allShort', { n: num(total) }))}</span>`]];
+  const choices = [...CHART_RANGES.filter((n) => total > n).map((n) => [n, esc(t('chart.last', { n }))]), [0, `<span class="full">${esc(t('chart.all', { n: num(total) }))}</span><span class="short">${esc(t('chart.allShort', { n: num(total) }))}</span>`]];
   const control =
-    total > 1
+    choices.length > 1 && !brief
       ? `<div class="seg" role="group" aria-label="${esc(t('chart.period'))}">${choices
-          .map(([v, label]) => `<button type="button" data-range="${v}" aria-pressed="${range === v}"${v && total <= v ? ' disabled' : ''}>${label}</button>`)
+          .map(([v, label]) => `<button type="button" data-range="${v}" aria-pressed="${range === v}">${label}</button>`)
           .join('')}</div>`
       : '';
   // Say why a period cannot be chosen, and offer the way out when there is one.
-  const short = total > 1 && CHART_RANGES.find((n) => total <= n);
+  const short = !brief && total > 1 && CHART_RANGES.find((n) => total <= n);
   const more = isLive(state.dataset) && state.dataset.truncated && state.dataset.requested < 5000 ? (state.dataset.requested < 1000 ? 1000 : 5000) : 0;
   const note = short
     ? `<p class="chart-short">${esc(t('chart.few', { n: total }))}${more ? ` <button type="button" class="text-button" data-more="${more}">${esc(t('chart.more', { n: more }))}</button>` : ''}</p>`
     : '';
-  return `<article class="card rating-card"><div class="card-head"><div><h3>${t('chart.title')}</h3><p class="card-sub">${esc(speedName(state.speed))}</p></div>${control}</div>${note}<div id="chart-body">${chartHTML(chartSlice(r.history))}</div></article>`;
+  return `<article class="card rating-card${brief ? ' brief' : ''}"><div class="card-head"><div><h3>${t('chart.title')}</h3><p class="card-sub">${esc(speedName(state.speed))}</p></div>${control}</div>${note}<div id="chart-body">${chartHTML(chartSlice(r.history))}</div></article>`;
 }
 
 function setupChart(history) {

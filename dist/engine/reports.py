@@ -47,7 +47,7 @@ def build_report(kind, games, username, options=None, other=None):
         return wrapped(
             games, username, str(options.get("period") or "all"), speed,
             requested if type(requested) is int else None,
-            options.get("truncated") is True, options.get("sourceSpeed"),
+            options.get("truncated") is True, options.get("sourceSpeed"), options.get("zone"),
         )
     if kind in ("compare", "meetings"):
         if other is None:

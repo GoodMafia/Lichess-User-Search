@@ -6,7 +6,7 @@ const monthShort = (m) => new Date(`${m}-15T00:00:00`).toLocaleDateString(locale
 
 function sceneHead(ctx, spec, color = ink.goldText, name = ink.text) {
   cardText(ctx, spec.player, 72, 116, { size: 46, weight: 800, color: name, max: 640 });
-  cardText(ctx, 'Wrapped', 1008, 116, { size: 40, weight: 800, color, align: 'right' });
+  cardText(ctx, t('tab.wrapped'), 1008, 116, { size: 40, weight: 800, color, align: 'right' });
   cardText(ctx, spec.title, 72, 214, { size: 76, display: true, color: name, max: 936 });
   cardText(ctx, spec.period, 72, 272, { size: 40, color, max: 936 });
 }
@@ -67,13 +67,13 @@ const SCENES = {
     spec.colors.forEach(([value, label], i) => {
       const at = 72 + i * 478,
         light = i === 0;
-      ctx.fillStyle = light ? '#ffffff' : '#11175c';
+      ctx.fillStyle = light ? '#ffffff' : cssColor('--ink');
       ctx.fillRect(at, 890, 458, 300);
       ctx.strokeStyle = ink.gold;
       ctx.lineWidth = 4;
       ctx.strokeRect(at + 2, 892, 454, 296);
-      cardText(ctx, label, at + 229, 968, { size: 44, weight: 800, color: light ? '#11175c' : '#ffffff', align: 'center', max: 420 });
-      cardText(ctx, value, at + 229, 1120, { size: 120, display: true, color: light ? '#11175c' : '#ffe14d', align: 'center', max: 420 });
+      cardText(ctx, label, at + 229, 968, { size: 44, weight: 800, color: light ? cssColor('--ink') : '#ffffff', align: 'center', max: 420 });
+      cardText(ctx, value, at + 229, 1120, { size: 120, display: true, color: light ? cssColor('--ink') : cssColor('--yellow'), align: 'center', max: 420 });
     });
     sceneFooter(ctx, spec);
   },
@@ -82,10 +82,10 @@ const SCENES = {
     sceneHead(ctx, spec);
     spec.sides.forEach((side, i) => {
       const top = 340 + i * 420;
-      ctx.fillStyle = i ? '#11175c' : '#ffffff';
+      ctx.fillStyle = i ? cssColor('--ink') : '#ffffff';
       ctx.fillRect(72, top, 936, 390);
-      const color = i ? '#ffffff' : '#11175c',
-        soft = i ? '#ffe14d' : '#3b4186';
+      const color = i ? '#ffffff' : cssColor('--ink'),
+        soft = i ? cssColor('--yellow') : cssColor('--ink-soft');
       cardText(ctx, side.color, 116, top + 72, { size: 44, weight: 800, color: soft, max: 840 });
       if (!side.name) return cardText(ctx, spec.none, 116, top + 200, { size: 52, color, max: 850 });
       cardTitle(ctx, side.name, 116, top + 164, { max: 848, color, size: 92 });
@@ -208,7 +208,7 @@ function wrappedCards(w, note) {
   const streak = w.winStreak,
     facts = [
       [w.longestGame ? num(w.longestGame.moves) : '—', t('story.longestMoves')],
-      [num(busiest.value), t('story.busiestOn', { date: date(busiest.date) })],
+      [num(busiest.value), t('story.busiestOn', { date: dayDate(busiest.date) })],
     ];
   const run = {
     streak: num(streak.length),
@@ -232,12 +232,12 @@ function wrappedCards(w, note) {
 let galleryDraw = null; // redraws the cards on screen, for a change of theme
 
 const galleryHTML = (cards) =>
-  `<div class="gallery-head">${formatSwitch()}</div><ul class="gallery" aria-label="${esc(t('story.title'))}">${cards
+  `<div class="gallery-head">${formatSwitch()}<button type="button" class="secondary" id="gallery-all">${t('story.all')}</button></div><ul class="gallery" aria-label="${esc(t('story.title'))}">${cards
     .map((card, i) => `<li data-card="${i}"><div class="gallery-view"></div>${shareButtons('secondary')}</li>`)
     .join('')}</ul>`;
 
 function mountGallery(cards, filename) {
-  const list = $('#tab-content .gallery');
+  const list = $('.shell .gallery');
   if (!list) return;
   const items = [...list.children];
   items.forEach((item, i) => bindShare(item, cards[i], `${filename}-${i + 1}.png`));
@@ -254,6 +254,15 @@ function mountGallery(cards, filename) {
     });
   };
   bindFormat(list.previousElementSibling, show);
+  // One file after another: a browser may drop downloads that start together.
+  $('#gallery-all').onclick = async () => {
+    $('#gallery-all').disabled = true;
+    for (const item of items) {
+      item.querySelector('[data-share=download]').click();
+      await new Promise((resolve) => setTimeout(resolve, 700));
+    }
+    if ($('#gallery-all')) $('#gallery-all').disabled = false;
+  };
   galleryDraw = () => list.isConnected && show();
   show();
 }

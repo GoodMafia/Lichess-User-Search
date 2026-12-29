@@ -9,8 +9,8 @@ The Lab opens on a lobby (`?lab=hub`) with one card per mode, twelve badges and 
 | a | Who Played It? | `?lab=who` |
 | b | Chess Multiverse | `?lab=multi` |
 | c | Recognize Yourself | `?lab=me` |
-| d | The Game That Never Happened | `?lab=never` |
-| e | Chess Crime Scene | `?lab=crime` |
+| d | The Unplayed Game | `?lab=never` |
+| e | Detective | `?lab=crime` |
 | f | Chess Conspiracy | `?lab=chain` |
 | g | Streamer Mode | `?lab=stream` |
 | h | Butterfly Effect | `?lab=fly` |
@@ -34,7 +34,7 @@ Two independent ways to collect votes:
 
 - **Never Happened** is not a prediction. In the ordinary modes every move was really played by that side in that position; the game ends where the data ends, often within 5–15 half-moves.
 - **Style imitation (experimental).** When real moves run out, a small model of each player's choices can go on. It is a logistic model over simple facts of a move (piece, square, capture, safety and the like), trained in the browser or on the server on that player's games. It does not calculate variations and is not an engine, so its moves can be poor. Each one is marked ML, and the screen shows how often the model named the real move in games it had not seen (exact, in the first three, and by chance). Playouts stop at 160 half-moves. Training time under Pyodide has not been measured.
-- **Crime Scene** names an engine blunder only where Lichess analysis exists. Chess.com games have none, so those cases rest on mate, material and clock.
+- **Detective** names an engine blunder only where Lichess analysis exists. Chess.com games have none, so those cases rest on mate, material and clock.
 - **Conspiracy** finds the shortest chain among the games it read (up to 100 per player, 30 or 80 players), not in all of chess. Both ends must be on the same site.
 - **Butterfly Effect** is observation. Opponent rating is taken into account; mood, time control and preparation are not. A branch marked as possibly noise is just that.
 - **Recognize Yourself** compares your game with four others: players you added plus, if there are too few, some of your own recent opponents, closest in rating and style.

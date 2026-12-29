@@ -93,7 +93,7 @@ class ChartTests(unittest.TestCase):
         self.assertEqual(got, [[1000, "999"], [100, "999"], [300, "999"]])
         # Too few games: the period is shown, cannot be pressed, and the reason is given.
         card = self.page.evaluate("g => { state.chartRange = 300; return chartCard({history: g}); }", history(50))
-        self.assertEqual(card.count(" disabled"), 2)
+        self.assertEqual(card.count("data-range"), 0)  # nothing to choose: every period is all of them
         self.assertIn("Games loaded in this time control: 50", card)
         self.assertEqual(self.page.evaluate("state.chartRange"), 300)  # the choice waits for a longer history
 

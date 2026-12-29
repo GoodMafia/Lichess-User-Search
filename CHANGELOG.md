@@ -1,8 +1,56 @@
 # Changelog
 
+## Colour sets
+- Five colour sets in the settings (the navy one stays the default), each in dark and light; exported cards follow. Chess Lab keeps its own colours.
+
+## Settings window
+- A gear in the sidebar opens the settings: dark, light or system theme, and the starting time control and number of games.
+- The filters next to the search button are now called "Filters".
+
+## Banner and settings
+- The one-line advice in Chess DNA is laid out as a banner; the search settings look like a button.
+
+## Stream chat answers
+- Pixel Survival reads many more ways of writing a move: Russian names and letters in any case, Cyrillic files, ":" captures, castling in words, a move followed by an emote.
+
+## Less repetition
+- Chess DNA and Openings point to the training plan instead of repeating it; the two views are captioned; long charts of Overview start closed on a phone.
+
+## First-visit wording
+- Confidence labels say what they mean ("not chance"); bare percentages have a unit; example links and the mistakes notice are clearer.
+
+## Moves and tactics
+- Opening rows link to the line itself (analysis board) and, separately, to tactics puzzles.
+- The game count says why only part of the loaded games is analyzed.
+
+## Openings
+- Every opening row leads to Lichess puzzles (or its analysis board); rows have more room and the numbers no longer overlap the squares.
+
+## Feedback pass
+- Game squares are explained above the chart; captions carry units; a single month falls back to results.
+- Sidebar: one board with two named strips, a larger Chess Lab block under it.
+- Front page: a full-width site switch, the size of the example stated, centred on wide screens.
+- Chess Lab: the game menu has its own row and is never clipped; the lobby blocks share one width.
+- Opponent mistakes: clearer headings, counts for lost pieces, quieter example links.
+- Head-to-head openings: by name first, by first moves behind a fold.
+
 ## [Unreleased]
 
 ### Changed
+- A clearer first screen: what the site does, one search button and a real conclusion from the example.
+- Every section starts with its conclusion and one action; the squares, charts and tables follow.
+- Overview, Training, Openings and Chess DNA name the same weak spot, by the opening's name and moves,
+  with a link to Lichess puzzles from that opening.
+- The board of sections is in two groups: "My games" and "Opponents and cards". "Performance" is now
+  "Rating" and "Wrapped" is "Recap".
+- "No Clear Type" is now "All-rounder": it says which type is nearest and which trait stands out.
+- One scale of confidence everywhere (sure, likely, too few games) and one unit for differences in
+  results: points per 100 games.
+- Chess DNA follows the time control in the header, unless another one is picked in the section.
+- Chess Lab's lobby is split into games to play at once, games on your players and tools to explore.
+  Each game has one name on every screen; "The Game That Never Happened" is "The Unplayed Game" and
+  "Crime Scene" is "Detective".
+- Phones: the search is folded while a report is open, and the Lab's games are behind one button.
 - All interface text on both sites was rewritten in Russian and English: shorter, without literal
   translation, and neutral in findings, since the analysed account may be somebody else's.
 - Renamed: Coach is now Training; Chess Rivalry is Player comparison. Chess Lab games "Кто это
@@ -10,6 +58,15 @@
   and "Цепочка побед" (Whose Move?, Crossroads, Chain of Wins).
 - New link preview pictures for both sites.
 ### Fixed
+- The report could stay on the first 100 games after all of them had loaded, if a field was focused or a note was open.
+- Conclusions no longer change while games load: they wait for 300 games (or all of them) and say so.
+- The language and the theme are kept between chesspixels.com and lab.chesspixels.com, and the Lab leads
+  back to the report it was opened from. On a first visit the browser's language is used.
+- Hours, days, months and streaks are counted by the reader's clock, not in UTC.
+- "Hardest time control" no longer names a control with good results.
+- A name that is not found can be looked up on the other site with one press.
+- A file is imported with a username field of its own.
+- The Russian page had the Lab's description in its metadata.
 - The section board no longer loses its dark square after returning from Chess Lab.
 - Openings: the London System and other named setups are no longer counted as "Queen's Pawn Game".
 - A London reached through an early c3, which Lichess leaves unnamed, is now recognised from the moves.
@@ -19,6 +76,8 @@
 - In Russian, an opening variation without its own name is shown by the opening, not in English.
 
 ### Added
+- Recent opponents under the Compare and Opponent forms, and "Download all" for the recap cards.
+- Pixel Survival frames the strongest move on the board.
 - The opening view of the games field shows the first moves under each name.
 - Opponent: "Where they go wrong" — mistakes by game phase, what gets taken, and a likely reason
   (low clock, haste or phase) when the difference is clear. Uses Lichess computer analysis when at

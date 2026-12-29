@@ -55,7 +55,7 @@ function mountEvolution() {
   if (!box) return;
   const token = state.view;
   box.innerHTML = `<div class="card empty gap" role="status"><span class="spinner"></span> ${t('common.calculating')}</div>`;
-  report('evolution', state.dataset, { speed: viewState.dnaSpeed || null })
+  report('evolution', state.dataset, { speed: dnaSpeed() || null })
     .then((r) => token === state.view && box.isConnected && drawEvolution(box, r))
     .catch((error) => {
       if (box.isConnected) box.innerHTML = `<div class="card empty gap">${esc(errorText(error))}</div>`;

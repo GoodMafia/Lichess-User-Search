@@ -235,7 +235,7 @@ def who(indexes, options):
         items.sort(key=lambda item: (item[3][0][1], item[3][0][0].gid))
         seed.shuffle(items)
         items.sort(key=lambda item: (not habit(item), item[3][0][1] < 8))  # habits, past the first moves
-    rounds = max(1, min(15, int(options.get("rounds", 7))))
+    rounds = max(1, min(50, int(options.get("rounds", 7))))
     used, questions = set(), []
     owners = sorted(pool)
     seed.shuffle(owners)

@@ -25,11 +25,26 @@ function loadLab() {
 const labIsOpen = () => document.body.classList.contains('in-lab');
 // On the public domain the Lab has its own address.
 const labHost = () => location.hostname.startsWith('lab.');
+// The two sites keep their own settings, so a link between them carries the language and
+// the theme. The other page takes them out of its address at once (web/template.html).
+const SITES = { main: 'https://chesspixels.com/', lab: 'https://lab.chesspixels.com/' };
+function siteUrl(site, query = '') {
+  const params = new URLSearchParams(query);
+  params.set('lang', language);
+  params.set('theme', themeChoice());
+  return `${SITES[site]}?${params.toString().replace(/%2C/g, ',').replace(/%3A/g, ':')}`;
+}
+// Only the address of a report is accepted as the way back from the Lab.
+const reportQuery = (value) => (/^\?(user|compare|scout|tab)=[\w,%-]{1,90}(&(platform|vs|speed|games|tab|view)=\w{1,20})*$/.test(value || '') ? value : '');
 async function showLab(params) {
   if (location.hostname === 'chesspixels.com') {
     const query = new URLSearchParams(params);
     if (query.get('lab') === 'hub') query.delete('lab');
-    location.assign(`https://lab.chesspixels.com/${query.size ? `?${query}` : ''}`);
+    // The player of the open report joins the games, and the Lab leads back to this report.
+    if (isLive(state.dataset)) query.set('me', `${state.dataset.platform}:${state.dataset.username}`);
+    const back = arriving ? '' : reportQuery(currentQuery());
+    if (back) query.set('back', back);
+    location[arriving ? 'replace' : 'assign'](siteUrl('lab', query));
     return;
   }
   const button = $('#lab-open');

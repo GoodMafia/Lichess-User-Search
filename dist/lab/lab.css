@@ -36,12 +36,24 @@ body.in-lab :is(.shell,.topbar,.side){display:none}
 
 /* The lobby */
 .lab-hub{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s7)}
-.lab-hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:var(--s6);align-items:center}
-.lab-hero h1{font-size:clamp(2.5rem,5.4vw,5rem);text-wrap:balance}
-.lab-hero p{margin-top:var(--s4);max-width:48ch;font-size:1.25rem;color:var(--lab-muted)}
+.lab-hero h1{font-size:clamp(2.25rem,4.4vw,4rem);text-wrap:balance}
+.lab-hero p{margin-top:var(--s3);max-width:62ch;font-size:1.1875rem;color:var(--lab-muted)}
+.lab-now,.lab-mine{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4)}
+.lab-now>h2,.lab-mine-head h2{font-size:clamp(1.5rem,2.4vw,2rem)}
+.lab-challenges.is-hub{display:grid;grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(0,1fr));gap:var(--s3);align-items:stretch;margin:0;padding:var(--s4) var(--s5);background:var(--lab-card)}
+.lab-challenges.is-hub p{margin-top:var(--s1);color:var(--lab-muted);font-size:.9375rem}
+.lab-challenges.is-hub button{width:100%;margin:0}
+.lab-mine-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:var(--s6);align-items:start}
+.lab-mine-head p{margin-top:var(--s2);color:var(--lab-muted)}
+.lab-group{margin-top:var(--s5);font-size:1.25rem}
+.lab-door.is-waiting i{background:var(--lab-raised);color:var(--lab-text)}
+.lab .lab-link{min-height:0;padding:0;border:0;color:inherit;text-decoration:underline;text-underline-offset:3px}
+.lab-extra summary::after{content:"+";font-size:1.25rem}.lab-extra[open] summary::after{content:"−"}
+.lab-extra summary{display:inline-flex;align-items:center;gap:var(--s2);min-height:44px;cursor:pointer;font-weight:700}
+.lab .lab-menu{display:none}
 .lab-cast.is-hub{padding:var(--s5)}
 .lab-cast.is-hub p{margin:0;font-size:.9375rem}
-.lab-doors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s4)}
+.lab-doors{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,17.5rem),1fr));gap:var(--s4)}
 .lab .lab-door{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;border:0;background:var(--lab-card);text-align:left;overflow:hidden;animation:lab-rise .5s cubic-bezier(.23,1,.32,1) backwards;transition:transform .22s cubic-bezier(.23,1,.32,1),box-shadow .22s ease}
 .lab-door:nth-child(2){animation-delay:40ms}.lab-door:nth-child(3){animation-delay:80ms}.lab-door:nth-child(4){animation-delay:120ms}.lab-door:nth-child(5){animation-delay:160ms}.lab-door:nth-child(6){animation-delay:200ms}.lab-door:nth-child(7){animation-delay:240ms}.lab-door:nth-child(8){animation-delay:280ms}
 @media (hover:hover){.lab .lab-door:hover{transform:translate(-4px,-4px);box-shadow:8px 8px 0 var(--tool)}.lab-door:hover svg *{animation-duration:1.1s!important}}
@@ -257,7 +269,8 @@ details.lab-cast>.lab-cast-body{padding:0 var(--s4) var(--s4)}
 .lab-hud .big{box-shadow:inset 0 -5px 0 var(--tool)}
 .lab-hud .hot{background:var(--tool);color:#1b1430}.lab-hud .hot dt{color:#1b1430}
 .lab-dots{display:flex;gap:6px;margin:0;padding:0;list-style:none}
-.lab-dots li{width:22px;height:12px;background:var(--lab-raised)}
+.lab-dots li{flex:0 1 22px;min-width:3px;height:12px;background:var(--lab-raised)}
+.lab-dots.long{gap:2px}
 .lab-dots li.now{outline:3px solid var(--tool)}
 .lab-dots li.good{background:var(--lab-good)}
 .lab-dots li.bad{background:var(--lab-bad)}
@@ -394,12 +407,12 @@ details.lab-cast>.lab-cast-body{padding:0 var(--s4) var(--s4)}
   .lab-forks small{grid-column:1/-1}
 }
 @media (max-width:1180px){
-  .lab-doors{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .lab-challenges.is-hub{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .lab-challenges.is-hub>div{grid-column:1/-1}
   .lab-rank{order:3;flex-basis:100%}
 }
 @media (max-width:900px){
-  .lab-hero,.lab-records,.lab-banner{grid-template-columns:minmax(0,1fr)}
-  .lab-doors{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lab-mine-head,.lab-records,.lab-banner{grid-template-columns:minmax(0,1fr)}
   .lab-viewer-body{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:640px){
@@ -415,8 +428,33 @@ details.lab-cast>.lab-cast-body{padding:0 var(--s4) var(--s4)}
   .lab-cast-body .lab-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--s2)}
   .lab-cast-body .lab-row input{width:100%}
 }
-@media (max-width:480px){
-  .lab-doors{grid-template-columns:minmax(0,1fr)}
+/* A phone: a game is a row with a small drawing, and the games of the menu open on demand */
+@media (max-width:640px){
+  .lab-hub{gap:var(--s6)}
+  .lab-challenges.is-hub{grid-template-columns:minmax(0,1fr);padding:var(--s4)}
+  .lab-doors{gap:var(--s3)}
+  .lab .lab-door{display:grid;grid-template-columns:96px minmax(0,1fr)}
+  .lab-door .lab-scene-art{height:100%;object-fit:cover}
+  .lab-door-text{padding:var(--s3)}
+  .lab-door-text b{font-size:1.1875rem}
+  .lab-door i{grid-column:1/-1;padding:.5rem var(--s3);font-size:1rem}
+  /* Two rows of the header: the mark and the switches, the way back and the games */
+  .lab .lab-top{display:grid;grid-template-columns:minmax(0,auto) 1fr auto auto;gap:var(--s2)}
+  .lab .lab-tools{display:contents}
+  .lab .lab-top .lab-home{grid-area:1/1;padding:8px 10px}
+  .lab .lab-word{width:clamp(104px,40vw,160px);height:auto}
+  .lab .lab-tools #lab-theme{grid-area:1/3}
+  .lab .lab-lang{grid-area:1/4;margin:0}
+  .lab .lab-tools .lab-lang button{min-width:34px}
+  .lab.playing .lab-tools #lab-exit,.lab:has(.sv-page) .lab-tools #lab-exit{grid-area:1/4}
+  .lab .lab-tools #lab-exit{grid-area:2/1/auto/3;order:0;padding:0 var(--s3);font-size:.9375rem}
+  .lab .lab-menu{display:flex;grid-area:2/3/auto/5;align-items:center;justify-content:space-between;gap:var(--s2);min-width:9.5rem;font-size:.9375rem}
+  .lab .lab-menu span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lab .lab-rank{grid-area:3/1/auto/-1}
+  .lab-menu::after{content:"";width:10px;height:10px;background:currentColor;clip-path:polygon(0 20%,100% 20%,50% 90%)}
+  .lab-menu[aria-expanded=true]::after{transform:rotate(180deg)}
+  .lab .lab-rank:not(.open){display:none}
+  .lab.playing .lab-menu,.lab:has(.sv-page) .lab-menu{display:none}
 }
 /* The mark, the switches and the way back: the three things to find at once. */
 .lab .lab-top .lab-home{padding:10px 16px;background:#ffe14d;color:#171128}
@@ -430,7 +468,7 @@ details.lab-cast>.lab-cast-body{padding:0 var(--s4) var(--s4)}
 .lab .lab-tools #lab-exit{display:flex;align-items:center;justify-content:center;gap:10px;height:46px;padding:0 20px;border:2px solid #ffe14d;background:#ffe14d;color:#171128;font-weight:800}
 :root[data-theme=light] .lab .lab-tools #lab-exit,:root[data-theme=light] .lab .lab-top .lab-home{border-color:#171128}
 @media (max-width:640px){.lab-word{height:22px}.lab-tools{width:100%;margin-left:0;flex-wrap:wrap}.lab .lab-tools #lab-exit{flex:1 1 100%;order:-1}.lab-lang{margin-left:auto}}
-@media (min-width:641px) and (max-width:1500px){.lab .lab-top .lab-rank{order:3;flex:1 1 100%}}
+@media (min-width:641px){.lab .lab-top .lab-rank{order:3;flex:1 1 100%;flex-wrap:wrap;overflow:visible}.lab .lab-rank button{flex:1 1 auto;justify-content:center}}
 @media (max-width:640px){.lab .lab-tools #lab-theme{flex:none;width:46px}}
 /* The hub panel: one input line, grandmasters in an even grid, a short footnote. */
 .lab-cast.is-hub{justify-self:end;width:100%;max-width:560px}
@@ -474,3 +512,12 @@ details.lab-cast>.lab-cast-body{padding:0 var(--s4) var(--s4)}
   .lab.playing #who .lab-choices{grid-template-columns:repeat(2,minmax(0,1fr))}
   .lab.playing #who .lab-choices button{min-height:52px;font-size:1rem;gap:var(--s2);padding-inline:var(--s2)}
 }
+
+/* Lobby: every block runs to both edges */
+.lab-mine-head{grid-template-columns:minmax(0,1fr)}
+.lab .lab-cast.is-hub{justify-self:stretch;max-width:none}
+.lab .lab-cast.is-hub .lab-row{grid-template-columns:auto minmax(0,26rem) auto;justify-content:start}
+.lab .lab-cast.is-hub .lab-masters{grid-template-columns:repeat(auto-fit,minmax(9rem,1fr))}
+.lab-doors{grid-template-columns:repeat(auto-fit,minmax(min(100%,17.5rem),1fr))}
+.lab-log>.lab-wait{width:100%}
+.lab .lab-cast.is-hub>h3{margin-bottom:var(--s3)}

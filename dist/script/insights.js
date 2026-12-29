@@ -1,9 +1,10 @@
 // Short insights, post-loss results, sessions, clocks and opening shares (v1.1).
 // All numbers come from the engine (dist/engine/insights.py); this file only words them.
-const points = (v) => (v == null ? '—' : t('openings.pp', { v: signed(Math.round(v * 1000) / 10) }));
+// A difference in results is always in points per 100 games; the header or the sentence says so.
+const points = (v) => (v == null ? '—' : signed(Math.round(v * 1000) / 10));
 const explain = (label, ...texts) =>
   `<details class="explain"><summary>${t(label)}</summary>${texts.map((x) => `<p>${x}</p>`).join('')}</details>`;
-const openingLabel = (x) => `${openingName(x.name)} · ${t('color.' + x.color)}`;
+const openingLabel = (x) => `${openingName(x.name)} ${t('with.' + x.color)}`;
 const VERDICT_TONE = { weak: 'negative', maybeWeak: 'negative', strong: 'positive', maybeStrong: 'positive' };
 const LOW_SAMPLE = 10;
 
@@ -37,6 +38,8 @@ function speedHighlight(rows) {
   const tested = rows.filter((x) => x.low != null);
   if (tested.length < 2) return highlight('high.speed', t('high.fewValue'), t('high.speed.few'));
   const worst = [...tested].sort((a, b) => a.vsExpected - b.vsExpected)[0];
+  // The lowest of several good results is not a weak spot.
+  if (!(worst.vsExpected < 0)) return highlight('high.speed', t('high.speed.evenValue'), t('high.speed.even'), esc(tested.map((x) => `${speedName(x.speed)}: ${points(x.vsExpected)} (${num(x.n)})`).join('; ')), t('high.speed.method'));
   const list = tested.map((x) => `${speedName(x.speed)}: ${points(x.vsExpected)} (${num(x.n)})`).join('; ');
   return highlight(
     'high.speed',

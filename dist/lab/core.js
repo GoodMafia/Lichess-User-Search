@@ -14,6 +14,7 @@ const LAB_ICONS = {
   chain: '##... ##... ..#.. ..##. ..##. ...## ...##',
   stream: '..... #.... ###.. ##### ###.. #.... .....',
   fly: '##.## ##### ##### .###. ##### ##.## #...#',
+  survival: '#.#.# ##### .###. .###. .###. ##### #####',
 };
 const LAB_MASTERS = [
   ['lichess', 'DrNykterstein', 'Carlsen'], ['lichess', 'nihalsarin2004', 'Nihal Sarin'], ['lichess', 'penguingim1', 'Andrew Tang'],
@@ -206,7 +207,7 @@ function labCastBody() {
     <input id="lab-add-name" type="text" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${esc(t('lab.cast.name'))}" aria-label="${esc(t('lab.cast.name'))}">
     <button type="submit" class="lab-go">${t('lab.cast.add')}</button></form>
     <div class="lab-masters"><span>${t('lab.cast.masters')}</span>${LAB_MASTERS.map(([site, name, who], i) => `<button type="button" data-master="${i}" title="${esc(siteName(site) + ' · ' + name)}">${esc(who)}</button>`).join('')}</div>
-    <p class="lab-note">${t('lab.cast.note')}</p><p id="lab-cast-status" role="status"></p></div>`;
+    <p class="lab-note">${t('lab.cast.note')}${lab.before?.length ? ` <button type="button" class="lab-link" id="lab-cast-before">${t('lab.cast.before', { list: esc(lab.before.map((p) => p[1]).join(', ')) })}</button>` : ''}</p><p id="lab-cast-status" role="status"></p></div>`;
 }
 function labBindCast() {
   const details = labRoot().querySelector('details.lab-cast');
@@ -235,6 +236,14 @@ function labBindCast() {
         }
       }),
   );
+  if ($('#lab-cast-before'))
+    $('#lab-cast-before').onclick = () => {
+      const list = lab.before;
+      lab.before = null;
+      labSetCast(list);
+      labRender();
+      syncAddress(true);
+    };
   labPaintCast();
 }
 
@@ -487,7 +496,7 @@ const labQuery = () => {
   if (lab.tool === 'survival') return '?lab=survival';
   if (!lab.tool) return labLinkTo('hub').replace(/^[^?]*/, '');
   const extra = {};
-  if (lab.tool === 'who' && lab.keep.seed) extra.seed = lab.keep.seed;
+  if (lab.tool === 'who' && lab.keep.seed) Object.assign(extra, { seed: lab.keep.seed, n: lab.keep.who?.rounds, g: lab.keep.who?.games });
   if (lab.tool === 'stream') for (const key of ['room', 'server']) if (lab.params?.get(key)) extra[key] = lab.params.get(key);
   const link = new URL(labLinkTo(lab.tool, extra));
   return link.search.replace(/%3A/g, ':').replace(/%2C/g, ',');
@@ -555,7 +564,7 @@ function labBurst(node, amount = 36) {
 // The numbers of a game in play: [[label, value, class]].
 const labHud = (items) => `<dl class="lab-hud">${items.map(([label, value, kind]) => `<div class="${kind || ''}"><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
 const labDots = (total, at, marks) =>
-  `<ol class="lab-dots" aria-label="${esc(t('lab.progress', { a: Math.min(at + 1, total), b: total }))}">${Array.from({ length: total }, (_, i) => `<li class="${marks[i] === true ? 'good' : marks[i] === false ? 'bad' : ''}${i === at ? ' now' : ''}"></li>`).join('')}</ol>`;
+  `<ol class="lab-dots${total > 15 ? ' long' : ''}" aria-label="${esc(t('lab.progress', { a: Math.min(at + 1, total), b: total }))}">${Array.from({ length: total }, (_, i) => `<li class="${marks[i] === true ? 'good' : marks[i] === false ? 'bad' : ''}${i === at ? ' now' : ''}"></li>`).join('')}</ol>`;
 
 // A whole game in a window of its own: a large board and the moves beside it.
 function labViewer(title, positions, { flip = false, at = 0, link = '' } = {}) {
@@ -605,7 +614,8 @@ const labThemeIcon = (light) =>
 function labBar() {
   const light = isLight();
   return `<header class="lab-top"><button type="button" class="lab-home" data-tool="" aria-current="${lab.tool ? 'false' : 'page'}">${labWordmark('CHESS LAB')}</button>
-    <nav class="lab-rank" aria-label="${esc(t('lab.files'))}">${LAB_TOOLS.map(
+    <button type="button" class="lab-menu" id="lab-menu" aria-expanded="false" aria-controls="lab-rank"><span>${t(lab.tool ? `lab.${lab.tool}.short` : 'lab.files')}</span></button>
+    <nav class="lab-rank" id="lab-rank" aria-label="${esc(t('lab.files'))}">${['survival', ...LAB_TOOLS].map(
       (id) => `<button type="button" data-tool="${id}" aria-current="${id === lab.tool ? 'page' : 'false'}" style="--tool:${LAB_ACCENT[id]}" title="${esc(t(`lab.${id}.name`))}">${labIcon(id)}<span>${t(`lab.${id}.short`)}</span></button>`,
     ).join('')}</nav>
     <div class="lab-tools"><button type="button" id="lab-theme" aria-label="${esc(t(light ? 'lab.dark' : 'lab.light'))}" title="${esc(t(light ? 'lab.dark' : 'lab.light'))}">${labThemeIcon(light)}</button>
@@ -637,17 +647,19 @@ function labRender() {
     root.innerHTML = `${labBar()}<div class="lab-banner"><div class="lab-banner-text"><h1>${t(`lab.${tool}.name`)}</h1><p>${t(`lab.${tool}.lead`)}</p>${best ? `<p class="lab-best">${t('lab.best', { v: labRecordText(best) })}</p>` : ''}</div><ol class="lab-how" aria-label="${esc(t('lab.how'))}">${[1, 2, 3].map((n) => `<li>${t(`lab.${tool}.step${n}`)}</li>`).join('')}</ol></div>
       <div class="lab-body">${tool === 'chain' ? '' : labCastBar()}<div class="lab-main" id="lab-main"></div></div>`;
   }
-  $('#lab-exit').onclick = () => (location.hostname === 'lab.chesspixels.com' ? location.assign('https://chesspixels.com/') : closeLab());
+  $('#lab-exit').onclick = () => (location.hostname === 'lab.chesspixels.com' ? location.assign(siteUrl('main', labBack())) : closeLab());
+  // On a phone the games are behind one button.
+  $('#lab-menu').onclick = () => $('#lab-menu').setAttribute('aria-expanded', String($('#lab-rank').classList.toggle('open')));
   root.querySelectorAll('[data-lab-lang]').forEach((b) => (b.onclick = () => document.querySelector(`.lang-switch [data-lang="${b.dataset.labLang}"]`).click()));
   $('#lab-theme').onclick = () => {
-    $('#theme-toggle').click();
+    setTheme(isLight() ? 'dark' : 'light');
     const light = isLight();
     const button = $('#lab-theme');
     button.innerHTML = labThemeIcon(light);
     button.title = t(light ? 'lab.dark' : 'lab.light');
     button.setAttribute('aria-label', button.title);
   };
-  root.querySelectorAll('[data-tool]').forEach((b) => b.tagName === 'BUTTON' && (b.onclick = () => labShow(b.dataset.tool || null)));
+  root.querySelectorAll('[data-tool]').forEach((b) => b.tagName === 'BUTTON' && (b.onclick = () => (b.dataset.tool === 'survival' && lab.tool !== 'survival' && survivalNew({ intro: true }), labShow(b.dataset.tool || null))));
   if (!tool) return labHub($('#lab-main'));
   if (survivalOn) return survivalView($('#lab-main'));
   if (tool !== 'chain') labBindCast();
@@ -675,7 +687,27 @@ addEventListener('keydown', (event) => {
   lab.keys(event);
 });
 
+// The report that the Lab was opened from, for as long as this tab lives.
+const LAB_BACK = 'lda-lab-back';
+function labBack(value) {
+  try {
+    if (value !== undefined) sessionStorage.setItem(LAB_BACK, reportQuery(value));
+    return reportQuery(sessionStorage.getItem(LAB_BACK));
+  } catch {
+    return '';
+  }
+}
+// The player of the report comes first; nobody who was added before leaves the list.
+function labJoin(platform, name) {
+  if (!PLATFORMS[platform] || !LINK_USER.test(name || '')) return;
+  const id = labId(platform, name);
+  if (!lab.cast.some((p) => p.id === id) && (lab.cast.length >= LAB_MAX_CAST || !labAdd(platform, name, { load: false }))) return;
+  lab.cast.sort((a, b) => (b.id === id) - (a.id === id));
+  labSaveCast();
+}
+
 function openLab(params = new URLSearchParams()) {
+  if (params.has('back')) labBack(params.get('back'));
   const wanted = params.get('lab');
   lab.tool = LAB_TOOLS.includes(wanted) || wanted === 'survival' ? wanted : null;
   survival = null;
@@ -689,11 +721,12 @@ function openLab(params = new URLSearchParams()) {
     lab.cast = [];
     lab.keep = {};
     listed.forEach(([platform, name]) => labAdd(platform, name, { load: false }));
-  } else if (!lab.cast.length) {
-    labStoredCast().forEach(([platform, name]) => labAdd(platform, name, { load: false }));
+  } else {
+    if (!lab.cast.length) labStoredCast().forEach(([platform, name]) => labAdd(platform, name, { load: false }));
     // The player on screen joins by themselves.
     const d = state.dataset;
-    if (!lab.cast.length && isLive(d)) labAdd(d.platform, d.username, { load: false });
+    if (params.get('me')) labJoin(...params.get('me').split(':'));
+    else if (isLive(d)) labJoin(d.platform, d.username);
   }
   lab.open = true;
   document.body.classList.add('in-lab');

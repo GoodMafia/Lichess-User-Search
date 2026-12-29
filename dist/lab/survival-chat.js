@@ -7,30 +7,69 @@ let svChat = null; // {channel, state, socket, players: Map(name → {vote, out,
 
 const survivalSeconds = () => (svChat ? SURVIVAL_CHAT_SECONDS : SURVIVAL_SECONDS);
 
-// What a viewer typed, as a legal move of this moment, or null. Short notation
-// (Qxb7, Nc3, O-O), squares (b3b7, b3-b7) and Russian piece letters all count.
-function survivalChatMove(text, moment) {
-  const typed = String(text).replace(/[\u{E0000}\u034F]/gu, '').trim().replace(/[+#!?.]+$/, '');
-  if (!typed || typed.length > 8) return null;
-  const latin = (s) => s.replace(/[асех]/g, (c) => ({ а: 'a', с: 'c', е: 'e', х: 'x' })[c]).replace(/^[0оОoO]-[0оОoO](-[0оОoO])?$/, (_, long) => (long ? 'O-O-O' : 'O-O'));
-  const russian = typed.replace(/^Кр/, 'K').replace(/^Ф/, 'Q').replace(/^Л/, 'R').replace(/^С/, 'B').replace(/^К/, 'N');
-  // A phone keyboard capitalises the first letter: «С4» may also mean the square c4.
-  const readings = [latin(russian), latin(typed.replace(/^С/, 'c'))];
-  const moves = Object.keys(moment.ev).map((uci) => [uci, survivalSan(moment, uci)]);
+// What a viewer typed, as a legal move of this moment, or null. A stream chat writes
+// moves every way there is: Nf3, nf3, e2e4, Кf3, конь ф3, K:f3, д4, «!ход 12. e4»,
+// «рокировка», or a move followed by an emote.
+const SURVIVAL_PIECES = [
+  [/^(?:король|кр)/i, 'K'], [/^(?:ферзь|королева|ф(?=[a-hа-гдех:x*]))/i, 'Q'], [/^(?:ладья|л)/i, 'R'],
+  [/^(?:слон|с(?=[a-hа-гдесхф:x*]))/i, 'B'], [/^(?:конь|к)/i, 'N'],
+  [/^(?:king)/i, 'K'], [/^(?:queen)/i, 'Q'], [/^(?:rook)/i, 'R'], [/^(?:bishop)/i, 'B'], [/^(?:knight)/i, 'N'],
+];
+// Cyrillic letters typed for the files of the board.
+const survivalLatin = (s) =>
+  s
+    .replace(/х(?=[1-8])/gi, 'h')
+    .replace(/[абвсдефгх]/gi, (c) => ({ а: 'a', б: 'b', в: 'b', с: 'c', д: 'd', е: 'e', ф: 'f', г: 'g', х: 'x' })[c.toLowerCase()]);
+
+function survivalChatRead(text, moves) {
   const only = (test) => {
     const found = moves.filter(test);
     return found.length === 1 ? found[0][0] : null;
   };
+  const castle = text.replace(/[\s-]/g, '').toLowerCase().replace(/^[0оo]{2,3}$/, (z) => 'o'.repeat(z.length));
+  const long = /^(ooo|длинная(рокировка)?|рокировкадлинная|longcastle)$/.test(castle);
+  const short = /^(oo|короткая(рокировка)?|рокировкакороткая|shortcastle)$/.test(castle);
+  if (long || short) return only(([, san]) => san.replace(/[+#]/g, '') === (long ? 'O-O-O' : 'O-O'));
+  if (/^(рокировка|castle)$/.test(castle)) return only(([, san]) => san.startsWith('O-O'));
+  const typed = text
+    .replace(/(берет|бьет|бьёт|takes)/gi, 'x')
+    .replace(/[:*×]/g, 'x')
+    .replace(/[–—]/g, '-')
+    .replace(/\s+(на|to)\s+/gi, ' ')
+    .replace(/\s+/g, '');
+  if (!typed || typed.length > 8) return null;
+  const readings = [];
+  for (const [name, letter] of SURVIVAL_PIECES) if (name.test(typed)) readings.push(survivalLatin(typed.replace(name, letter)));
+  // Without a piece letter: «С4» and «ф3» may also be the squares c4 and f3.
+  readings.push(survivalLatin(typed));
   for (const s of readings) {
-    const squares = /^([a-h][1-8])[- ]?([a-h][1-8])q?$/.exec(s.toLowerCase());
+    const squares = /^([a-h][1-8])[-x]?([a-h][1-8])=?q?$/.exec(s.toLowerCase());
+    const bare = (x) => x.replace(/[x=+#]/g, '');
     const move =
       (squares && only(([uci]) => uci === squares[1] + squares[2] || uci === `${squares[1]}${squares[2]}q`)) ||
-      only(([, san]) => san === s) ||
-      only(([, san]) => san.replace(/[x=]/g, '') === s.replace(/[x=]/g, '')) ||
-      only(([, san]) => san.replace(/[x=]/g, '').toLowerCase() === s.replace(/[x=]/g, '').toLowerCase());
+      only(([, san]) => san.replace(/[+#]/g, '') === s) ||
+      only(([, san]) => bare(san) === bare(s)) ||
+      only(([, san]) => bare(san).toLowerCase() === bare(s).toLowerCase());
     if (move) return move;
   }
   return null;
+}
+
+function survivalChatMove(text, moment) {
+  const typed = String(text)
+    .replace(/[\u{E0000}\u034F]/gu, '')
+    .trim()
+    .replace(/^!?(move|ход)\s+/i, '')
+    .replace(/^\d{1,3}\s*\.+\s*/, '')
+    .replace(/[+#!?.,)\s]+$/, '');
+  if (!typed || typed.length > 40) return null;
+  const moves = Object.keys(moment.ev).map((uci) => [uci, survivalSan(moment, uci)]);
+  const whole = survivalChatRead(typed, moves);
+  if (whole) return whole;
+  // «e4 PogChamp»: the move comes first. A message that argues against a move is no vote.
+  const words = typed.split(/[\s,!]+/);
+  if (words.length < 2 || words.length > 4 || /(^|\s)(не|нет|not|no|don'?t)(\s|$)/i.test(typed) || typed.includes('?')) return null;
+  return survivalChatRead(words[0].replace(/[+#?.]+$/, ''), moves);
 }
 
 function survivalChatSaid(name, text) {

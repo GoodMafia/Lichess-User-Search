@@ -19,8 +19,8 @@
 .sv-strip .sv-strip-art .sv-queen,.sv-strip .sv-queen{fill:#ffe14d}
 :root[data-theme=light] .sv-strip .sv-queen{fill:#ffe14d}
 .sv-strip-text{display:grid;gap:var(--s3)}
-.sv-strip-text p{margin:0;font-size:1.25rem;font-weight:600;color:#d8d0f5}
-.lab-hub .sv-strip{margin-bottom:calc(-1 * var(--s3))}
+.sv-strip-text p{margin:0;max-width:52ch;font-size:1.0625rem;color:#d8d0f5}
+
 
 .sv-intro,.sv-end-main{display:grid;justify-items:center;gap:var(--s4);max-width:36rem;margin:0 auto;text-align:center}
 .sv-intro .sv-queen,.sv-end .sv-queen{width:min(220px,46vw)}
@@ -55,7 +55,8 @@
 .sv-verdict .sv-queen{width:96px}
 .sv-verdict h2{font-size:2rem}
 .sv-note{color:var(--lab-muted)}
-.sv-verdict .sv-play{margin-top:var(--s3);padding:0 var(--s5)}
+.sv-verdict .sv-play{margin:var(--s2) 0;padding:0 var(--s5)}
+.sv-frame{display:inline-block;width:14px;height:14px;margin-right:var(--s2);border:3px solid #0a8a5f;vertical-align:-2px}
 @keyframes sv-in{from{opacity:0;transform:translateY(8px)}}
 
 .sv-dots{display:flex;gap:6px;margin:0;padding:0;list-style:none}
@@ -107,7 +108,7 @@
   .sv-strip .sv-play{min-height:48px}
   .sv-title{font-size:28px}
 }
-/* Phones: the eight games step aside so the round fits one screen. */
+/* Phones: the other games step aside so the round fits one screen. */
 @media (max-width:600px){
   .lab:has(.sv-page) :is(.lab-rank,#lab-theme,.lab-lang){display:none}
   .lab:has(.sv-page) .lab-top{flex-wrap:nowrap;margin-bottom:var(--s2);padding-block:var(--s2)}
@@ -119,8 +120,6 @@
   .sv-verdict .sv-queen{position:absolute;top:var(--s3);right:var(--s3);width:42px}
   .sv-verdict .sv-play{justify-self:stretch}
 }
-/* A tall phone keeps the way on in sight under the board. */
-@media (max-width:600px) and (min-height:700px){.sv-verdict .sv-play{position:sticky;bottom:var(--s3)}}
 @media (prefers-reduced-motion:reduce){
   .sv-queen .loop,.sv-queen .gone,.sv-verdict,.sv-wall i.fell{animation:none}
   .sv-wall i.fell{opacity:.4}

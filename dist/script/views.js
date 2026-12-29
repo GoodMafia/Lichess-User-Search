@@ -1,7 +1,7 @@
 // Chess DNA, Performance, Wrapped and Compare views. Bundled with script.js.
 const viewState = {
   dnaWindow: 500,
-  dnaSpeed: '',
+  dnaSpeed: null, // null: the time control of the header, 'all': every one, else the one chosen here
   period: 'all',
   rival: '',
   rivalPlatform: '', // empty: the same site as the first player
@@ -11,6 +11,31 @@ const viewState = {
   comparison: null, // the latest comparison job: pending, result, error or cancelled
 };
 const SMALL_SAMPLE = 30;
+// The time control of Chess DNA, '' for all. It follows the header, so that every section
+// speaks about the same games, unless there are too few of them for a style.
+function dnaSpeed() {
+  if (viewState.dnaSpeed != null) return viewState.dnaSpeed === 'all' ? '' : viewState.dnaSpeed;
+  return state.games.filter((g) => g.speed === state.speed).length >= SMALL_SAMPLE ? state.speed : '';
+}
+const dnaOptions = () => ({ window: viewState.dnaWindow, speed: dnaSpeed() || null });
+const lowerFirst = (text) => text.charAt(0).toLocaleLowerCase(locale()) + text.slice(1);
+// The player's type in words. "All-rounder" is an answer too: it says which type is nearest
+// and which trait still stands out.
+function typeWords(d, own = isSimple()) {
+  const a = d?.enough && d.archetype;
+  if (!a) return null;
+  if (a.key !== 'balanced') return { key: a.key, title: t(`archetype.${a.key}`), text: t(own ? `simple.archetype.${a.key}` : `archetype.${a.key}.text`) };
+  const near = a.scores?.[0],
+    top = topTraits(d.metrics).find((m) => styleLevel(m.value) !== 'mid');
+  return {
+    key: a.key,
+    title: t('archetype.balanced'),
+    text: [
+      near ? t('type.near', { name: t(`archetype.${near.key}`), score: num(Math.round(near.score * 10) / 10), threshold: a.threshold }) : t('archetype.balanced.text'),
+      top && t('type.most', { trait: lowerFirst(t(`identity.trait.${top.key}.${styleLevel(top.value)}`)) }),
+    ].filter(Boolean).join(' '),
+  };
+}
 
 const options = (items, selected) =>
   items.map(([value, label]) => `<option value="${esc(value)}"${String(value) === String(selected) ? ' selected' : ''}>${esc(label)}</option>`).join('');
@@ -62,8 +87,9 @@ async function withReport(tab, task, draw) {
 function dnaView() {
   withReport(
     'dna',
-    () => report('dna', state.dataset, { window: viewState.dnaWindow, speed: viewState.dnaSpeed || null }),
-    drawDna,
+    // The advice is the same one that Overview and Training give, so it is asked for together.
+    () => Promise.all([report('dna', state.dataset, dnaOptions()), isSimple() ? mainWeak() : null]),
+    ([d, weak]) => drawDna(d, weak),
   );
 }
 
@@ -284,20 +310,22 @@ function dnaMethod(d) {
   return `<article class="card gap method" id="dna-method"><h3>${t('method.title')}</h3><p class="card-sub">${esc(t('method.intro', { n: num(d.n) }))}</p><div class="method-grid"><ol class="method-list">${rows}</ol>${type}</div><p class="table-note">${t('dna.scalesNote')}</p></article>`;
 }
 
-function drawDna(d) {
-  const sizes = [100, 200, 300, 500].map((n) => [n, t('dna.last', { n })]);
+function drawDna(d, weak = null) {
+  const total = state.games.length,
+    sizes = [100, 200, 300, 500].filter((n) => n < total).map((n) => [n, t('dna.last', { n })]);
   const controls = `<div class="controls"><select id="dna-window" aria-label="${esc(t('dna.sample'))}">${options(
-    [...sizes, [5000, t('dna.all')]],
-    viewState.dnaWindow,
-  )}</select><select id="dna-speed" aria-label="${esc(t('search.speed'))}">${options(speedChoices(), viewState.dnaSpeed)}</select></div>`;
+    [...sizes, [5000, t('dna.all', { n: num(total) })]],
+    viewState.dnaWindow >= total ? 5000 : viewState.dnaWindow,
+  )}</select><select id="dna-speed" aria-label="${esc(t('search.speed'))}">${options([['all', t('speed.all')], ...speedChoices().slice(1)], dnaSpeed() || 'all')}</select></div>`;
   const a = d.archetype;
-  const about = !a ? t('dna.noArchetypeText') : isSimple() ? t(`simple.archetype.${a.key}`) : t(`archetype.${a.key}.text`);
-  const title = a ? t(`archetype.${a.key}`) : t('dna.noArchetype');
+  const words = typeWords(d);
+  const about = words ? words.text : t('dna.noArchetypeText');
+  const title = words ? words.title : t('dna.noArchetype');
   paintStage({ games: d.enough ? stageGames(d) || [] : [], metrics: d.metrics, title, text: about, note: t('field.pieceNote', { n: d.n }) });
   let body;
   if (!d.enough) {
     // A time control can be short of games only because the last N of all controls were loaded.
-    const speed = viewState.dnaSpeed,
+    const speed = dnaSpeed(),
       wider = speed && state.dataset.origin !== 'file' && $('#speed').value === 'all' && [...$('#speed').options].some((o) => o.value === speed);
     body = `<div class="card empty"><strong>${t('dna.tooFewTitle')}</strong>${t('dna.tooFew', { min: d.minGames, n: d.n })}${wider ? `<p>${esc(t('dna.onlyLoaded', { total: num(stageGames()?.length), speed: speedName(speed), n: num(d.n) }))}</p><button type="button" class="secondary" id="dna-load-speed">${esc(t('dna.loadSpeed', { speed: speedName(speed).toLocaleLowerCase(locale()) }))}</button>` : ''}</div>`;
   }
@@ -315,7 +343,7 @@ function drawDna(d) {
     if (d.provisional) warnings.push(t('dna.provisional', { n: d.provisional }));
     const chip = (label, value) => `<div class="chip"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`;
     body = `<article class="card dna-hero">
-      <div class="chips">${chip(t('dna.chip.games'), num(d.n))}${chip(t('dna.chip.period'), `${date(d.from)} – ${date(d.to)}`)}${chip(t('dna.chip.speed'), viewState.dnaSpeed ? speedName(viewState.dnaSpeed) : t('speed.all'))}</div>
+      <div class="chips">${chip(t('dna.chip.games'), num(d.n))}${chip(t('dna.chip.period'), `${date(d.from)} – ${date(d.to)}`)}${chip(t('dna.chip.speed'), dnaSpeed() ? speedName(dnaSpeed()) : t('speed.all'))}</div>
       ${dnaStrands(d)}<div class="hero-why">${archetypeWhy(d)}</div></article>
     <div class="pair gap">${group('performance')}<!--identity--></div>
     ${warnings.length ? `<div class="notice stat-note gap"><ul>${warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
@@ -326,8 +354,7 @@ function drawDna(d) {
     <article class="card"><h3>${t('dna.preferences')}</h3>${simpleTable(recordHead(), recordRows(prefs))}</article>
     <article class="card"><h3>${t('dna.progression')}</h3>${simpleTable([t('search.speed'), t('record.games'), t('dna.from'), t('dna.to'), t('dna.change'), t('dna.trend')], d.progression.map((p) => `<tr><td>${esc(speedName(p.speed))}</td><td>${num(p.n)}</td><td>${num(p.start)}</td><td>${num(p.end)}</td><td>${signed(p.change)}</td><td>${signed(p.per100)}</td></tr>`).join(''))}<p class="table-note">${t('dna.trendNote')}</p></article></div>`;
   }
-  const note = !viewState.dnaSpeed && datasetSpeeds().length > 1 ? `<p class="table-note">${t('dna.ownFilter')}</p>` : '';
-  if (isSimple() && d.enough) body = simpleDnaBody(d);
+  if (isSimple() && d.enough) body = simpleDnaBody(d, weak);
   // Imported files may not belong to a Lichess account, so they get no links.
   const linkable = d.enough && state.dataset.origin !== 'file';
   const friend = `<button type="button" class="secondary" data-link="friend">${t('link.friend')}</button>`;
@@ -341,11 +368,11 @@ function drawDna(d) {
     : '';
   const marker = '<!--identity-->';
   body = body.includes(marker) ? body.replace(marker, identity) : body + identity;
-  $('#tab-content').innerHTML = controls + (isSimple() ? '' : note) + body + evolution + challenge;
+  $('#tab-content').innerHTML = controls + body + evolution + challenge;
   bindSimple($('#tab-content'));
   if (evolution) mountEvolution();
   if (linkable) {
-    bindLinkBox($('#tab-content'), buildLink({ compare: [state.dataset.username], speed: viewState.dnaSpeed, platform: state.dataset.platform }), t('link.dnaTitle'));
+    bindLinkBox($('#tab-content'), buildLink({ compare: [state.dataset.username], speed: dnaSpeed(), platform: state.dataset.platform }), t('link.dnaTitle'));
     $('[data-link="friend"]').onclick = () => {
       state.tab = 'compare';
       render();
@@ -353,7 +380,7 @@ function drawDna(d) {
     };
   }
   $('#dna-load-speed')?.addEventListener('click', () => {
-    $('#speed').value = viewState.dnaSpeed;
+    $('#speed').value = dnaSpeed();
     state.nextTab = 'dna';
     $('#search-form').requestSubmit();
   });
@@ -368,7 +395,7 @@ function drawDna(d) {
   };
   bindTips($('#tab-content'));
   if (d.enough) {
-    const speed = viewState.dnaSpeed;
+    const speed = dnaSpeed();
     const bars = () => ({
       kicker: t('tab.dna'),
       overline: state.dataset.username,
@@ -413,6 +440,7 @@ const wrappedOptions = (period) => ({
   requested: state.dataset.requested,
   truncated: state.dataset.truncated,
   sourceSpeed: state.dataset.sourceSpeed,
+  zone: zoneShifts(),
 });
 const periodLabel = (p) =>
   p === 'all' ? t('wrapped.history') : p.startsWith('last') ? t('wrapped.lastGames', { n: num(Number(p.slice(4))) }) : p.length === 4 ? p : monthTitle(p);
@@ -426,7 +454,7 @@ function achievement(a) {
   const [value, detail] = {
     activeDays: () => [num(a.value), t('achievement.activeDays.text')],
     dailyStreak: () => [t('common.days', { count: a.value }), t('achievement.dailyStreak.text')],
-    busiestDay: () => [gameCount(a.value), date(a.date)],
+    busiestDay: () => [gameCount(a.value), dayDate(a.date)],
     topWin: () => [num(a.value), t('achievement.topWin.text', { name })],
     upset: () => [signed(a.value), t('achievement.upset.text', { name })],
     fastestMate: () => [t('common.moves', { count: a.value }), t('achievement.fastestMate.text', { count: a.count })],
@@ -451,7 +479,7 @@ function drawWrapped(w) {
           : t('wrapped.complete')
         : t('wrapped.partial', { limit: c.limit, date: c.oldest ? date(c.oldest) : '—' });
   const more = isLive(state.dataset) && !c.complete && state.dataset.requested < 5000;
-  const controls = `<div class="controls"><select id="period" aria-label="${esc(t('wrapped.period'))}">${options(choices, viewState.period)}</select>${more ? `<button type="button" class="text-button" id="load-more">${t('wrapped.loadMore', { n: 5000 })}</button>` : ''}</div><p class="coverage">${esc(coverage)}${isSimple() ? '' : ' ' + t('wrapped.excluded')}</p>`;
+  const controls = `<div class="controls"><select id="period" aria-label="${esc(t('wrapped.period'))}">${options(choices, viewState.period)}</select>${more ? `<button type="button" class="text-button" id="load-more">${t('wrapped.loadMore', { n: 5000 })}</button>` : ''}</div><p class="coverage">${esc(coverage.endsWith('.') ? coverage : coverage + '.')}${isSimple() ? '' : ' ' + t('wrapped.excluded')}</p>`;
   let body = `<div class="card empty">${t('wrapped.noGames')}</div>`;
   let cards = null;
   if (w.n) {
@@ -465,15 +493,16 @@ function drawWrapped(w) {
     ]
       .filter(Boolean)
       .join('');
+    if (isSimple()) $('#lead').innerHTML = controls + galleryHTML(cards);
     body = isSimple()
-      ? `${galleryHTML(cards)}<div class="more-row">${goButton('wrapped:advanced', 'simple.allNumbers')}</div>`
+      ? `<div class="more-row">${goButton('wrapped:advanced', 'simple.allNumbers')}</div>`
       : `${galleryHTML(cards)}
     <div class="below-grid"><article class="card"><h3>${t('wrapped.achievements')}</h3><div class="mini-list">${w.achievements.map(achievement).join('')}${extra}</div></article>
     <article class="card"><h3>${t('wrapped.openings')}</h3>${simpleTable([t('openings.colorColumn'), t('openings.name'), t('record.games')], ['white', 'black'].flatMap((color) => w.openings[color].map((o) => `<tr><td>${t('color.' + color)}</td><td class="wrap">${esc(openingName(o.name))}</td><td>${num(o.n)}</td></tr>`)).join(''))}</article></div>
     <article class="card gap"><h3>${t('wrapped.ratings')}</h3>${simpleTable([t('search.speed'), t('dna.from'), t('dna.to'), t('dna.change'), t('wrapped.peak'), t('wrapped.historyColumn')], Object.entries(w.ratings).map(([s, r]) => `<tr><td>${esc(speedName(s))}</td><td>${num(r.start)}</td><td>${num(r.end)}</td><td>${signed(r.change)}</td><td>${num(r.peak)}</td><td>${sparkline(r.history.map((p) => p.rating))}</td></tr>`).join(''))}</article>
     <article class="card gap"><h3>${t('wrapped.monthly')}</h3>${simpleTable(recordHead(), recordRows(w.monthly.map((m) => [monthTitle(m.month), m])))}</article>`;
   }
-  $('#tab-content').innerHTML = controls + body;
+  $('#tab-content').innerHTML = (isSimple() && w.n ? '' : controls) + body;
   bindSimple($('#tab-content'));
   $('#period').onchange = (e) => {
     viewState.period = e.target.value;
@@ -496,7 +525,12 @@ function compareView() {
   state.view++;
   const own = Boolean(state.dataset); // without games of your own the form asks for both players
   const speeds = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence'];
-  $('#tab-content').innerHTML = `<form id="compare-form" class="controls">${own ? '' : `<input id="compare-me" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${esc(t('compare.me'))}" value="${esc($('#username').value.trim())}" maxlength="30" required aria-label="${esc(t('compare.me'))}"><select id="compare-me-platform" aria-label="${esc(t('platform.mine'))}">${options(Object.entries(PLATFORMS), firstPlatform())}</select>`}<input id="rival" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${esc(t(own ? 'compare.rival' : 'compare.rivalLabel'))}" value="${esc(viewState.rival)}" maxlength="30" required aria-label="${esc(t('compare.rivalLabel'))}"><select id="compare-rival-platform" aria-label="${esc(t('platform.rival'))}">${options(Object.entries(PLATFORMS), rivalPlatform())}</select><select id="compare-speed" aria-label="${esc(t('search.speed'))}">${options([['', t('compare.shared')], ...speeds.map((s) => [s, speedName(s)])], viewState.compareSpeed)}</select><select id="compare-window" aria-label="${esc(t('dna.sample'))}">${options([100, 300, 500].map((n) => [n, t('compare.upTo', { n })]), viewState.compareWindow)}</select><button class="primary" type="submit">${t('compare.submit')}</button></form><div id="comparison"></div>`;
+  $('#tab-content').innerHTML = `<form id="compare-form" class="controls">${own ? '' : `<input id="compare-me" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${esc(t('compare.me'))}" value="${esc($('#username').value.trim())}" maxlength="30" required aria-label="${esc(t('compare.me'))}"><select id="compare-me-platform" aria-label="${esc(t('platform.mine'))}">${options(Object.entries(PLATFORMS), firstPlatform())}</select>`}<input id="rival" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${esc(t(own ? 'compare.friend' : 'compare.rivalLabel'))}" value="${esc(viewState.rival)}" maxlength="30" required aria-label="${esc(t('compare.rivalLabel'))}"><select id="compare-rival-platform" aria-label="${esc(t('platform.rival'))}">${options(Object.entries(PLATFORMS), rivalPlatform())}</select><select id="compare-speed" aria-label="${esc(t('search.speed'))}">${options([['', t('compare.shared')], ...speeds.map((s) => [s, speedName(s)])], viewState.compareSpeed)}</select><select id="compare-window" aria-label="${esc(t('dna.sample'))}">${options([100, 300, 500].map((n) => [n, t('compare.upTo', { n })]), viewState.compareWindow)}</select><button class="primary" type="submit">${t('compare.submit')}</button></form>${own ? quickNames() : ''}<div id="comparison"></div>`;
+  if (own)
+    bindQuickNames('#rival', '#compare-rival-platform', '#compare-form', (platform) => {
+      viewState.rivalPlatform = platform;
+      $('#compare-rival-platform').value = platform;
+    });
   $('#rival').oninput = (e) => (viewState.rival = e.target.value.trim());
   if ($('#compare-me-platform'))
     $('#compare-me-platform').onchange = (e) => {

@@ -45,11 +45,11 @@ assumption, but the sample was too small to show that losses caused it.
 | **Compare** | Player comparison: two players in their shared time control over the same number of games, with ratings, styles, repertoires, common opening lines and every game Lichess lists between them |
 | **Opponent** | Opponent Blueprint: what they usually play with each color and one line to prepare with a board and example games; in Detailed also the repertoire, older against newer games, and a downloadable report |
 | **Matchup Predictor** | Part of Compare: Elo expected score, win/draw/loss when a draw rate can be measured, matches of 1, 3, 5 or 10 games ([model](docs/MATCHUP_PREDICTOR.md)) |
-| **Wrapped** | Monthly, yearly or loaded-history recap as six cards, each downloaded or copied exactly as shown |
+| **Recap** | Monthly, yearly or loaded-history recap as six cards, each downloaded or copied exactly as shown |
 
 - **Lichess and Chess.com**: pick the site before searching; the page shows where the games came from, and two players from different sites can be compared (their ratings are not compared).
 - **Chess Identity**: a card with a player's archetype, three traits, favorite openings, one fact and the sample behind it, in four layouts. **Identity VS** puts two players on one card. Both download as PNG and copy to the clipboard where the browser allows it.
-- PNG share cards for Chess DNA, player comparison and Wrapped.
+- PNG share cards for Chess DNA, player comparison and Recap.
 - English (default) and Russian interface; switching does not download games again.
 - Player search, or import of a PGN/NDJSON file.
 - UltraBullet is a separate time control everywhere.
@@ -174,7 +174,7 @@ After updating the files, restart the server: the page reports an error if an ol
 1. Choose **Lichess** or **Chess.com**, enter a username and press **Analyze**. Time control and number of games are under **Settings**.
 2. Move between the sections on the nine-square board; they all use the same download. Choose **Detailed** under the board for all numbers.
 3. In **Compare**, enter a second username to see both players and the matchup estimate.
-4. Pick a card layout in Chess DNA or Compare and press the PNG button; Wrapped cards download as shown.
+4. Pick a card layout in Chess DNA or Compare and press the PNG button; Recap cards download as shown.
 5. In **Training**, save a plan, play, load the games again and see the comparison. **Export progress** keeps a copy outside the browser.
 
 **Through the API** (server on port 8000)

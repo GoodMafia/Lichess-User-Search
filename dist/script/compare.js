@@ -88,7 +88,7 @@ function simpleDifferences(data, found) {
 }
 
 const diffTile = (f) =>
-  `<div class="twin diff-tile"><h4>${esc(f.title)}</h4><p class="diff-values"><strong class="v-a">${esc(f.left[0])}</strong><strong class="v-b">${esc(f.right[0])}</strong></p><small class="tag ${f.sure === 'clear' ? 'tag-sure' : 'tag-maybe'}">${t('diff.tag.' + f.sure)}</small></div>`;
+  `<div class="twin diff-tile"><h4>${esc(f.title)}</h4><p class="diff-values"><strong class="v-a">${esc(f.left[0])}</strong><strong class="v-b">${esc(f.right[0])}</strong></p><small class="tag ${f.sure === 'clear' ? 'tag-sure' : 'tag-few'}"${f.sure === 'fact' ? ' hidden' : ''}>${t(f.sure === 'clear' ? 'tag.sure' : 'tag.few')}</small></div>`;
 
 // The one picture of the simple view: the style profiles back to back.
 function mirrorChart(names, dna) {
@@ -162,9 +162,9 @@ function clashSection({ a, b, clash }) {
     .map((c) => `<div class="chip"><span>${t('clash.overlap.' + c)}</span><strong>${clash.overlap[c] == null ? t('common.noData') : pct(clash.overlap[c])}</strong></div>`)
     .join('');
   return `<div class="chips">${overlap}</div><p class="table-note">${t('clash.overlapNote')}</p>${legend([a.username, b.username])}
-    <div class="clash-tables">${[['firstMove', '1.', 'white'], ['vsE4', '1…', 'black'], ['vsD4', '1…', 'black']].map(([key, before, color]) => clashTable(t('clash.' + key), clash.moves[key], (move) => before + move, color)).join('')}
-    ${['white', 'black'].map((c) => clashTable(t('clash.openings.' + c), clash.openings[c], openingName, c)).join('')}
-    <div><h4>${t('clash.lines')}</h4><p class="table-note">${t('clash.linesNote')}</p>${clashLines(clash, a, b)}</div></div>`;
+    <div class="clash-tables">${['white', 'black'].map((c) => clashTable(t('clash.openings.' + c), clash.openings[c], openingName, c)).join('')}
+    <div><h4>${t('clash.lines')}</h4><p class="table-note">${t('clash.linesNote')}</p>${clashLines(clash, a, b)}</div></div>
+    <details class="clash-moves"><summary>${t('clash.byMove')}</summary><div class="clash-tables">${[['firstMove', '1.', 'white'], ['vsE4', '1…', 'black'], ['vsD4', '1…', 'black']].map(([key, before, color]) => clashTable(t('clash.' + key), clash.moves[key], (move) => before + move, color)).join('')}</div></details>`;
 }
 
 function speedTable(a, b) {

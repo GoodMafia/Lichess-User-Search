@@ -22,7 +22,7 @@ function bindFormat(root, redraw) {
 }
 function storyBoard(ctx) {
   const size = CARD_W / 8;
-  ctx.fillStyle = ['#ffe14d', '#ffb3c7'].includes(ink.bg) ? ink.box : ink.track; // on coloured paper the light square, as in the menu
+  ctx.fillStyle = [cssColor('--yellow'), cssColor('--pink')].includes(ink.bg) ? ink.box : ink.track; // on coloured paper the light square, as in the menu
   for (let row = 0; row < 2; row++)
     for (let col = 0; col < 8; col++)
       if ((row + col) % 2) for (const y of [row * size, STORY_H - (row + 1) * size]) ctx.fillRect(col * size, y, size, size);
@@ -41,6 +41,20 @@ const paper = (bg) => ({ bg, box: '#ffffff80', track: '#11175c2e', text: '#11175
 const CARD_PAPER = { yellow: paper('#ffe14d'), pink: paper('#ffb3c7'), white: paper('#ffffff') };
 const CARD_GROUND = { poster: 'yellow', sheet: 'pink', versus: 'yellow', openings: 'yellow', results: 'white', style: 'yellow', streak: 'pink' };
 let ink = CARD_THEMES.dark;
+const cssColor = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+function cardInk(ground) {
+  const light = document.documentElement.dataset.theme === 'light';
+  if (!document.documentElement.dataset.palette) return CARD_PAPER[ground] || CARD_THEMES[light ? 'light' : 'dark'];
+  const [deep, soft] = [cssColor('--ink'), cssColor('--ink-soft')];
+  if (ground) {
+    const bg = ground === 'white' ? '#ffffff' : cssColor('--' + ground);
+    return { bg, box: '#ffffff80', track: deep + '2e', text: deep, strong: deep, soft: deep, muted: soft, faint: soft, label: soft, gold: deep, goldText: deep, chip: '#ffffff80', chipText: soft, rival: deep };
+  }
+  const text = cssColor('--text'),
+    muted = cssColor('--muted'),
+    accent = cssColor('--accent');
+  return { bg: cssColor('--bg'), box: cssColor('--card'), track: cssColor('--track'), text, strong: light ? deep : '#ffffff', soft: text, muted, faint: muted, label: muted, gold: accent, goldText: accent, chip: cssColor('--raised'), chipText: accent, rival: cssColor('--rival') };
+}
 
 // Text is never cut off silently: it shrinks first and is shortened only as a last resort.
 function cardText(ctx, value, x, y, { size = 32, weight = 400, color = ink.text, align = 'left', max, display } = {}) {
@@ -141,7 +155,7 @@ function drawCard(spec) {
   canvas.height = (spec.story ? STORY_H : CARD_H) * scale;
   const ctx = canvas.getContext('2d');
   ctx.scale(scale, scale);
-  ink = CARD_PAPER[CARD_GROUND[spec.scene]] || CARD_THEMES[document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'];
+  ink = cardInk(CARD_GROUND[spec.scene]);
   ctx.fillStyle = ink.bg;
   ctx.fillRect(0, 0, CARD_W, STORY_H);
   if (spec.story) ctx.translate(0, (STORY_H - CARD_H) / 2);

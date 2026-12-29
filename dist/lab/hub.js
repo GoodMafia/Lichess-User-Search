@@ -1,4 +1,4 @@
-// Chess Lab's lobby: eight doors, the players, and what has been achieved.
+// Chess Lab's lobby: games to play at once, games on chosen players, and what has been achieved.
 // The small drawings are decoration; every number beside them is from this browser's history.
 
 // Pixel drawings for the cards: rows of '#' on a 16-wide grid.
@@ -61,16 +61,33 @@ function labPaintRecords() {
     };
 }
 
+// The lobby by what one wants to do: play at once, play on somebody's games, explore.
+const LAB_GROUPS = [['play', ['who', 'me', 'crime', 'stream']], ['explore', ['multi', 'fly', 'never', 'chain']]];
+function labDoor(id) {
+  const best = labBest(id),
+    ready = LAB_NEEDS[id] <= lab.cast.length;
+  const go = ready ? t(id === 'stream' ? 'lab.door.show' : LAB_GROUPS[1][1].includes(id) ? 'lab.door.open' : 'lab.door.play') : t(LAB_NEEDS[id] - lab.cast.length === 1 && lab.cast.length ? 'lab.door.more' : 'lab.door.add');
+  return `<button type="button" class="lab-door${ready ? '' : ' is-waiting'}" data-door="${id}" style="--tool:${LAB_ACCENT[id]}">${labScene(id)}<span class="lab-door-text"><b>${t(`lab.${id}.name`)}</b><span>${t(`lab.${id}.lead`)}</span>${best ? `<small>${t('lab.best', { v: labRecordText(best) })}</small>` : ''}</span><i>${go}</i></button>`;
+}
 function labHub(node) {
-  const have = lab.cast.length;
-  node.innerHTML = `${survivalStrip()}<section class="lab-hero"><div><h1>${t('lab.hub.title')}</h1><p>${t('lab.hub.lead')}</p></div><div class="lab-cast is-hub"><h2>${t('lab.cast')}</h2>${labCastBody()}</div></section>
-    <section class="lab-doors" aria-label="${esc(t('lab.files'))}">${LAB_TOOLS.map((id) => {
-      const best = labBest(id),
-        need = LAB_NEEDS[id];
-      return `<button type="button" class="lab-door" data-door="${id}" style="--tool:${LAB_ACCENT[id]}">${labScene(id)}<span class="lab-door-text"><b>${t(`lab.${id}.name`)}</b><span>${t(`lab.${id}.lead`)}</span><small>${best ? t('lab.best', { v: labRecordText(best) }) : need > have ? t(need === 1 ? 'lab.door.one' : 'lab.door.two') : t('lab.door.ready')}</small></span><i>${t('lab.door.play')}</i></button>`;
-    }).join('')}</section><section class="lab-records" id="lab-records"></section>`;
+  node.innerHTML = `<section class="lab-hero"><h1>${t('lab.hub.title')}</h1><p>${t('lab.hub.lead')}</p></section>
+    <section class="lab-now" aria-labelledby="lab-now-title"><h2 id="lab-now-title">${t('lab.hub.now')}</h2>${survivalStrip()}
+      <div class="lab-challenges is-hub"><div><h3>${t('lab.who.challenges')}</h3><p>${t('lab.hub.guess')}</p></div>${LAB_CHALLENGES.map(([id, list]) => `<button type="button" data-challenge="${id}"><b>${t(`lab.who.ch.${id}`)}</b><small>${list.map((p) => esc(labMasterName(p[1]))).join(' · ')}</small></button>`).join('')}</div></section>
+    <section class="lab-mine" aria-labelledby="lab-mine-title"><div class="lab-mine-head"><div><h2 id="lab-mine-title">${t('lab.hub.mine')}</h2><p>${t('lab.hub.mine.text')}</p></div><div class="lab-cast is-hub"><h3>${t('lab.cast')}</h3>${labCastBody()}</div></div>
+    ${LAB_GROUPS.map(([group, ids]) => `<h3 class="lab-group">${t('lab.group.' + group)}</h3><div class="lab-doors">${ids.map(labDoor).join('')}</div>`).join('')}</section>
+    <section class="lab-records" id="lab-records"></section>`;
   labBindCast();
   survivalBindStrip();
-  node.querySelectorAll('[data-door]').forEach((b) => (b.onclick = () => labShow(b.dataset.door)));
+  node.querySelectorAll('[data-challenge]').forEach((b) => (b.onclick = () => labChallenge(b.dataset.challenge)));
+  node.querySelectorAll('[data-door]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        if (!b.classList.contains('is-waiting')) return labShow(b.dataset.door);
+        // Not enough players: lead to the place where they are added.
+        $('#lab-mine-title').scrollIntoView({ block: 'start', behavior: labStill() ? 'auto' : 'smooth' });
+        $('#lab-add-name').focus({ preventScroll: true });
+        labSay($('#lab-cast-status'), t(LAB_NEEDS[b.dataset.door] === 1 ? 'lab.need.oneFor' : 'lab.need.twoFor', { name: t(`lab.${b.dataset.door}.name`) }));
+      }),
+  );
   labPaintRecords();
 }

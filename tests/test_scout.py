@@ -107,7 +107,7 @@ class ScoutPageTest(unittest.TestCase):
         page.click("#open-scout")
         page.wait_for_selector("#scout-name")
         page.click("[data-lang=ru]")
-        self.assertEqual("Соперник", page.inner_text("#section-head h2"))
+        self.assertEqual("Подготовка к сопернику", page.inner_text("#section-head h2"))
         self.assertEqual([url for url in self.requests if "lichess.org/api" in url], [])
         self.assertEqual(self.errors, [])
 

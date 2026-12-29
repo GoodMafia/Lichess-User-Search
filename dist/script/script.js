@@ -50,11 +50,15 @@ function feedback(text = null, error = false, cancel = false) {
   paintFeedback();
 }
 function paintFeedback() {
-  const { text, error, cancel } = state.message || {},
+  const { text, error, cancel, action } = state.message || {},
     el = $('#feedback');
   if (state.job) return paintJob(el);
   el.className = `feedback${error ? ' error' : ''}`;
   el.innerHTML = text ? esc(text()) + (cancel ? ` <button type="button" id="cancel">${t('common.cancel')}</button>` : '') : '';
+  if (action) {
+    el.insertAdjacentHTML('beforeend', ` <button type="button" id="feedback-action">${esc(action.label())}</button>`);
+    $('#feedback-action').onclick = action.run;
+  }
   if (cancel)
     $('#cancel').onclick = () => {
       state.request++;
@@ -72,7 +76,7 @@ function paintJob(el) {
     stopped = job.stage === 'paused' || job.stage === 'stopped';
   if (job.stage === 'complete') {
     el.className = 'feedback';
-    el.innerHTML = `<span class="ready">✓ ${esc(t('step.ready'))}.</span> ` + esc(t(job.count < job.max ? 'load.completeFewer' : 'load.complete', { n: job.count }));
+    el.innerHTML = `<span class="ready">✓ ${esc(t('step.ready'))}.</span> ` + esc(t(job.count < job.max ? 'load.completeFewer' : 'load.complete', { n: job.count }) + (state.waiting ? ' ' + t('load.waiting') : ''));
     return;
   }
   const known = job.estimate >= job.max && job.count > 0,
@@ -84,6 +88,7 @@ function paintJob(el) {
   if (job.error && !paused) notes.push(errorText(job.error));
   if (job.shown) notes.push(t(stopped ? 'load.partial' : 'load.preliminary', { n: job.shown }));
   else if (!stopped && job.max > 500) notes.push(t(job.platform === 'chesscom' ? 'load.noteChesscom' : 'load.note', { site }));
+  if (job.quiet && !stopped) notes.push(t(['analytics', 'calculating'].includes(job.stage) ? 'load.quietCalc' : 'load.quiet', { site }));
   el.className = 'feedback';
   // The panel is redrawn on every update; keep keyboard focus on its button.
   const focused = el.contains(document.activeElement) && document.activeElement.id;
@@ -101,14 +106,19 @@ async function cancelLoad() {
     request = ++state.request;
   state.controller?.abort();
   $('#search-button').disabled = false;
+  const held = holding();
   Object.assign(job, { stage: 'stopped', error: null });
-  await showPartial(job, request);
+  await showPartial(job, request, held);
   paintFeedback();
 }
 // Draws the latest stored games of an unfinished load, if they are newer than the screen.
-async function showPartial(job, request) {
+// What was held back for the rest of the games is shown when there will be no more of them.
+async function showPartial(job, request, held = false) {
   const data = job.data;
-  if (!data?.count || data.count === job.shown) return;
+  if (!data?.count || data.count === job.shown) {
+    if (held && request === state.request) drawSoon(true);
+    return;
+  }
   try {
     await setData(data, request, job.shown > 0);
     job.shown = data.count;
@@ -120,7 +130,7 @@ function sourceLabel(source) {
   const imports = { 'PGN import': 'source.pgn', 'NDJSON import': 'source.ndjson', 'JSON import': 'source.json' };
   if (imports[source]) return t(imports[source]);
   if (Object.values(PLATFORMS).includes(source)) return source;
-  if (source.startsWith('Example · ')) return t('source.example', { date: date(Date.parse(source.slice(10) + ' UTC')) });
+  if (source.startsWith('Example · ')) return t('source.example', { date: dayDate(Date.parse(source.slice(10) + ' UTC')) });
   return source;
 }
 function profileHTML(bar = '') {
@@ -138,10 +148,15 @@ function profileHTML(bar = '') {
     [t('profile.casual'), casual],
     [t('profile.puzzles'), p.perfs?.puzzle?.games],
   ].filter(([, v]) => v != null);
-  const analyzed = state.games.length
-    ? t('profile.analyzed', { count: state.report?.total ?? state.games.length })
-    : t('profile.nothing');
-  const loaded = state.games.length ? ` · ${t('profile.loaded', { n: state.games.length })}` : '';
+  // Which games the section speaks about, and out of how many.
+  const own = state.tab === 'dna' ? dnaSpeed() : MODE_TABS.includes(state.tab) ? state.speed : '',
+    counted = own ? state.games.filter((g) => g.speed === own).length : state.games.length;
+  const analyzed = !state.games.length
+    ? t('profile.nothing')
+    : !isExample() && own && counted !== state.games.length
+      ? t('profile.sample', { speed: speedName(own), n: num(counted), total: num(state.games.length) })
+      : gameCount(isExample() ? state.report.total : counted);
+  const loaded = loadingNow() && !isExample() ? ` <span class="tag tag-maybe">${t('tag.early')}</span>` : '';
   const since = p.createdAt ? `<span class="since"> · ${t('profile.since', { date: date(p.createdAt), site: siteName(platform) })}</span>` : '';
   // Where these games came from is always said: a site, a file or the example.
   const source = state.source ? `<span class="badge">${esc(sourceLabel(state.source))}</span>` : '';
@@ -161,8 +176,10 @@ function viewBar() {
       : `<span class="badge">${esc(speedName(state.speed))}</span>`;
   return `<div class="view-bar">${speed}</div>`;
 }
-const tabs = ['overview', 'dna', 'performance', 'openings', 'time', 'coach', 'compare', 'scout', 'wrapped'];
-// Nine sections are the nine squares of a small board; the dark square stands on the open one.
+// Nine sections are the nine squares of a small board; the dark square stands on the open
+// one. Two rows are about the player, the third about everybody else.
+const TAB_GROUPS = { mine: ['overview', 'coach', 'openings', 'time', 'performance', 'dna'], others: ['scout', 'compare', 'wrapped'] };
+const tabs = Object.values(TAB_GROUPS).flat();
 const tabHTML = (id) => `<button class="tab" role="tab" id="tab-${id}" aria-selected="false" data-tab="${id}">${sectionIcon(id)}<span>${t('tab.' + id)}</span></button>`;
 const nav = { side: $('#side'), list: $('#tabs'), toggle: $('#nav-toggle'), language: '' };
 function moveInk() {
@@ -185,7 +202,7 @@ function paintNav(visible) {
   document.body.classList.toggle('has-nav', visible);
   if (nav.language !== language) {
     nav.language = language;
-    nav.list.innerHTML = '<span class="tab-ink" aria-hidden="true"></span>' + tabs.map(tabHTML).join('');
+    nav.list.innerHTML = '<span class="tab-ink" aria-hidden="true"></span>' + Object.entries(TAB_GROUPS).map(([group, ids]) => `<p class="tab-group" role="presentation">${t('nav.' + group)}</p><div class="tab-board" role="presentation">${ids.map(tabHTML).join('')}</div>`).join('');
   }
   for (const b of nav.list.querySelectorAll('.tab')) {
     const on = !atHome() && b.dataset.tab === state.tab;
@@ -261,6 +278,7 @@ function openTab(id) {
   const from = scrollY;
   state.tab = id;
   if (isExample() && !ownTools.includes(id)) state.example = true;
+  openSearch(false);
   render();
   scrollToSection(from);
 }
@@ -270,7 +288,9 @@ function render() {
     example = !tool && !home && isExample();
   $('.welcome').hidden = $('.goals').hidden = $('.hero-board').hidden = !home;
   $('.search-panel').classList.toggle('is-home', home);
-  $('.search-panel').hidden = tool;
+  // Comparing and scouting have forms of their own: one search field on the screen is enough.
+  $('.search-panel').hidden = tool || (ownTools.includes(state.tab) && !home && !loadingNow());
+  if (home) openSearch(false);
   document.body.classList.toggle('has-results', !home && !tool && Boolean(state.profile));
   document.body.classList.toggle('at-home', home);
   document.body.classList.toggle('at-example', example);
@@ -278,7 +298,9 @@ function render() {
   paintMode(tool || (!home && Boolean(state.profile)));
   $('#stage').hidden = home || !(tool || state.profile);
   // Every section opens the same way: its square, its name and the question it answers.
-  $('#section-head').innerHTML = `${sectionIcon(state.tab)}<div><h2>${t('tab.' + state.tab)}</h2><p>${t('section.' + state.tab)}</p></div>`;
+  $('#section-head').innerHTML = `${sectionIcon(state.tab)}<div><h2>${t('section.title.' + state.tab)}</h2><p>${t('section.' + state.tab)}</p></div>`;
+  $('#lead').innerHTML = '';
+  clearTimeout(drawTimer);
   if (tool || $('#stage').hidden) {
     $('#stage-head').innerHTML = '';
     paintStage({ games: [] });
@@ -304,7 +326,7 @@ function render() {
     return syncAddress();
   }
   const head = example
-    ? `<div class="example-head"><button type="button" class="text-button back" id="go-home">${esc(t('home.back'))}</button><h2>${t('home.example')}</h2><p>${esc(t('home.example.text', { name: state.profile.username, date: date(Date.parse(state.source.slice(10) + ' UTC')) }))}</p></div>`
+    ? `<div class="example-head"><button type="button" class="text-button back" id="go-home">${esc(t('home.back'))}</button><h2>${t('home.example')}</h2><p>${esc(t('home.example.text', { name: state.profile.username, date: dayDate(Date.parse(state.source.slice(10) + ' UTC')) }))}</p></div>`
     : '';
   $('#stage-head').innerHTML = head + profileHTML(viewBar());
   $('#content').innerHTML = `<div class="app tab-${state.tab}${example ? ' app-example' : ''}${isSimple() ? '' : ' full'}"><section id="tab-content" role="tabpanel" aria-labelledby="tab-${state.tab}"></section></div>`;
@@ -322,7 +344,11 @@ function render() {
   const views = { overview, dna: dnaView, performance: performanceView, openings, time: streaks, coach: coachView, compare: compareView, wrapped: wrappedView, scout: scoutView };
   if (isSimple()) Object.assign(views, { overview: simpleOverview, performance: simplePerformance, openings: simpleOpenings, time: simpleTime });
   if (example) Object.assign(views, { dna: exampleDna, time: needGames, coach: needGames, wrapped: needGames });
-  views[state.tab]();
+  // A type or an advice made from a third of the games would change a few seconds later.
+  if (!example && holding() && (isSimple() ? ['dna', 'coach', 'wrapped', 'openings', 'time'] : ['dna', 'coach', 'wrapped']).includes(state.tab)) {
+    $('#tab-content').innerHTML = holdCard();
+    if (state.tab === 'dna') paintStage({ games: [] });
+  } else views[state.tab]();
   bindSimple($('#tab-content'));
   if (state.tab === 'overview') addPlayerLink();
 }
@@ -379,7 +405,17 @@ function rows(data, label = 'label') {
 }
 const labelled = (rows, group) => (rows || []).map((x) => ({ ...x, label: t(`${group}.${x.key}`) }));
 function overview() {
-  const r = state.report;
+  const r = state.report,
+    token = state.view;
+  // The advice first here too, in one strip; the numbers follow.
+  if (state.dataset)
+    if (holding()) $('#lead').innerHTML = holdCard();
+    else
+      mainWeak().then((weak) => {
+        if (token !== state.view) return;
+        $('#lead').innerHTML = `<article class="card sheet pink next wide-answer"><h3 class="block-title">${t('simple.improve')}</h3>${weakCard(r, weak)}</article>`;
+        bindSimple($('#lead'));
+      });
   const style = r.style?.key || 'decision';
   $('#tab-content').innerHTML =
     `<div class="kpi-grid">${kpi(t('overview.games'), num(r.total), t('overview.analyzed'), '♙')}${kpi(t('overview.winRate'), pct(r.winRate), t('overview.winsOf', { wins: r.wins, count: r.total }), '↗')}${kpi(t('overview.rating'), num(r.rating), t('overview.change', { delta: signed(r.ratingChange) }), '◇')}${kpi(t('overview.peak'), num(r.peak), t('overview.peakSub'), '✧')}</div><div class="chart-grid">${chartCard(r)}<div class="stack"><article class="card"><div class="card-head"><div><h3>${t('overview.results')}</h3><p class="card-sub">${t('overview.resultsSub')}</p></div><span class="pill">${gameCount(r.total)}</span></div>${outcomes(r)}</article><article class="card"><div class="card-head"><div><h3>${t('overview.colors')}</h3><p class="card-sub">${t('overview.colorsSub')}</p></div></div><div class="mini-list">${rows((r.colors || []).map((x) => ({ ...x, label: t('color.' + x.color) })))}</div></article></div></div>${highlightsHTML(r)}<div class="below-grid trio"><article class="card"><h3>${t('overview.style')}</h3><p class="card-sub">${t('overview.styleSub')}</p><div class="insight"><strong>${t('style.' + style)}</strong>${t(`style.${style}.text`)}</div><div class="mini-list">${(r.style?.metrics || []).map((x) => `<div class="mini-row"><span class="label">${t('style.metric.' + x.key)}</span><span class="bar"><i style="width:${Math.max(0, Math.min(100, (x.value || 0) * 100))}%"></i></span><strong>${pct(x.value)}</strong></div>`).join('')}</div></article><article class="card"><h3>${t('overview.opponents')}</h3><p class="card-sub">${t('overview.opponentsSub')}</p><div class="mini-list">${rows(labelled(r.opponents, 'opponents'))}</div></article><article class="card"><h3>${t('overview.recent')}</h3><p class="card-sub">${t('overview.recentSub')}</p><div class="mini-list">${
@@ -393,9 +429,10 @@ function overview() {
     }</div></article></div>`;
   bindChart(r);
 }
-// 24 columns instead of a 24-line list: the shape of the day is visible at once.
-function hourBars(hours) {
-  const by = new Map((hours || []).map((x) => [x.hour, x]));
+// 24 columns instead of a 24-line list: the shape of the day is visible at once. The
+// engine counts hours in UTC, so they are counted here, by the reader's own clock.
+function hourBars(games) {
+  const by = new Map(FIELD_GROUPS.hour(games || []).map((x) => [x.key, { n: x.games.length, winRate: x.games.filter((g) => !g.result).length / x.games.length }]));
   const col = (h) => {
     const x = by.get(h),
       name = `${String(h).padStart(2, '0')}:00`,
@@ -411,7 +448,7 @@ function streaks() {
     .join('');
   const card = (title, sub, body) => `<article class="card"><h3>${t(title)}</h3><p class="card-sub">${t(sub)}</p>${body}</article>`;
   $('#tab-content').innerHTML =
-    `${r.tilt ? tiltCard(r) : `<p class="notice">${t('time.loadFirst')}</p>`}<div class="data-grid">${sessionCard(r)}${clockCard(r)}${card('time.after', 'time.afterSub', `<div class="table-wrap"><table class="compact"><thead><tr>${['previous', 'games', 'wins', 'expected', 'interval'].map((k) => `<th>${t('time.' + k)}</th>`).join('')}</tr></thead><tbody>${table || `<tr><td colspan="5">${t('common.noData')}</td></tr>`}</tbody></table></div>${explain('common.how', t('time.wilson'))}`)}${card('time.breaks', 'time.breaksSub', `<div class="mini-list">${rows(labelled(r.breaks, 'break'))}</div>${explain('time.howToRead', t('time.howToReadText'))}`)}<article class="card"><h3>${t('time.hour')}</h3><p class="card-sub">${t('time.hourSub', { n: LOW_SAMPLE })}</p>${hourBars(r.hours)}</article>${card('time.saved', 'time.savedSub', `<div class="mini-list">${statRow('time.savedCount', num(r.comebacks?.n))}${statRow('time.savedRate', pct(r.comebacks?.rate))}${statRow('time.interval', r.comebacks?.low == null ? '—' : `${pct(r.comebacks.low)} – ${pct(r.comebacks.high)}`)}</div>${explain('common.how', t('time.savedNote'))}`)}</div>`;
+    `${r.tilt ? tiltCard(r) : `<p class="notice">${t('time.loadFirst')}</p>`}<div class="data-grid">${sessionCard(r)}${clockCard(r)}${card('time.after', 'time.afterSub', `<div class="table-wrap"><table class="compact"><thead><tr>${['previous', 'games', 'wins', 'expected', 'interval'].map((k) => `<th>${t('time.' + k)}</th>`).join('')}</tr></thead><tbody>${table || `<tr><td colspan="5">${t('common.noData')}</td></tr>`}</tbody></table></div>${explain('common.how', t('time.wilson'))}`)}${card('time.breaks', 'time.breaksSub', `<div class="mini-list">${rows(labelled(r.breaks, 'break'))}</div>${explain('time.howToRead', t('time.howToReadText'))}`)}<article class="card"><h3>${t('time.hour')}</h3><p class="card-sub">${t('time.hourSub', { n: LOW_SAMPLE, zone: zoneName() })}</p>${hourBars(stageGames())}</article>${card('time.saved', 'time.savedSub', `<div class="mini-list">${statRow('time.savedCount', num(r.comebacks?.n))}${statRow('time.savedRate', pct(r.comebacks?.rate))}${statRow('time.interval', r.comebacks?.low == null ? '—' : `${pct(r.comebacks.low)} – ${pct(r.comebacks.high)}`)}</div>${explain('common.how', t('time.savedNote'))}`)}</div>`;
 }
 function forecast() {
   const m = state.report.model || {},
@@ -521,7 +558,7 @@ function openingTable() {
   const head = ['openings.name', 'openings.colorColumn', 'time.games', 'openings.wdl', 'record.score', 'time.expected', 'openings.gap', 'openings.opponent', 'openings.verdict'];
   $('#opening-count').textContent = t('common.openings', { count: a.length });
   const shown = state.openingAll ? a : a.slice(0, OPENING_ROWS);
-  const row = (x, i) => `<tr${x.n < LOW_SAMPLE ? ' class="low-n"' : ''}><td class="wrap"><strong>${esc(openingName(x.name) || t('openings.unnamed'))}</strong> <span class="muted">${esc(x.eco || '')}</span></td><td>${t('color.' + x.color)}</td><td>${num(x.n)} <span class="muted">${pct(x.share)}</span></td><td>${x.wins}/${x.draws}/${x.losses}</td><td>${pct(x.score)}</td><td>${pct(x.expectedScore)}</td><td class="${VERDICT_TONE[x.verdict] || ''}">${points(x.gap)}</td><td>${num(x.avgOpponent == null ? null : Math.round(x.avgOpponent))}</td><td class="wrap ${VERDICT_TONE[x.verdict] || 'muted'}">${x.verdict ? t('verdict.' + x.verdict) : '—'}</td><td><button class="text-button opening-detail" data-index="${i}" type="button" aria-expanded="false">${t('openings.gamesButton')}</button></td></tr>`;
+  const row = (x, i) => `<tr${x.n < LOW_SAMPLE ? ' class="low-n"' : ''}><td class="wrap"><strong>${esc(openingName(x.name) || t('openings.unnamed'))}</strong> <span class="muted">${esc(x.eco || '')}</span></td><td>${t('color.' + x.color)}</td><td>${num(x.n)}<small class="muted">${pct(x.share)}</small></td><td>${x.wins}/${x.draws}/${x.losses}</td><td>${pct(x.score)}</td><td>${pct(x.expectedScore)}</td><td class="${VERDICT_TONE[x.verdict] || ''}">${points(x.gap)}</td><td>${num(x.avgOpponent == null ? null : Math.round(x.avgOpponent))}</td><td class="wrap ${VERDICT_TONE[x.verdict] || 'muted'}">${x.verdict ? t('verdict.' + x.verdict) : '—'}</td><td><button class="text-button opening-detail" data-index="${i}" type="button" aria-expanded="false">${t('openings.gamesButton')}</button></td></tr>`;
   $('#opening-table').innerHTML =
     `<div class="table-wrap"><table class="compact"><thead><tr>${head.map((k) => `<th>${t(k)}</th>`).join('')}<th></th></tr></thead><tbody>${shown.map(row).join('') || `<tr><td colspan="10">${t('openings.nothing')}</td></tr>`}</tbody></table></div>${a.length > OPENING_ROWS ? `<div class="more-row"><button type="button" class="secondary" id="opening-more" aria-expanded="${!!state.openingAll}">${state.openingAll ? t('openings.fewer') : t('openings.all', { n: num(a.length) })}</button></div>` : ''}<div id="opening-detail"></div>`;
   if ($('#opening-more'))
@@ -557,25 +594,24 @@ async function setData(data, request, keep = false) {
   const dataset = data.dataset || null;
   const counts = {};
   for (const g of data.games || []) if (g.speed) counts[g.speed] = (counts[g.speed] || 0) + 1;
+  // While a load goes on, the time control follows the games until the reader picks one.
+  const picked = () => keep && state.speedPicked && counts[state.wantedSpeed];
   let speed =
-    keep && counts[state.wantedSpeed]
+    picked()
       ? state.wantedSpeed
       : Object.keys(counts).sort((x, y) => counts[y] - counts[x])[0] || 'blitz';
   let analysis =
     data.report ?? (dataset && data.games?.length ? await report('analyze', dataset, { speed }) : null);
   // Another time control may have been chosen while this batch was analyzed.
-  while (keep && dataset && request === state.request && counts[state.wantedSpeed] && state.wantedSpeed !== speed) {
+  while (dataset && request === state.request && picked() && state.wantedSpeed !== speed) {
     speed = state.wantedSpeed;
     analysis = await report('analyze', dataset, { speed });
   }
-  // Prepare the open tab first, so a new batch does not flash a spinner.
-  if (keep && (state.tab === 'dna' || (state.tab === 'overview' && isSimple())) && dataset)
-    await report('dna', dataset, { window: viewState.dnaWindow, speed: viewState.dnaSpeed || null }).catch(() => {});
   if (request !== state.request) return;
   state.prediction++;
   if (dataset?.username !== state.dataset?.username || dataset?.platform !== state.dataset?.platform) {
     viewState.period = 'all';
-    viewState.dnaSpeed = '';
+    viewState.dnaSpeed = null;
     viewState.comparison?.controller.abort();
     viewState.comparison = null;
     state.openingOpen = '';
@@ -589,18 +625,58 @@ async function setData(data, request, keep = false) {
     speed,
     wantedSpeed: speed,
     modeError: null,
-    ...(keep ? {} : { openingFilter: '', openingMin: 0, openingColor: 'all', scenario: null }),
+    ...(keep ? {} : { speedPicked: false, openingFilter: '', openingMin: 0, openingColor: 'all', scenario: null }),
   });
-  // Never redraw under someone's fingers: a typed field or an open note waits for the next batch.
-  const content = $('#content'),
-    active = document.activeElement;
-  const busy = (content.contains(active) || $('#stage').contains(active)) && /INPUT|SELECT/.test(active.tagName);
-  if (keep && (busy || content.querySelector('.tip:not([hidden])')))
+  // Prepare the open section first, so a new batch does not flash a spinner.
+  if (keep && dataset && !holding()) await Promise.all(warmReports()).catch(() => {});
+  if (request !== state.request) return;
+  drawSoon(keep);
+}
+// Never redraw under someone's fingers: while a name is being typed, a slider is held or
+// a note is open, the page waits. It is drawn as soon as they are done: a batch may be the
+// last one, so a draw that has to wait is put off, never dropped.
+let drawTimer = 0,
+  typedAt = 0;
+document.addEventListener('input', () => (typedAt = Date.now()), true);
+const inUse = () => {
+  const active = document.activeElement;
+  if (document.querySelector('.shell .tip:not([hidden])')) return true;
+  if (!$('#stage').contains(active) && !$('#content').contains(active)) return false;
+  if (active.type === 'range') return active.matches(':active');
+  return active.tagName === 'INPUT' && !active.readOnly && Date.now() - typedAt < 1500;
+};
+function drawSoon(keep) {
+  clearTimeout(drawTimer);
+  if (keep && inUse()) {
+    state.waiting = true;
+    drawTimer = setTimeout(() => drawSoon(true), 300);
     return;
+  }
+  const waited = state.waiting,
+    content = $('#content');
+  state.waiting = false;
   content.style.minHeight = keep ? `${content.offsetHeight}px` : ''; // keeps the scroll position
   redraw();
   if (keep) setTimeout(() => (content.style.minHeight = ''), 300);
+  if (waited) paintFeedback();
 }
+// What the open section is going to need; asked for before it is drawn.
+const warmReports = () => {
+  const dna = () => report('dna', state.dataset, dnaOptions()),
+    coach = () => report('coach', state.dataset, treeSample());
+  return { overview: [dna, coach], dna: [dna, coach], coach: [coach], openings: [coach] }[isSimple() || state.tab === 'dna' ? state.tab : '']?.map((ask) => ask()) || [];
+};
+// Conclusions wait for the games that were asked for (300 are enough for them). Numbers are
+// shown at once and marked as preliminary.
+const CONCLUDE_FROM = 300;
+const loadingNow = () => {
+  const job = state.job;
+  return Boolean(job) && !job.final && !['complete', 'paused', 'stopped'].includes(job.stage);
+};
+const holding = (n = state.games.length) =>
+  loadingNow() && n < Math.min(CONCLUDE_FROM, state.job.max) && (!state.dataset || state.dataset.username.toLowerCase() === state.job.name.toLowerCase());
+const holdCard = () =>
+  `<div class="card empty hold" role="status"><span class="spinner"></span><strong>${t('hold.title')}</strong><p>${esc(t('hold.text', { n: num(state.games.length), max: num(Math.min(CONCLUDE_FROM, state.job.max)) }))}</p></div>`;
 // render() replaces the content. An open list is not pulled from under the
 // pointer: the page is drawn when it closes. A closed dropdown keeps focus after
 // every choice, so it must not block the redraw; it gets its focus back instead.
@@ -612,9 +688,19 @@ function redraw() {
     return;
   }
   const active = document.activeElement,
-    id = active?.getAttribute('role') === 'combobox' && ($('#content').contains(active) || $('#stage').contains(active)) ? active.id : '';
+    ours = $('#content').contains(active) || $('#stage').contains(active),
+    typed = ours && active.tagName === 'INPUT' && active.type !== 'range',
+    id = ours && (typed || active.getAttribute('role') === 'combobox') ? active.id : '',
+    text = typed ? active.value : '';
   render();
-  if (id) setTimeout(() => document.activeElement === document.body && document.getElementById(id)?.focus({ preventScroll: true }));
+  // The field comes back with the same words in it and the cursor at their end.
+  if (id)
+    setTimeout(() => {
+      const field = document.getElementById(id);
+      if (!field || document.activeElement !== document.body) return;
+      field.focus({ preventScroll: true });
+      if (typed && field.value !== text) field.value = text;
+    });
 }
 // The time control of the profile card only re-reads games that are already
 // loaded. It must not touch state.request or the loading panel: a download may be
@@ -628,6 +714,7 @@ const modeStatus = (busy) =>
       : '';
 function switchMode(speed) {
   state.wantedSpeed = speed;
+  state.speedPicked = true;
   state.modeError = null;
   if ($('#mode-status')) $('#mode-status').innerHTML = modeStatus(speed !== state.speed);
   modeTask ??= applyMode().finally(() => (modeTask = null));
@@ -680,6 +767,21 @@ function setPlatform(platform, save = true) {
 // Redraw statistics when the sample has grown noticeably, not after every batch.
 const worthDrawing = (count, shown) => count > shown && (!shown || count >= Math.max(shown + 250, shown * 1.5));
 
+// A load that has gone quiet says so, instead of looking frozen.
+const QUIET_MS = 20_000;
+function watchLoad(job) {
+  const timer = setInterval(() => {
+    if (state.job !== job || !['connecting', 'queued', 'profile', 'games', 'analytics', 'calculating'].includes(job.stage)) {
+      if (state.job !== job || ['complete', 'paused', 'stopped'].includes(job.stage)) clearInterval(timer);
+      return;
+    }
+    const quiet = Date.now() - job.beat > QUIET_MS;
+    if (quiet === Boolean(job.quiet)) return;
+    job.quiet = quiet;
+    paintFeedback();
+  }, 1000);
+}
+
 async function runSearch(name, speed, max, resume = false, platform = state.platform) {
   state.controller?.abort();
   const controller = (state.controller = new AbortController()),
@@ -698,6 +800,8 @@ async function runSearch(name, speed, max, resume = false, platform = state.plat
     data: last?.data || null,
   });
   state.message = null;
+  job.beat = Date.now();
+  watchLoad(job);
   track('analysis_started', { type: 'player' });
   // The form always shows what is being loaded, also when a link or a button started it.
   $('#username').value = name;
@@ -725,6 +829,7 @@ async function runSearch(name, speed, max, resume = false, platform = state.plat
         job.seconds = progress.seconds;
         job.error = progress.stage === 'retrying' ? progress.error : null;
         if (progress.count) job.count = Math.max(job.count, progress.count);
+        job.beat = Date.now();
         paintFeedback();
       },
       onBatch: async (batch) => {
@@ -734,13 +839,18 @@ async function runSearch(name, speed, max, resume = false, platform = state.plat
         job.stage = 'analytics';
         paintFeedback();
         await showPartial(job, request);
-        if (current()) paintFeedback();
+        if (!current()) return;
+        job.stage = 'games'; // the numbers are drawn, the next games are on their way
+        job.beat = Date.now();
+        paintFeedback();
       },
     });
     if (request !== state.request) return;
     if (data.count !== undefined) remember(data);
     job.stage = 'calculating';
+    job.beat = Date.now();
     paintFeedback();
+    job.final = true;
     await setData(data, request, job.shown > 0);
     if (request !== state.request) return;
     job.count = state.games.length;
@@ -757,8 +867,9 @@ async function runSearch(name, speed, max, resume = false, platform = state.plat
     if (err.name !== 'AbortError') track('analysis_failed', { type: 'player', reason: statsReason(err) });
     if (err.partial?.count) remember(err.partial);
     if (job.data?.count) {
+      const held = holding();
       Object.assign(job, { stage: 'paused', error: err });
-      await showPartial(job, request);
+      await showPartial(job, request, held);
       paintFeedback();
     } else if (err.profile) {
       await setData({ profile: err.profile, games: [], source: siteName(platform) }, request);
@@ -766,7 +877,18 @@ async function runSearch(name, speed, max, resume = false, platform = state.plat
       $('#import-form').hidden = false;
       $('#import-toggle').setAttribute('aria-expanded', 'true');
     } else if (err.name === 'AbortError') feedback(() => t('status.cancelled'));
-    else feedback(() => errorText(err), true);
+    else {
+      feedback(() => errorText(err), true);
+      // The commonest reason: the name belongs to the other site.
+      if (err.code === 'notFound') {
+        const other = platform === 'lichess' ? 'chesscom' : 'lichess';
+        state.message.action = {
+          label: () => t('search.otherSite', { site: siteName(other) }),
+          run: () => runSearch(name, SEARCH_SPEEDS[other].includes(speed) ? speed : 'all', max, false, other),
+        };
+        paintFeedback();
+      }
+    }
   } finally {
     if (request === state.request) $('#search-button').disabled = false;
   }
@@ -783,8 +905,19 @@ $('#search-form').addEventListener('submit', (e) => {
   paintGoal();
   viewState.linkPending = null;
   pendingLink = null;
+  openSearch(false);
   runSearch(name, $('#speed').value, Number($('#max').value));
 });
+// On a phone the form is folded while a report is open: the report comes first.
+function openSearch(open) {
+  $('.search-panel').classList.toggle('open', open);
+  $('#search-toggle').setAttribute('aria-expanded', String(open));
+}
+$('#search-toggle').onclick = () => {
+  const open = !$('.search-panel').classList.contains('open');
+  openSearch(open);
+  if (open) $('#username').select();
+};
 $('#open-scout').onclick = () => showScout();
 // A question on the first screen: comparing and scouting open at once; the others need
 // a username, so they start the analysis when it is typed and say so when it is not.
@@ -810,6 +943,10 @@ document.querySelector('.brand').addEventListener('click', (e) => {
 $('#import-toggle').onclick = () => {
   $('#import-form').hidden = !$('#import-form').hidden;
   $('#import-toggle').setAttribute('aria-expanded', String(!$('#import-form').hidden));
+  if ($('#import-form').hidden) return;
+  if (!$('#import-name').value) $('#import-name').value = $('#username').value.trim();
+  // On a phone the button is far from the form.
+  $('#import-form').scrollIntoView({ block: 'nearest' });
 };
 $('#file').onchange = () => {
   paintFileName();
@@ -817,9 +954,10 @@ $('#file').onchange = () => {
 $('#import-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const file = $('#file').files[0],
-    name = $('#username').value.trim();
+    name = ($('#import-name').value || $('#username').value).trim();
   if (!name) {
     feedback(() => t('status.needName'), true);
+    $('#import-name').focus();
     return;
   }
   if (!file) {
@@ -857,6 +995,7 @@ function paintOptions() {
 for (const id of ['#speed', '#max']) $(id).addEventListener('change', paintOptions);
 function paintFileName() {
   $('#file-name').textContent = $('#file').files[0]?.name || t('import.choose');
+  $('#import-submit').disabled = !$('#file').files.length;
 }
 // Summary or Detailed: in the header while a report is open. Where the header is narrow
 // the two buttons are in a menu.
@@ -867,8 +1006,10 @@ function paintMode(visible = !modeBox.hidden) {
   modeBox.querySelectorAll('[data-mode]').forEach((b) => {
     b.setAttribute('aria-pressed', String(b.dataset.mode === uiMode));
     b.title = t(`mode.${b.dataset.mode}.note`);
+    b.dataset.sub = t(`mode.${b.dataset.mode}.short`);
   });
-  modeMenu.querySelector('span').textContent = t('mode.' + uiMode);
+  modeBox.dataset.note = t(`mode.${uiMode}.note`);
+  modeMenu.querySelector('span').textContent = `${t('mode.label')}: ${lowerFirst(t('mode.' + uiMode))}`;
   modeMenu.setAttribute('aria-label', `${t('mode.label')}: ${t('mode.' + uiMode)}`);
 }
 function openModeMenu(open) {
@@ -898,19 +1039,93 @@ modeBox.addEventListener('keydown', (e) => {
 modeBox.addEventListener('focusout', (e) => e.relatedTarget && !modeBox.contains(e.relatedTarget) && openModeMenu(false));
 document.addEventListener('pointerdown', (e) => !modeBox.contains(e.target) && openModeMenu(false));
 const isLight = () => document.documentElement.dataset.theme === 'light';
-// The button names what it will do, not what is on now.
-function paintTheme() {
-  $('#theme-toggle').setAttribute('aria-label', t(isLight() ? 'header.themeDark' : 'header.themeLight'));
-  document.querySelector('meta[name="theme-color"]').content = isLight() ? '#ffffff' : '#11175c';
-}
-$('#theme-toggle').onclick = () => {
-  document.documentElement.dataset.theme = isLight() ? 'dark' : 'light';
-  paintTheme();
-  track('theme_changed', { theme: isLight() ? 'light' : 'dark' });
+// The look and the starting values of a search, kept in this browser.
+const lightSystem = matchMedia('(prefers-color-scheme: light)');
+const stored = (key) => {
   try {
-    localStorage.setItem('lda-theme', isLight() ? 'light' : 'dark');
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+const store = (key, value) => {
+  try {
+    localStorage.setItem(key, value);
   } catch {}
 };
+// What was chosen, which for "as in the system" is not what is on screen.
+const themeChoice = () => (stored('lda-theme') === 'system' ? 'system' : isLight() ? 'light' : 'dark');
+function paintTheme() {
+  document.querySelector('meta[name="theme-color"]').content = isLight() ? '#ffffff' : getComputedStyle(document.documentElement).getPropertyValue('--ink').trim();
+}
+function setTheme(choice) {
+  const before = isLight();
+  document.documentElement.dataset.theme = choice === 'system' ? (lightSystem.matches ? 'light' : 'dark') : choice;
+  store('lda-theme', choice);
+  paintTheme();
+  if (before !== isLight()) track('theme_changed', { theme: isLight() ? 'light' : 'dark' });
+}
+// The colour sets: the two colours shown on each button.
+const PALETTES = { ink: ['#11175c', '#ffe14d'], board: ['#10301f', '#dcf26e'], cherry: ['#3a0f27', '#ffc4d4'], sea: ['#06303b', '#86ecdc'], graphite: ['#0b0b0d', '#ffe14d'] };
+function setPalette(name) {
+  if (name === 'ink') delete document.documentElement.dataset.palette;
+  else document.documentElement.dataset.palette = name;
+  store('lda-palette', name);
+  paintTheme();
+}
+function paintPalettes() {
+  const box = $('#set-palette'),
+    chosen = document.documentElement.dataset.palette || 'ink';
+  box.innerHTML = Object.entries(PALETTES)
+    .map(([name, [a, b]]) => `<button type="button" class="swatch" value="${name}" aria-pressed="${name === chosen}"><i style="--a:${a};--b:${b}"></i>${esc(t('settings.palette.' + name))}</button>`)
+    .join('');
+  box.querySelectorAll('button').forEach(
+    (button) =>
+      (button.onclick = () => {
+        setPalette(button.value);
+        box.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+      }),
+  );
+}
+lightSystem.addEventListener('change', () => stored('lda-theme') === 'system' && setTheme('system'));
+const settings = $('#settings');
+function paintSettings() {
+  const group = (id, choices, chosen, pick) => {
+    const box = $(id);
+    box.innerHTML = choices.map(([value, label]) => `<button type="button" value="${value}" aria-pressed="${value === chosen}">${esc(label)}</button>`).join('');
+    box.querySelectorAll('button').forEach(
+      (button) =>
+        (button.onclick = () => {
+          pick(button.value);
+          box.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+        }),
+    );
+  };
+  const starting = (name) => (value) => {
+    store('lda-' + name, value);
+    $('#' + name).value = value;
+    paintOptions();
+  };
+  const speeds = ['all', ...SEARCH_SPEEDS[state.platform]];
+  group('#set-theme', ['dark', 'light', 'system'].map((v) => [v, t('settings.theme.' + v)]), themeChoice(), setTheme);
+  paintPalettes();
+  group('#set-speed', speeds.map((v) => [v, t(v === 'all' ? 'speed.all.option' : 'speed.' + v)]), speeds.includes(stored('lda-speed')) ? stored('lda-speed') : 'all', starting('speed'));
+  group('#set-max', [...$('#max').options].map((o) => [o.value, o.value]), stored('lda-max') || '300', starting('max'));
+}
+function applyStartingValues() {
+  for (const name of ['speed', 'max']) {
+    const value = stored('lda-' + name);
+    if ([...$('#' + name).options].some((o) => o.value === value)) $('#' + name).value = value;
+  }
+  paintOptions();
+}
+$('#settings-open').onclick = () => {
+  paintSettings();
+  settings.showModal();
+};
+$('#settings-close').onclick = () => settings.close();
+// A press on the dimmed page around the window closes it.
+settings.onclick = (event) => event.target === settings && settings.close();
 // The first screen shows the idea on real games: the example's squares gather into its piece.
 const exampleGames = () => (exampleGames.list ??= ratingGames(SAMPLE_DATA.report.history).slice(-EXAMPLE_DNA.n));
 let demo = null;
@@ -919,8 +1134,12 @@ function paintDemo() {
     games = exampleGames(),
     first = !demo;
   $('#demo-who').innerHTML = `<b>${esc(t('archetype.' + x.archetype))}</b> ${esc(x.username)}`;
+  // One real conclusion from the saved example: the opening furthest below what the ratings promise.
+  const weak = (SAMPLE_DATA.report.openings || []).filter((o) => o.n >= 20 && o.score < o.expected).sort((a, b) => a.score - a.expected - (b.score - b.expected))[0];
+  $('#demo-finding').hidden = !weak;
+  if (weak) $('#demo-finding').textContent = t('demo.finding', { name: openingName(weak.name), color: t('with.' + weak.color), games: gameCount(weak.n), score: pct(weak.score), expected: pct(weak.expected) });
   demo ??= createField($('#demo'));
-  const piece = { games, metrics: x.metrics, center: 0.33, room: matchMedia('(max-width:700px)').matches ? null : 0.6, label: t('field.pieceLabel', { name: t('archetype.' + x.archetype) }), note: t('field.pieceNote', { n: x.n }) };
+  const piece = { games, metrics: x.metrics, center: 0.33, room: matchMedia('(max-width:700px)').matches ? null : 0.6, label: t('field.pieceLabel', { name: t('archetype.' + x.archetype) }), note: `${t('field.pieceNote', { n: x.n })} ${t('demo.sample', { n: x.n })}` };
   if (!first || calmMotion()) return demo.set(piece, false);
   demo.set({ games, groups: FIELD_GROUPS.month(games), label: piece.label }, true);
   setTimeout(() => demo.set(piece), 1300);
@@ -953,6 +1172,7 @@ document.querySelectorAll('[data-lang]').forEach(
     }),
 );
 paintLanguage();
+applyStartingValues();
 $('#clear-cache').onclick = async () => {
   if ($('#search-button').disabled) {
     $('#cache-status').textContent = t('cache.busy');
