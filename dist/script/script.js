@@ -294,7 +294,7 @@ function render() {
   document.body.classList.toggle('has-results', !home && !tool && Boolean(state.profile));
   document.body.classList.toggle('at-home', home);
   document.body.classList.toggle('at-example', example);
-  paintNav(tool || Boolean(state.profile));
+  paintNav(tool || Boolean(state.profile) || Boolean(pendingLink));
   paintMode(tool || (!home && Boolean(state.profile)));
   $('#stage').hidden = home || !(tool || state.profile);
   // Every section opens the same way: its square, its name and the question it answers.

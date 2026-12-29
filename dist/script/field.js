@@ -209,8 +209,11 @@ function createField(host) {
     if (!frame) frame = requestAnimationFrame(paint);
   };
 
+  const legendHtml = () => `${RESULT_KEYS.map((key) => `<span class="key legend key-${key}">${esc(t('field.result.' + key))}</span>`).join('')}<span class="field-note">${esc((current?.note !== t('field.noteBlocks') || !inBands()) && current?.note ? current.note : t('field.note'))}</span>`;
+  // The legend keeps its place under a hovered game, so nothing below it moves.
+  const layer = (name, html) => `<span class="${name}">${html}</span>`;
   function legend() {
-    readout.innerHTML = `${RESULT_KEYS.map((key) => `<span class="key legend key-${key}">${esc(t('field.result.' + key))}</span>`).join('')}<span class="field-note">${esc((current?.note !== t('field.noteBlocks') || !inBands()) && current?.note ? current.note : t('field.note'))}</span>`;
+    readout.innerHTML = layer('field-rest', legendHtml());
   }
   function choose(i, pin = false) {
     chosen = i;
@@ -218,7 +221,7 @@ function createField(host) {
     if (i < 0) legend();
     else {
       const g = items[i].game;
-      readout.innerHTML = `<span class="key key-${RESULT_KEYS[g.result]}"></span><span class="field-game">${esc(gameLine(g))}</span>${g.id && state.dataset?.origin !== 'file' ? ` <a href="${esc(gameUrl(g.id))}" target="_blank" rel="noopener noreferrer">${esc(t('chart.open'))}</a>` : ''}`;
+      readout.innerHTML = layer('field-rest is-under', legendHtml()) + layer('field-now', `<span class="key key-${RESULT_KEYS[g.result]}"></span><span class="field-game">${esc(gameLine(g))}</span>${g.id && state.dataset?.origin !== 'file' ? ` <a href="${esc(gameUrl(g.id))}" target="_blank" rel="noopener noreferrer">${esc(t('chart.open'))}</a>` : ''}`);
       canvas.setAttribute('aria-valuenow', i + 1);
       canvas.setAttribute('aria-valuetext', gameLine(g));
     }

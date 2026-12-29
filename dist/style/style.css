@@ -244,7 +244,13 @@ input[type=text],input[type=search],input[type=number],input:not([type]),select{
 .field-line.few{opacity:.86}
 .field-label.tick b{white-space:nowrap}
 .field-label.few,.field-band.few{opacity:.86}
-.field-readout{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s4);min-height:26px;margin-top:var(--s3);font-size:0.9375rem}
+.field-readout{display:grid;min-height:3.25em;margin-top:var(--s3);font-size:0.9375rem}
+.field-readout>span{grid-area:1/1;display:flex;flex-wrap:wrap;align-content:start;align-items:center;gap:var(--s1) var(--s4);min-width:0}
+.field-readout>.is-under{visibility:hidden}
+/* The legend is the key to every square, so it reads as a heading, not as a footnote. */
+.field-readout .legend,.field-readout .field-game{font-size:1.125rem;font-weight:700;color:var(--text)}
+.field-readout .legend{gap:var(--s2);margin-right:var(--s2)}
+.field-readout .legend::before,.field-readout .field-now .key::before{width:18px;height:18px}
 .field-note{color:var(--muted)}
 .field-game{font-weight:700}
 .field-readout a{color:var(--accent-text);font-weight:700}
@@ -1193,19 +1199,44 @@ select.dd-native{position:absolute!important;width:1px;height:1px;min-height:0;o
 .options summary>span:first-of-type{color:var(--text)}
 .options summary:hover,.options[open] summary{border-color:var(--text)}
 
-/* The settings window */
-.settings{width:min(30rem,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:var(--s5);border:2px solid var(--field);background:var(--card);color:var(--text);
-  transition:opacity .16s var(--ease-out),transform .16s var(--ease-out);@starting-style{opacity:0;transform:scale(.97)}}
-.settings::backdrop{background:#080c36b3}
-.settings header{display:flex;align-items:center;justify-content:space-between;gap:var(--s3)}
+/* The settings drawer: it comes out of the side the gear sits on, and from below on a phone. */
+.settings{--ease-drawer:cubic-bezier(.32,.72,0,1);position:fixed;inset:0 auto 0 0;width:min(25rem,100vw);height:100%;max-width:none;max-height:none;margin:0;padding:0 var(--s5) var(--s5);overflow:auto;overscroll-behavior:contain;border:0;border-right:2px solid var(--field);background:var(--card);color:var(--text);translate:-100% 0;
+  transition:translate .22s var(--ease-drawer),display .22s allow-discrete,overlay .22s allow-discrete}
+.settings[open]{translate:0 0;transition-duration:.34s;box-shadow:24px 0 60px #0006;@starting-style{translate:-100% 0}}
+.settings::backdrop{background:#080c3600;transition:background-color .22s,display .22s allow-discrete,overlay .22s allow-discrete}
+.settings[open]::backdrop{background:#080c36b3;@starting-style{background:#080c3600}}
+.settings header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:var(--s3);margin:0 calc(-1 * var(--s5));padding:var(--s4) var(--s4) var(--s4) var(--s5);border-bottom:2px solid var(--line);background:var(--card)}
 .settings h2{margin:0;font-size:1.5rem;line-height:1.2}
-.settings h3{margin:var(--s5) 0 var(--s2);font-size:1rem;letter-spacing:0;line-height:1.3}
-#settings-close{width:44px;height:44px;flex:none;border:0;background:none;font-size:1.75rem;line-height:1}
+.settings section{padding:var(--s5) 0;border-bottom:1px solid var(--line)}
+.settings h3{margin:0 0 var(--s3);font-size:1rem;letter-spacing:0;line-height:1.3}
+#settings-close{width:44px;height:44px;flex:none;border:0;background:none;font-size:1.75rem;line-height:1;cursor:pointer}
+.settings[open] section,.settings[open]>p{animation:set-in .36s var(--ease-out) backwards}
+.settings section:nth-of-type(1){animation-delay:70ms}
+.settings section:nth-of-type(2){animation-delay:110ms}
+.settings section:nth-of-type(3){animation-delay:145ms}
+.settings section:nth-of-type(4){animation-delay:175ms}
+.settings>p{animation-delay:200ms}
+@keyframes set-in{from{opacity:0;translate:-14px 0}}
+#set-theme,#set-max{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
+#set-theme button,#set-max button{min-width:0;padding:0 var(--s2)}
+#set-palette{display:grid;grid-template-columns:1fr 1fr}
+#set-palette .swatch{justify-content:flex-start;gap:var(--s3);min-height:56px;padding:0 var(--s3)}
+#set-palette .swatch i{width:32px;height:32px}
 .choice{display:flex;flex-wrap:wrap;gap:var(--s2)}
 .choice button{min-height:44px;padding:0 var(--s4);border:2px solid var(--field);background:none;font-weight:700}
 .choice button[aria-pressed=true]{border-color:var(--accent);background:var(--accent);color:var(--on-accent)}
 .settings p{margin:var(--s5) 0 0;font-size:.9375rem}
-@media (prefers-reduced-motion:reduce){.settings{transition:none}}
+@media (max-width:760px){
+  .settings{inset:auto 0 0 0;width:100%;height:auto;max-height:88dvh;padding-bottom:calc(var(--s5) + env(safe-area-inset-bottom));border-right:0;border-top:2px solid var(--field);translate:0 100%}
+  .settings[open]{box-shadow:0 -24px 60px #0006;@starting-style{translate:0 100%}}
+  @keyframes set-in{from{opacity:0;translate:0 14px}}
+}
+/* Less motion: the drawer only fades. */
+@media (prefers-reduced-motion:reduce){
+  .settings,.settings[open]{translate:none;opacity:0;transition:opacity .16s,display .16s allow-discrete,overlay .16s allow-discrete}
+  .settings[open]{opacity:1;@starting-style{translate:none;opacity:0}}
+  .settings[open] section,.settings[open]>p{animation:none}
+}
 
 /* Other colour sets. The navy and yellow one above is the default. */
 :root[data-palette=board]{--ink:#10301f;--yellow:#dcf26e;--yellow-2:#e9f8a6;--yellow-3:#c2dc4c;--pink:#ffc4b0;--ink-soft:#455e50;--bg:#10301f;--card:#1e452f;--raised:#28553c;--line:#35684a;--field:#67b585;--text:#f6fbf8;--muted:#c5e3d1;--accent:#dcf26e;--accent-text:#dcf26e;--on-accent:#10301f;--soft:#2c5b40;--win:#dcf26e;--draw:#67b585;--loss:#ff9d8a;--good:#dcf26e;--bad:#ff9d8a;--neutral:#67b585;--square-a:#1e452f;--square-b:#28553c;--chart:#dcf26e;--track:#2e5d42;--rival:#ff9d8a;--board-light:#e4f2e9;--board-dark:#579d73}

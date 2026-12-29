@@ -1,5 +1,20 @@
 # Changelog
 
+## A louder legend
+- Win, Draw and Loss under the player's piece are larger and bolder.
+
+## No jump on hover
+- Pointing at a square of the player's piece no longer moves the text and the button below it.
+
+## Detective: the right fatal move
+- A fair exchange just before a blunder is no longer named as the fatal move; the move that actually left the piece to be taken is.
+
+## Settings drawer
+- Settings now slide out from the side (from the bottom on a phone) instead of opening as a window. With reduced motion turned on they only fade.
+
+## Menu while loading
+- The section menu no longer disappears while a report opened by its address is loading, for example on the way back from Chess Lab.
+
 ## Colour sets
 - Five colour sets in the settings (the navy one stays the default), each in dark and light; exported cards follow. Chess Lab keeps its own colours.
 

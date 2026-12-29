@@ -162,6 +162,7 @@ function paintInvite() {
   if (!pendingLink || state.profile) return;
   $('#mode-box').hidden = true; // nothing to show in more or less detail yet
   const link = pendingLink;
+  paintNav(true);
   $('.welcome').hidden = $('.goals').hidden = $('.hero-board').hidden = true;
   document.body.classList.remove('has-results', 'at-home');
   $('#stage').hidden = true;

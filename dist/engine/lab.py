@@ -805,6 +805,26 @@ def _material(board, color):
     return total
 
 
+def _takes(board, depth=6):
+    """How many pawns of material the side to move can win by captures alone."""
+    best = 0
+    if depth:
+        for move in list(board.generate_legal_captures()):
+            value = VALUES[board.piece_type_at(move.to_square) or chess.PAWN]
+            board.push(move)
+            best = max(best, value - _takes(board, depth - 1))
+            board.pop()
+    return best
+
+
+def _gives_away(boards, moves, i):
+    """Did this very move leave a piece, or more, to be taken?"""
+    got = 0
+    if boards[i].is_capture(moves[i]):
+        got = VALUES[boards[i].piece_type_at(moves[i].to_square) or chess.PAWN]
+    return _takes(boards[i + 1].copy(stack=False)) - got >= 3
+
+
 def _allows_mate(board):
     """Can the side to move mate at once?"""
     for move in list(board.legal_moves):
@@ -891,6 +911,10 @@ def _case(entry):
             # Gone three plies after the reply and never won back.
             if was - balance[i + 4] >= 3 and max(balance[i + 4:]) <= was - 3:
                 crime, kind = i, "material"
+                # The window also sees a blunder made one move later, after a fair exchange.
+                if (i + 2 < len(moves) and balance[i + 2] >= was and not _gives_away(boards, moves, i)
+                        and _gives_away(boards, moves, i + 2)):
+                    crime = i + 2
                 break
     if mated:
         death = "mate"
