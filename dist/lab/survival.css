@@ -125,3 +125,42 @@
   .sv-wall i.fell{opacity:.4}
   .sv-queen .gone{opacity:.12}
 }
+
+/* During a timed round, keep the home and exit controls but collapse the game list. */
+.lab:has(.sv-game) .lab-top{margin-bottom:8px;padding-block:6px;flex-wrap:nowrap}
+.lab:has(.sv-game) .lab-rank{display:none}
+.lab:has(.sv-game) .lab-tools{margin-left:auto}
+.sv-game{--board-size:min(36rem,max(12rem,calc(100dvh - 184px)));row-gap:10px}
+.sv-game .sv-board-wrap{width:min(100%,var(--board-size));min-width:0;gap:6px}
+.sv-game :is(.sv-side,.sv-head,.sv-verdict){min-width:0;overflow-wrap:anywhere}
+.sv-game .sv-dots{flex-wrap:wrap}
+.sv-game .sv-clock{line-height:1.15}
+@media(min-width:641px),(min-width:500px) and (max-height:540px){
+  .sv-game{--board-size:min(36rem,max(12rem,calc(100dvh - 122px)),56%);grid-template-columns:var(--board-size) minmax(0,24rem);grid-template-rows:auto 1fr;grid-template-areas:"board head" "board side";column-gap:clamp(14px,3vw,48px);justify-items:stretch}
+  .sv-game .sv-board-wrap,.sv-game .sv-head,.sv-game .sv-side{width:100%}
+  .sv-game .sv-head{padding-top:4px}
+  .sv-game .sv-verdict{padding:14px}
+  .sv-game .sv-verdict .sv-play{max-width:100%;padding-inline:12px;line-height:1.2}
+}
+@media(max-height:540px){
+  .lab:has(.sv-game) .lab-top{padding-block:2px;margin-bottom:4px;position:static}
+  .sv-game{row-gap:6px}
+  .sv-game .sv-board-wrap{gap:4px}
+  .sv-game .sv-clock{font-size:1.1rem}
+  .sv-game .sv-side{gap:4px}
+  .sv-game .sv-side h2{font-size:1.25rem}
+  .sv-game .sv-dots li{width:15px;height:15px}
+  .sv-game .sv-head{gap:4px}
+}
+@media(min-width:500px) and (max-height:540px){
+  .sv-game{--board-size:min(36rem,max(12rem,calc(100dvh - 96px)),56%)}
+}
+
+@media(min-width:641px) and (max-width:820px){
+  .lab:has(.sv-game) .lab-word{max-width:28vw}
+  .lab:has(.sv-game) #lab-exit span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+@media(max-width:499px) and (max-height:440px){
+  .sv-game{--board-size:min(100%,max(11rem,calc(100dvh - 128px)))}
+  .sv-game .sv-head{font-size:.875rem}
+}

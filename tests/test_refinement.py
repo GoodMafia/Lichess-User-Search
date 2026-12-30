@@ -163,9 +163,13 @@ class SectionTests(unittest.TestCase):
                     self.assertEqual(page.errors, [], where)
 
     def test_the_method_shows_the_numbers_of_the_report(self):
-        page = self.open("?user=alpha&games=300&tab=dna")
+        # The independent calculation below uses every time control. Request the
+        # same sample and expose the method before reading rendered numbers.
+        page = self.open("?user=alpha&games=300&tab=dna&view=all", mode="advanced")
         page.wait_for_selector(".ready", timeout=WAIT)
         page.wait_for_function(IDLE, timeout=WAIT)
+        page.wait_for_function("$('#dna-speed')?.value === 'all' && !!$('#dna-method')", timeout=WAIT)
+        self.assertEqual(page.evaluate("state.games.length"), len(self.players["alpha"]))
         used = page.evaluate("Number($('#dna-window').value)")
         wanted = recount(self.players["alpha"][:used], "Alpha")
         shown = [int(x) for x in page.locator(".method-name > b").all_inner_texts()]

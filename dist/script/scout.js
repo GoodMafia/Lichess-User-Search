@@ -42,6 +42,7 @@ function scoutView() {
   const speeds = PLATFORM_SPEEDS[scoutPlatform()];
   if (!speeds.includes(scoutState.speed)) scoutState.speed = '';
   $('#tab-content').innerHTML = `<form id="scout-form" class="controls"><input id="scout-name" type="text" maxlength="30" required autocomplete="off" placeholder="${esc(t('scout.name'))}" aria-label="${esc(t('scout.name'))}" value="${esc(scoutState.name)}"><select id="scout-platform" aria-label="${esc(t('platform.rival'))}">${options(Object.entries(PLATFORMS), scoutPlatform())}</select><select id="scout-speed" aria-label="${esc(t('search.speed'))}">${options([['', t('speed.all')], ...speeds.map((s) => [s, speedName(s)])], scoutState.speed)}</select><select id="scout-window" aria-label="${esc(t('search.count'))}">${options([100, 300, 500, 1000].map((n) => [n, t('compare.upTo', { n })]), scoutState.window)}</select><button class="primary" type="submit">${t('scout.submit')}</button></form>${quickNames()}<div id="scout-result"></div>`;
+  labelPlayers('scout');
   bindQuickNames('#scout-name', '#scout-platform', '#scout-form', (platform) => {
     if (platform === scoutPlatform()) return;
     scoutState.platform = platform;
@@ -57,7 +58,7 @@ function scoutView() {
   $('#scout-form').onsubmit = (e) => {
     e.preventDefault();
     scoutState.name = $('#scout-name').value.trim();
-    runScout();
+    if (validPlayer($('#scout-name'))) runScout();
   };
   paintScout();
 }
@@ -66,7 +67,7 @@ async function runScout() {
   scoutState.job?.controller.abort();
   const { name, speed, window: size } = scoutState;
   const platform = scoutPlatform();
-  const job = (scoutState.job = { controller: new AbortController(), pending: true, name, speed, platform });
+  const job = (scoutState.job = { controller: new AbortController(), pending: true, name, speed, platform, games: size });
   paintScout();
   track('analysis_started', { type: 'scout' });
   try {
@@ -76,10 +77,13 @@ async function runScout() {
       max: size,
       signal: job.controller.signal,
       onProgress: (progress) => {
-        job.progress = progress;
+        job.progress = { ...progress, count: Math.max(job.progress?.count || 0, progress.count || 0) };
         if (scoutState.job === job && job.pending) paintScout();
       },
     });
+    if (job.controller.signal.aborted) return;
+    job.progress = { stage: 'calculating' };
+    paintScout();
     const result = await report('scout', data.dataset, { speed: speed || null, window: size });
     job.result = { data: result, dataset: data.dataset, profile: data.profile };
   } catch (error) {
@@ -100,14 +104,11 @@ function paintScout() {
   if (!job) {
     slot.innerHTML = `<div class="card empty"><strong>${t('scout.empty.title')}</strong>${t('scout.empty.text')}</div>`;
   } else if (job.pending) {
-    const p = job.progress;
-    const step = !p ? '' : p.stage === 'games' ? t('status.games', { n: p.count || 0, max: p.max }) : p.stage === 'retrying' ? t('load.retrying', { seconds: p.seconds }) : t('status.' + p.stage, { site: siteName(job.platform) });
-    slot.innerHTML = `<div class="card empty" role="status"><span class="spinner"></span> ${esc(t('compare.loadingName', { name: job.name }))}<p class="muted">${esc(step)}</p><button type="button" class="secondary" id="scout-cancel">${t('common.cancel')}</button></div>`;
-    $('#scout-cancel').onclick = () => {
+    paintPlayerLoad(slot, job, 'scout', () => {
       job.controller.abort();
       scoutState.job = null;
       paintScout();
-    };
+    });
   } else if (job.error) {
     slot.innerHTML = `<div class="card empty" role="alert"><strong>${t('scout.failed')}</strong>${esc(errorText(job.error))}</div>`;
   } else if (job.result) drawScout(slot, job);

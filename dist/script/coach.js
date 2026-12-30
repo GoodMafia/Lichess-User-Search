@@ -160,6 +160,12 @@ const isOpeningKind = (x) => x?.kind === 'leak' || x?.kind === 'opening';
 const coachPoints = (v) => num(Math.round(Math.abs(v) * 100));
 
 // The words of one finding: a title, the numbers behind it and what to do.
+// The engine can fall back to the rating forecast if there are too few
+// other games of the same colour. Never describe that gap as a colour comparison.
+function ratingReference(x, r = state.report) {
+  return x.kind === 'opening' && r?.openings?.find(row => row.name === x.name &&
+    row.color === x.color && row.n === x.n && row.gap === x.drop && row.baseline === 'rating');
+}
 function coachWords(x) {
   const params = {
     line: x.moves ? moveText(x.moves) : '',
@@ -177,7 +183,8 @@ function coachWords(x) {
     after: x.after ? t('coach.after.' + x.after) : '',
     sample: num(x.sample),
   };
-  const word = (part) => t(`coach.${x.kind}.${part}`, params);
+  const reference = ratingReference(x);
+  const word = (part) => part === 'data' && reference ? ratingGapText(reference) : t(`coach.${x.kind}.${part}`, params);
   return { title: x.kind === 'leak' || x.kind === 'opening' ? branchTitle(x) : word('title'), data: word('data'), improve: word('improve'), review: word('review'), practice: word('practice') };
 }
 

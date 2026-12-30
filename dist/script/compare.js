@@ -302,6 +302,7 @@ function drawReport(result) {
       <p class="duel-context">${esc(sample)}</p>
       <div class="duel-players">${player(a, 'a', ratings[0])}<div class="duel-pieces" aria-hidden="true"><span data-piece="a"></span><span data-piece="b"></span></div>${player(b, 'b', ratings[1])}</div>
       ${isSimple() ? '' : `<p class="duel-summary">${esc(compareSummary(data))}</p>`}
+      ${isSimple() && !cross && data.matchup ? `<div class="match-shortcut"><button class="secondary" type="button" id="open-match">${t('ux.match')} →</button></div>` : ''}
       <div class="findings diffs${isSimple() ? ' tiles' : ''}" id="findings" aria-live="polite">${waiting}</div>
       ${actions}
     </article>`;
@@ -326,6 +327,11 @@ function drawReport(result) {
     ${section('forecast', t('report.forecast'), t('report.forecast.sub'), cross ? `<p class="muted">${t('forecast.cross')}</p>` : '<div id="matchup"></div>')}
     ${section('details', t('report.details'), '', faceRows({ names, items: details }) + `<p class="table-note">${t('compare.note')}</p><p class="table-note">${t('report.method')}</p>`)}`;
 
+  const shortcut = slot.querySelector('#open-match');
+  if (shortcut) shortcut.onclick = () => {
+    setMode('advanced', 'compare');
+    jumpToDetail('compare', '#cmp-forecast-title');
+  };
   if (!isSimple() && !cross) drawMatchup($('#matchup'), data.matchup, data.speed);
   if (!fromFile)
     bindLinkBox(slot.querySelector('.duel-actions'), buildLink({ compare: names, speed, games, platform: datasets[0].platform, vs: datasets[1].platform }), names.join(' vs '));

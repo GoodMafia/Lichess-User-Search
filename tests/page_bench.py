@@ -41,6 +41,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 
 def serve():
+    # Each suite simulates a fresh worker, sometimes with different histories
+    # for the same username. Never reuse a previous suite's downloaded games.
+    with LOCK:
+        call_engine("forget", "[]")
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Handler, directory=str(DIST)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server, f"http://127.0.0.1:{server.server_address[1]}/"

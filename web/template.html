@@ -19,7 +19,7 @@
     <meta property="og:site_name" content="ChessPixels" />
     <meta property="og:title" content="ChessPixels: Lichess and Chess.com game analysis" />
     <meta property="og:description" content="Free analysis of your Lichess and Chess.com games: playing style, openings, rating, weak spots and opponent preparation." />
-    <meta property="og:image" content="https://chesspixels.com/img/og.png" />
+    <meta property="og:image" content="https://chesspixels.com/img/og.png?v=/*BUILD*/" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -27,7 +27,7 @@
     <script>(function(){var sv=/\/survival(\.html)?$/.test(location.pathname),lab=sv||location.hostname.indexOf("lab.")===0||/[?&]lab(=|&|$)/.test(location.search),url=lab?"https://lab.chesspixels.com/":"https://chesspixels.com/",title='ChessPixels: Lichess and Chess.com game analysis',text='Free analysis of your Lichess and Chess.com games: playing style, openings, rating, weak spots and opponent preparation.';
       function tag(name,attrs){var n=document.head.appendChild(document.createElement(name));for(var k in attrs)n.setAttribute(k,attrs[k]);return n}
       function set(p,v){document.querySelector('meta[property="'+p+'"]').content=v}
-      if(lab){title='Chess Lab: games built from real chess games | ChessPixels';text='Chess mini-games built from real Lichess and Chess.com games. Guess whose move it was, find your own game and survive the hard moments of a famous one.';document.title=title;document.querySelector('meta[name="description"]').content=text;set("og:title",title);set("og:description",text);set("og:image","https://chesspixels.com/img/og-lab.png")}
+      if(lab){title='Chess Lab: games built from real chess games | ChessPixels';text='Chess mini-games built from real Lichess and Chess.com games. Guess whose move it was, find your own game and survive the hard moments of a famous one.';document.title=title;document.querySelector('meta[name="description"]').content=text;set("og:title",title);set("og:description",text);set("og:image","https://chesspixels.com/img/og-lab.png?v=/*BUILD*/")}
       if(sv){url="https://lab.chesspixels.com/survival";title='Pixel Survival: one game, one life | Chess Lab';text='Play the hard moments of a real chess game. Fifteen seconds a move, one serious mistake and you are out.';document.title=title;document.querySelector('meta[name="description"]').content=text;set("og:title",title);set("og:description",text)}
       tag("link",{rel:"canonical",href:url});tag("meta",{property:"og:url",content:url});
       tag("script",{type:"application/ld+json"}).textContent=JSON.stringify((function(){var app={"@context":"https://schema.org","@type":"WebApplication",name:lab?"Chess Lab":"ChessPixels",url:url,description:text,applicationCategory:lab?"GameApplication":"UtilitiesApplication",operatingSystem:"Any",inLanguage:["en","ru"],offers:{"@type":"Offer",price:"0",priceCurrency:"USD"}};return lab?app:[{"@context":"https://schema.org","@type":"WebSite",name:"ChessPixels",alternateName:["Chess Pixels","chesspixels.com"],url:url},app]})())})()</script>
@@ -44,6 +44,7 @@
       >
       <nav class="side" id="side" aria-label="Sections" data-i18n-aria="nav.menu" hidden>
         <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="tabs"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 3h6v6H3zM15 3h6v6h-6zM9 9h6v6H9zM3 15h6v6H3zM15 15h6v6h-6z" /></svg><span id="nav-current"></span></button>
+        <button type="button" id="nav-up" hidden>↑ <span data-i18n="ux.up">Back to top</span></button>
         <div class="tabs" id="tabs" role="tablist" aria-label="Sections" data-i18n-aria="nav.menu"></div>
       </nav>
       <button type="button" class="lab-button" id="lab-open" aria-pressed="false"><svg viewBox="0 0 8 8" aria-hidden="true"><path fill="currentColor" d="M2 0h4v1h-1v2h1v1h1v2h1v2h-8v-2h1v-2h1v-1h1v-2h-1zM3 5h2v1h-2z"/></svg><span><b>Chess Lab</b><small data-i18n="lab.button">Mini-games on real chess games</small></span></button>
@@ -79,7 +80,7 @@
     <main class="shell">
       <h1 class="sr-only" data-i18n="app.h1">Chess game analytics for Lichess and Chess.com</h1>
       <section class="search-panel is-home" aria-label="Choose a player" data-i18n-aria="search.region">
-        <div class="welcome"><h2 data-i18n="welcome.title">Find out where you lose points in chess</h2><p data-i18n="welcome.text">Enter a Lichess or Chess.com username. We go through the latest 300 games: weak openings, playing style and what to train. Free, no sign-up.</p></div>
+        <div class="welcome"><h2 data-i18n="welcome.title">Find out where you lose points in chess</h2><p data-i18n="welcome.text">Enter a Lichess or Chess.com username. We review your recent games for weak openings, playing style and what to train. Free, no sign-up.</p></div>
         <button type="button" class="secondary search-toggle" id="search-toggle" aria-expanded="false" aria-controls="search-form" data-i18n="search.other">Another player</button>
         <form id="search-form" class="search-form">
           <p class="platform-ask" data-i18n="platform.ask">Where do you play?</p>
@@ -93,16 +94,16 @@
               <path d="m16 16 4 4" /></svg
             ><span class="sr-only">Lichess username</span
             ><input
-              id="username"
+              id="username" enterkeyhint="search" aria-describedby="goal-hint feedback"
               type="text"
               placeholder="Your Lichess username"
               autocomplete="off"
               autocapitalize="none"
               spellcheck="false"
-              maxlength="30"
+              maxlength="256"
               required /></label
           ><button class="primary" id="search-button" type="submit" data-i18n="search.submit">Analyze games</button>
-          <details class="options"><summary><span data-i18n="options.title">Settings</span> <span class="muted" id="options-summary"></span></summary><div class="options-pop"><div class="options-row"><label class="select-wrap"
+          <details class="options"><summary><span data-i18n="options.title">Settings</span> <span class="muted" id="options-summary"></span></summary><div class="options-pop"><p class="filter-note" data-i18n="ux.rated"></p><div class="options-row"><label class="select-wrap"
             ><span class="sr-only" data-i18n="search.speed">Time control</span
             ><select id="speed">
               <option value="all" data-i18n="speed.all.option">All time controls</option>
@@ -122,10 +123,12 @@
               <option value="5000" data-i18n="search.games" data-count="5000">5000 games</option>
             </select></label
           ></div>
-  <p class="search-hint" id="cache-note" hidden><span data-i18n="cache.note">Games are saved in this browser, so next time only new ones download.</span> <button type="button" class="text-button" id="clear-cache" data-i18n="cache.clear">Clear saved games</button> <span id="cache-status" role="status"></span></p></div>
+  <button type="button" class="secondary" id="filters-done" data-i18n="ux.apply">Done</button><p class="search-hint" id="cache-note" hidden><span data-i18n="cache.note">Games are saved in this browser, so next time only new ones download.</span> <button type="button" class="text-button" id="clear-cache" data-i18n="cache.clear">Clear saved games</button> <span id="cache-status" role="status"></span></p></div>
   </details>
         </form>
-        <p class="goal-hint" id="goal-hint" role="status"></p>
+        <div id="recent-report" hidden><button type="button" id="resume-report" class="text-button"></button><button type="button" class="text-button" id="forget-report" data-i18n-aria="ux.remove">×</button></div>
+        <div class="goal-hint" id="goal-hint" role="status" hidden><span></span><button type="button" id="goal-clear" data-i18n-aria="ux.close">×</button></div>
+        <button class="text-button example-shortcut" type="button" id="example-shortcut"><span data-i18n="ux.example">View sample report</span> →</button>
         <div id="feedback" class="feedback" role="status" aria-live="polite"></div>
         <form id="import-form" class="import-form" hidden>
           <div>
@@ -147,7 +150,8 @@
       </section>
       <section class="stage" id="stage" hidden>
         <div id="stage-head"></div>
-        <header class="section-head" id="section-head"></header>
+        <header class="section-head" id="section-head" tabindex="-1"></header>
+        <nav id="report-index" data-i18n-aria="report.nav" hidden></nav>
         <div id="lead"></div>
         <div class="field" id="field" hidden>
           <div class="field-head"><div id="field-title"></div><div class="field-views" id="field-views" role="group" aria-label="Group games by" data-i18n-aria="field.views"></div></div>
@@ -157,6 +161,7 @@
       <div id="content" aria-live="polite">
         <div class="loading-card" data-i18n="loading.example">Loading the example analysis…</div>
       </div>
+      <button id="up" type="button" class="secondary" data-i18n-aria="ux.up" hidden>↑</button>
     </main>
     <main class="lab" id="lab" hidden></main>
     <dialog class="settings" id="settings" aria-labelledby="settings-title">

@@ -6,6 +6,7 @@ const viewState = {
   rival: '',
   rivalPlatform: '', // empty: the same site as the first player
   comparePlatform: '',
+  firstName: null,
   compareWindow: 500,
   compareSpeed: '',
   comparison: null, // the latest comparison job: pending, result, error or cancelled
@@ -311,7 +312,7 @@ function dnaMethod(d) {
 }
 
 function drawDna(d, weak = null) {
-  const total = state.games.length,
+  const total = dnaSpeed() ? state.games.filter((g) => g.speed === dnaSpeed()).length : state.games.length,
     sizes = [100, 200, 300, 500].filter((n) => n < total).map((n) => [n, t('dna.last', { n })]);
   const controls = `<div class="controls"><select id="dna-window" aria-label="${esc(t('dna.sample'))}">${options(
     [...sizes, [5000, t('dna.all', { n: num(total) })]],
@@ -368,7 +369,9 @@ function drawDna(d, weak = null) {
     : '';
   const marker = '<!--identity-->';
   body = body.includes(marker) ? body.replace(marker, identity) : body + identity;
-  $('#tab-content').innerHTML = controls + body + evolution + challenge;
+  $('#lead').innerHTML = controls;
+  $('#stage-head').innerHTML = profileHTML();
+  $('#tab-content').innerHTML = body + evolution + challenge;
   bindSimple($('#tab-content'));
   if (evolution) mountEvolution();
   if (linkable) {
@@ -427,11 +430,13 @@ function drawDna(d, weak = null) {
 function performanceView() {
   const all = state.dataset ? report('wrapped', state.dataset, wrappedOptions('all')) : null;
   forecast();
-  $('#tab-content').insertAdjacentHTML('afterbegin', '<div id="by-speed"></div>');
+  $('#lead').innerHTML = '<div id="by-speed"></div>';
+  $('#tab-content').insertAdjacentHTML('afterbegin', chartCard(state.report));
+  bindChart(state.report);
   const slot = $('#by-speed');
   all?.then((w) => {
     if (!slot.isConnected || !w.speeds) return;
-    slot.innerHTML = `<article class="card gap-bottom"><h3>${t('forecast.bySpeed')}</h3><p class="card-sub">${t('forecast.bySpeedSub')}</p>${simpleTable(recordHead(), recordRows(w.speeds.map((s) => [speedName(s.speed), s])))}</article>`;
+    slot.innerHTML = `<article class="card gap-bottom"><h3>${t('forecast.bySpeed')}</h3><p class="card-sub">${t('forecast.bySpeedSub')}</p>${speedSummaryNote(state.report)}${simpleTable(recordHead(), recordRows([...w.speeds].sort((a,b) => b.score - a.score).map((s) => [speedName(s.speed), s])))}</article>`;
   }).catch((error) => (slot.textContent = errorText(error)));
 }
 
@@ -502,7 +507,8 @@ function drawWrapped(w) {
     <article class="card gap"><h3>${t('wrapped.ratings')}</h3>${simpleTable([t('search.speed'), t('dna.from'), t('dna.to'), t('dna.change'), t('wrapped.peak'), t('wrapped.historyColumn')], Object.entries(w.ratings).map(([s, r]) => `<tr><td>${esc(speedName(s))}</td><td>${num(r.start)}</td><td>${num(r.end)}</td><td>${signed(r.change)}</td><td>${num(r.peak)}</td><td>${sparkline(r.history.map((p) => p.rating))}</td></tr>`).join(''))}</article>
     <article class="card gap"><h3>${t('wrapped.monthly')}</h3>${simpleTable(recordHead(), recordRows(w.monthly.map((m) => [monthTitle(m.month), m])))}</article>`;
   }
-  $('#tab-content').innerHTML = (isSimple() && w.n ? '' : controls) + body;
+  if (!isSimple() || !w.n) $('#lead').innerHTML = controls;
+  $('#tab-content').innerHTML = body;
   bindSimple($('#tab-content'));
   $('#period').onchange = (e) => {
     viewState.period = e.target.value;
@@ -524,26 +530,39 @@ function sparkline(values) {
 function compareView() {
   state.view++;
   const own = Boolean(state.dataset); // without games of your own the form asks for both players
-  const speeds = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence'];
-  $('#tab-content').innerHTML = `<form id="compare-form" class="controls">${own ? '' : `<input id="compare-me" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${esc(t('compare.me'))}" value="${esc($('#username').value.trim())}" maxlength="30" required aria-label="${esc(t('compare.me'))}"><select id="compare-me-platform" aria-label="${esc(t('platform.mine'))}">${options(Object.entries(PLATFORMS), firstPlatform())}</select>`}<input id="rival" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${esc(t(own ? 'compare.friend' : 'compare.rivalLabel'))}" value="${esc(viewState.rival)}" maxlength="30" required aria-label="${esc(t('compare.rivalLabel'))}"><select id="compare-rival-platform" aria-label="${esc(t('platform.rival'))}">${options(Object.entries(PLATFORMS), rivalPlatform())}</select><select id="compare-speed" aria-label="${esc(t('search.speed'))}">${options([['', t('compare.shared')], ...speeds.map((s) => [s, speedName(s)])], viewState.compareSpeed)}</select><select id="compare-window" aria-label="${esc(t('dna.sample'))}">${options([100, 300, 500].map((n) => [n, t('compare.upTo', { n })]), viewState.compareWindow)}</select><button class="primary" type="submit">${t('compare.submit')}</button></form>${own ? quickNames() : ''}<div id="comparison"></div>`;
+  const speeds = PLATFORM_SPEEDS[firstPlatform()].filter((s) => PLATFORM_SPEEDS[rivalPlatform()].includes(s));
+  if (!speeds.includes(viewState.compareSpeed)) viewState.compareSpeed = '';
+  $('#tab-content').innerHTML = `<form id="compare-form" class="controls">${own ? '' : `<input id="compare-me" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${esc(t('compare.me'))}" value="${esc(viewState.firstName ?? $('#username').value.trim())}" maxlength="30" required aria-label="${esc(t('compare.me'))}"><select id="compare-me-platform" aria-label="${esc(t('platform.mine'))}">${options(Object.entries(PLATFORMS), firstPlatform())}</select>`}<input id="rival" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${esc(t(own ? 'compare.friend' : 'compare.rivalLabel'))}" value="${esc(viewState.rival)}" maxlength="30" required aria-label="${esc(t('compare.rivalLabel'))}"><select id="compare-rival-platform" aria-label="${esc(t('platform.rival'))}">${options(Object.entries(PLATFORMS), rivalPlatform())}</select><select id="compare-speed" aria-label="${esc(t('search.speed'))}">${options([['', t('compare.shared')], ...speeds.map((s) => [s, speedName(s)])], viewState.compareSpeed)}</select><select id="compare-window" aria-label="${esc(t('dna.sample'))}">${options([100, 300, 500].map((n) => [n, t('compare.upTo', { n })]), viewState.compareWindow)}</select><button class="primary" type="submit">${t('compare.submit')}</button></form>${own ? quickNames() : ''}<div id="comparison"></div>`;
   if (own)
     bindQuickNames('#rival', '#compare-rival-platform', '#compare-form', (platform) => {
       viewState.rivalPlatform = platform;
       $('#compare-rival-platform').value = platform;
+      refreshSpeeds();
     });
+  if ($('#compare-me')) $('#compare-me').oninput = (e) => (viewState.firstName = e.target.value);
+  labelPlayers('compare');
+  const refreshSpeeds = () => {
+    const common = PLATFORM_SPEEDS[firstPlatform()].filter((s) => PLATFORM_SPEEDS[rivalPlatform()].includes(s));
+    if (!common.includes(viewState.compareSpeed)) viewState.compareSpeed = '';
+    $('#compare-speed').innerHTML = options([['', t('compare.shared')], ...common.map((s) => [s, speedName(s)])], viewState.compareSpeed);
+  };
   $('#rival').oninput = (e) => (viewState.rival = e.target.value.trim());
   if ($('#compare-me-platform'))
     $('#compare-me-platform').onchange = (e) => {
       viewState.comparePlatform = e.target.value;
       if (!viewState.rivalPlatform) $('#compare-rival-platform').value = e.target.value;
+      refreshSpeeds();
     };
-  $('#compare-rival-platform').onchange = (e) => (viewState.rivalPlatform = e.target.value);
+  $('#compare-rival-platform').onchange = (e) => {
+    viewState.rivalPlatform = e.target.value;
+    refreshSpeeds();
+  };
   $('#compare-speed').onchange = (e) => (viewState.compareSpeed = e.target.value);
   $('#compare-window').onchange = (e) => (viewState.compareWindow = Number(e.target.value));
   $('#compare-form').onsubmit = (e) => {
     e.preventDefault();
     viewState.rival = $('#rival').value.trim();
-    if (own) return runComparison();
+    if (own) return validPlayer($('#rival')) && runComparison();
     const a = $('#compare-me').value.trim(),
       b = viewState.rival;
     const bad = [a, b].find((name) => !LINK_USER.test(name));
@@ -555,6 +574,94 @@ function compareView() {
     openLink({ type: 'compare', a, b, speed: viewState.compareSpeed, games: viewState.compareWindow, platform: firstPlatform(), vs: rivalPlatform() });
   };
   paintComparison();
+}
+
+// Keep the knight and the focused cancel button mounted across streamed batches.
+function paintPlayerLoad(slot, job, kind, cancel, details = {}) {
+  const main = kind === 'main';
+  const progress = main ? job : job.progress || {};
+  const name = progress.name || job.name || job.rival;
+  const site = progress.site || siteName(job.platform || job.vs);
+  const stage = progress.stage || 'profile';
+  const limit = progress.max || job.games || 1;
+  const count = Math.min(limit, progress.count || 0);
+  const ready = stage === 'calculating';
+  const paused = details.stopped || stage === 'retrying' || stage === 'queued';
+  const ratio = ready ? 1 : count / limit;
+  let panel = slot.querySelector('.pixel-load');
+  if (!panel || panel.request !== job || panel.dataset.player !== name || panel.dataset.site !== site) {
+    slot.innerHTML = `<div class="card pixel-load${main ? ' load-panel' : ''}">
+      <div class="pixel-run">
+        <div class="pixel-info"><strong>${esc(name)}</strong><span>${esc(site)}</span></div>
+        <div class="pixel-lane" aria-hidden="true">
+          <div class="pixel-runner">
+            <svg viewBox="0 0 16 16" shape-rendering="crispEdges">
+              <path fill="currentColor" fill-rule="evenodd" d="M6 1h2v1h2V0h1v3h1v2h1v1h1v1h1v3h-1v1h-2v-1h-2V9H9v2h1v1h1v1H3v-2h1V9h1V7H4v1H2v1H1V6h1V4h1V3h1V2h2z M10 5v1h1V5z M2 14h10v2H2z"/>
+              <path fill="var(--on-accent)" d="M4 4h1V3h2v1H6v1H5v1H4zM13 8h1v1h-1z"/>
+            </svg>
+            <i></i><i></i><i></i>
+          </div>
+        </div>
+        <div class="pixel-track" aria-live="off" role="progressbar" aria-label="${esc(t('load.bar') + ' · ' + name)}"><i></i></div>
+        <div class="pixel-info pixel-status${main ? ' load-head' : ''}" aria-live="off"><span></span><b aria-hidden="true"></b></div>
+        <span class="sr-only" role="status" aria-atomic="true"></span>
+        <button type="button" class="secondary"></button>
+        ${main ? '<div class="load-notes"></div>' : ''}
+      </div>
+    </div>`;
+    panel = slot.firstElementChild;
+    panel.request = job;
+    panel.dataset.player = name;
+    panel.dataset.site = site;
+    // A slow request may start below the keyboard or the fixed section menu.
+    // Leave fast loads and people who have already scrolled alone.
+    const startY = scrollY;
+    setTimeout(() => {
+      if (!panel.isConnected || scrollY !== startY || !panel.offsetHeight || panel.classList.contains('is-stopped')) return;
+      const nav = document.getElementById('side');
+      const bottom = nav && getComputedStyle(nav).position === 'fixed' && nav.offsetHeight
+        ? nav.getBoundingClientRect().top : innerHeight;
+      const rect = panel.getBoundingClientRect();
+      const shift = Math.min(rect.top - 10, rect.bottom + 12 - bottom);
+      if (shift > 0) window.scrollBy({ top: shift, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth' });
+    }, 280);
+  }
+  const action = panel.querySelector('button');
+  action.id = main ? (details.stopped ? 'resume' : 'cancel') : kind + '-cancel';
+  action.onclick = cancel;
+  const caption = t(details.stopped ? (count ? 'load.continue' : 'load.retry') : 'common.cancel');
+  if (action.textContent !== caption) action.textContent = caption;
+  if (main) {
+    const notes = panel.querySelector('.load-notes');
+    const extra = count && !['games', 'calculating'].includes(stage) ? [t('load.count', { n: count, max: limit })] : [];
+    const text = [...extra, ...details.notes].join('\n');
+    if (notes.textContent !== text) notes.textContent = text;
+  }
+  // Never round an unfinished request (e.g. 4999/5000) up to 100%.
+  const percent = ratio === 1 ? 100 : Math.min(99, Math.round(100 * count / limit));
+  const label = stage === 'games' && count ? t('load.count', { n: count, max: limit })
+    : t('load.' + (details.limited ? 'limited' : stage), { site, seconds: progress.seconds });
+  const bar = panel.querySelector('.pixel-track');
+  if (panel.lang !== language) {
+    panel.lang = language;
+    bar.setAttribute('aria-label', t('load.bar') + ' · ' + name);
+  }
+  panel.dataset.stage = stage;
+  panel.classList.toggle('is-stopped', Boolean(details.stopped));
+  panel.classList.toggle('paused', paused);
+  panel.classList.toggle('waiting', !paused && !ready && !count);
+  panel.style.setProperty('--travel', ratio * 100 + '%');
+  panel.querySelector('.pixel-status span').textContent = label;
+  panel.querySelector('.pixel-status b').textContent = !ready && count ? num(percent) + '%' : '';
+  if (ready || count) bar.setAttribute('aria-valuenow', percent);
+  else bar.removeAttribute('aria-valuenow');
+  bar.setAttribute('aria-valuetext', label);
+  // Announce stage changes and milestones, not every received game.
+  const milestone = language + '-' + stage + '-' + Math.floor(ratio * 4);
+  if (milestone !== panel.dataset.milestone) {
+    panel.dataset.milestone = milestone;
+    panel.querySelector('[role=status]').textContent = name + ' · ' + label;
+  }
 }
 
 // Draws the current comparison job, if the Compare tab is on screen.
@@ -569,18 +676,11 @@ function paintComparison() {
     $('#to-scout').onclick = () => showScout();
   }
   else if (job.pending) {
-    const p = job.progress;
-    const step = !p
-      ? ''
-      : p.stage === 'games'
-        ? t('status.games', { n: p.count || 0, max: p.max })
-        : t('status.' + p.stage, { site: p.site });
-    slot.innerHTML = `<div class="card empty"><span class="spinner"></span> ${esc(p ? t('compare.loadingName', { name: p.name }) : t('compare.loading'))}<p class="muted">${esc(step)}</p><button type="button" class="secondary" id="compare-cancel">${t('common.cancel')}</button></div>`;
-    $('#compare-cancel').onclick = () => {
+    paintPlayerLoad(slot, job, 'compare', () => {
       job.controller.abort();
       job.pending = false;
       paintComparison();
-    };
+    });
   } else if (job.result) drawReport(job.result);
   else if (job.error === 'same') slot.innerHTML = `<div class="card empty">${t('compare.same')}</div>`;
   else {
@@ -611,16 +711,17 @@ async function runComparison() {
     paintComparison();
     return;
   }
-  paintComparison();
   syncAddress(true); // both names are in the address from the start: a reload repeats the comparison
   const load = async (name, site) => {
+    job.progress = { stage: 'profile', name, site: siteName(site), max: window_ };
+    paintComparison();
     const data = await loadPlayer(name, {
       platform: site,
       speed: speed || 'all',
       max: window_,
       signal: controller.signal,
       onProgress: (progress) => {
-        job.progress = { ...progress, name, site: siteName(site) };
+        job.progress = { ...progress, count: Math.max(job.progress.count || 0, progress.count || 0), name, site: siteName(site) };
         if (viewState.comparison === job && job.pending) paintComparison();
       },
     });
@@ -633,11 +734,16 @@ async function runComparison() {
       (owner.origin === 'file' ||
         (owner.sourceSpeed === (speed || 'all') && (owner.requested >= window_ || !owner.truncated)));
     const mine = covers ? { dataset: owner, profile: ownerProfile } : await load(me, platform);
+    if (controller.signal.aborted) return;
     const rivalData = await load(rival, vs);
     const theirs = rivalData.dataset;
+    if (controller.signal.aborted) return;
+    job.progress.stage = 'calculating';
+    paintComparison();
     // Only the ratings go to the forecast, so the report cache key stays small.
     const profiles = { a: mine.profile?.perfs || {}, b: rivalData.profile?.perfs || {} };
     const data = await report('compare', mine.dataset, { speed: speed || null, window: window_, profiles, shared: true }, theirs);
+    if (controller.signal.aborted) return;
     job.result = { data, speed, games: window_, datasets: [mine.dataset, theirs], meetings: { state: 'loading', data: data.headToHead, total: null } };
   } catch (error) {
     if (!controller.signal.aborted) job.error = error;

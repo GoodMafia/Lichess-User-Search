@@ -126,7 +126,7 @@ class LabEngine(unittest.TestCase):
 
     def test_crime_is_the_move_that_gave_the_piece_away(self):
         """A fair trade just before a hung queen is not the fatal move."""
-        line = ("d4 d5 Bf4 Bg4 Nf3 e6 e3 Bxf3 Qxf3 Nf6 Nd2 Bd6 c3 c6 Bd3 a6 h3 Nbd7 O-O h6 "
+        line = ("d4 d5 Bf4 Bg4 Nf3 e6 e3 Bxf3 Qxf3 Nf6 Nd2 Bd6 c3 c6 Bd3 a6 h3 O-O O-O h6 "
                 "Rfe1 Bxf4 Qxf4 Qd6 Qxd6 b6 a4 b5").split()
         game = SimpleNamespace(color="black", result="loss", raw={"status": "resign"}, analysis=None)
         case = lab._case(SimpleNamespace(game=game, sans=line, gid="x"))

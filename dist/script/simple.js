@@ -27,6 +27,7 @@ function bindSimple(container) {
         const from = scrollY;
         setMode(mode || uiMode, tab);
         scrollToSection(from);
+        if (mode === 'advanced') jumpToDetail(tab);
         document.querySelector(`[data-tab="${tab}"]`)?.focus({ preventScroll: true });
       }),
   );
@@ -56,7 +57,7 @@ function pickOpening(openings, side) {
     .filter((x) => x.verdict === side || x.verdict === maybe)
     .sort((a, b) => (a.verdict === side ? 0 : 1) - (b.verdict === side ? 0 : 1) || Math.abs(b.gap) - Math.abs(a.gap))[0];
 }
-const openingText = (x) => t(`simple.opening.${x.gap > 0 ? 'better' : 'worse'}`, { score: pct(x.score), n: num(x.n) });
+const openingText = (x) => x.baseline === 'rating' ? ratingGapText(x) : t(`simple.opening.${x.gap > 0 ? 'better' : 'worse'}`, { score: pct(x.score), n: num(x.n) });
 const speedRow = (r) => (r.speedSummary || []).find((x) => x.speed === state.speed);
 // "below", "above" or "usual"; null while there are too few games to say.
 const speedVerdict = (row) => (!row || row.low == null ? null : row.high < 0 ? 'below' : row.low > 0 ? 'above' : 'usual');
@@ -79,9 +80,7 @@ function observations(r) {
     add(4, 'clock', 'fact', t('simple.clock'), t('simple.trouble.text', { share: pct(r.timeManagement.pressureRate) }));
   const top = (r.openings || [])[0];
   if (top) add(5, 'top', 'fact', openingLabel(top), t('simple.opening.most', { n: num(top.n) }));
-  const [white, black] = ['white', 'black'].map((c) => (r.colors || []).find((x) => x.color === c));
-  if (white?.n >= 30 && black?.n >= 30)
-    add(6, 'colors', 'fact', t('simple.colors'), t('simple.colors.text', { white: pct(white.winRate), black: pct(black.winRate) }));
+
   return out.sort((a, b) => a.rank - b.rank);
 }
 
@@ -93,8 +92,14 @@ function weakCard(r, x) {
     return `<h3>${esc(speedName(row.speed))}</h3>${tag('sure')}<p>${esc(t('simple.speed.below'))}. ${esc(t('simple.advice.speed'))}</p><div class="more-row">${goButton('performance', 'simple.more', 'primary')}</div>`;
   if (!x) return `<p>${t('simple.improve.none')}</p>${goButton('openings', 'simple.openOpenings')}`;
   const words = coachWords(x);
-  const fact = isOpeningKind(x) ? t('advice.opening', { score: pct(x.score), games: gameCount(x.n), drop: coachPoints(x.drop) }) : words.data;
-  return `<h3>${esc(words.title)}</h3>${tag(COACH_SURE[x.level])}<p>${esc(fact)}</p><p><b>${t('advice.do')}</b> ${esc(words.review)}</p><div class="more-row">${goButton('coach', 'advice.plan', 'primary')}${isOpeningKind(x) ? puzzleLink(x) : ''}</div>${isOpeningKind(x) ? '<div class="mini-board"></div>' : ''}`;
+  // The moves are shown below the board. Keep the title short, but leave
+  // the sequence in the text where there is no board (the detailed report).
+  const compactLine = isSimple() && x.kind === 'leak' && x.name && x.moves?.length;
+  const title = compactLine ? openingLabel(x) : words.title;
+  const review = compactLine ? t('ux.lineReview') : words.review;
+  const fallback = ratingReference(x, r);
+  const fact = fallback ? ratingGapText(fallback) : isOpeningKind(x) ? t('advice.opening', { score: pct(x.score), games: gameCount(x.n), drop: coachPoints(x.drop) }) : words.data;
+  return `<h3>${esc(title)}</h3>${tag(COACH_SURE[x.level])}<p>${esc(fact)}</p><p><b>${t('advice.do')}</b> ${esc(review)}</p><div class="more-row">${goButton('coach', 'advice.plan', 'primary')}${isOpeningKind(x) ? puzzleLink(x) : ''}</div>${isOpeningKind(x) ? '<div class="mini-board"></div>' : ''}`;
 }
 
 const unfolded = new Set();
@@ -136,6 +141,13 @@ const siteMap = () =>
 const bindSiteMap = (root) => root.querySelectorAll('[data-where]').forEach((b) => (b.onclick = () => openTab(b.dataset.where)));
 
 // What to do, what was noticed and who you are stand above the squares; the numbers follow.
+function colorBreakdown(r) {
+  const rows = (r.colors || []).filter((row) => row.n && row.winRate != null);
+  if (!rows.length) return '';
+  return `<div class="color-breakdown"><h3>${t('ux.byColor')}</h3>${rows.map(row =>
+    `<div><b>${t('color.' + row.color)}</b><span>${gameCount(row.n)}</span><strong>${pct(row.winRate)}</strong></div>`).join('')}</div>`;
+}
+
 function simpleOverview() {
   const r = state.report,
     target = $('#tab-content'),
@@ -152,7 +164,7 @@ function simpleOverview() {
     held = holding();
   const paint = (weak, noticed, type) =>
     `<div class="copies"><section class="card sheet pink next" id="main-advice"><h2 class="block-title">${t('simple.improve')}</h2>${weak}</section>
-    <section class="card sheet white note"><h2 class="block-title">${t('simple.noticed')}</h2>${noticed}</section>${type}</div>${overviewStats(r)}`;
+    <section class="card sheet white note"><h2 class="block-title">${t('simple.noticed')}</h2>${noticed}${colorBreakdown(r)}</section>${type}</div>${overviewStats(r)}`;
   lead.innerHTML = held ? holdCard() + overviewStats(r) : paint(wait, wait, teaser(t('common.calculating'), ''));
   target.innerHTML = `${siteMap()}${chartCard(r, true)}
     <div class="more-row">${goButton('performance', 'simple.openRating')}${goButton('overview:advanced', 'simple.detailed')}</div>`;
@@ -168,8 +180,8 @@ function simpleOverview() {
       const type = typeWords(d);
       // The same subject is not told twice.
       const same = { leak: ['weak'], opening: ['weak'], tilt: ['tilt'] }[weak?.kind] || (weak ? [] : ['speed']);
-      const seen = observations(r).find((x) => !same.includes(x.id) && !(x.id === 'weak' && !weak));
-      const noticed = seen ? `<h3>${esc(seen.title)}</h3>${tag(seen.kind)}<p>${esc(seen.text)}</p>` : `<p>${t('simple.fewGames')}</p>`;
+      const seen = observations(r).find((x) => !(x.id === 'top' && isOpeningKind(weak)) && !same.includes(x.id) && !(x.id === 'weak' && !weak));
+      const noticed = seen ? `<h3>${esc(seen.title)}</h3>${tag(seen.kind)}<p>${esc(seen.text)}</p>` : r.colors?.some(x => x.n) ? '' : `<p>${t('simple.fewGames')}</p>`;
       lead.innerHTML = paint(weakCard(r, weak), noticed, teaser(type ? type.title : t('dna.noArchetype'), type ? type.text : d.enough ? t('dna.noArchetypeText') : t('dna.tooFew', { min: d.minGames, n: d.n }), type && d.metrics, d.n));
       bindSimple(lead);
       if (isOpeningKind(weak))
@@ -179,19 +191,33 @@ function simpleOverview() {
         }, () => {});
     })
     .catch((error) => {
-      if (token === state.view) $('#teaser').textContent = errorText(error);
+      if (token === state.view) lead.innerHTML = `${overviewStats(r)}<p class="notice" role="alert">${esc(errorText(error))}</p>`;
     });
 }
 
+// A descriptive contrast only. The existing model's interval gates each
+// entry. It is not a significance test of the difference between controls.
+function speedSummaryNote(r) {
+  const scores = (r.speedSummary || []).filter(x => Number.isFinite(x.score))
+    .sort((a, b) => b.score - a.score);
+  if (scores.length < 2) return '';
+  if (scores.some(x => x.low == null || x.high == null)) return `<p class="table-note">${t('ux.low')}</p>`;
+  const [first, second] = scores;
+  const gap = Math.round((first.score - second.score) * 1000) / 10;
+  if (gap <= 0 || pct(first.score) === pct(second.score)) return '';
+  const description = t('ux.best', { first: speedName(first.speed), second: speedName(second.speed), gap });
+  return `<p class="score-insight">${esc(description)}</p><p class="table-note">${t('ux.context')}</p>`;
+}
 function simplePerformance() {
   const r = state.report,
     row = speedRow(r),
     verdict = speedVerdict(row);
-  const list = (r.speedSummary || [])
-    .map((x) => `<div class="mini-row"><span class="label">${speedName(x.speed)} <span class="muted">${gameCount(x.n)}</span></span><strong>${pct(x.score)}</strong><span class="row-verdict">${t('simple.short.' + (speedVerdict(x) || 'few'))}</span></div>`)
+  const list = [...(r.speedSummary || [])].sort((a, b) => b.score - a.score)
+    .map((x) => `<div class="mini-row speed-row"><span class="label"><b>${speedName(x.speed)}</b><span class="muted">${gameCount(x.n)}</span></span><strong>${pct(x.score)}</strong><span class="row-verdict">${t('simple.short.' + (speedVerdict(x) || 'few'))}</span></div>`)
     .join('');
-  $('#lead').innerHTML = `<div class="answers"><article class="card answer"><h3>${t('simple.q.level', { speed: speedName(state.speed) })}</h3><p class="answer-head">${t(verdict ? 'simple.speed.' + verdict : state.dataset ? 'simple.fewGames' : 'simple.needLoad')}</p><div id="odds"></div></article>
-    ${list ? `<article class="card"><h3>${t('simple.bySpeed')}</h3><div class="mini-list">${list}</div></article>` : ''}</div>`;
+  $('#lead').innerHTML = `<div class="answers"><article class="card answer"><h3>${t('simple.q.level', { speed: speedName(state.speed) })}</h3><p class="answer-head">${verdict ? t('simple.speed.' + verdict) : state.dataset ? t('simple.fewGames') : t('overview.winsOf', { wins: r.wins, count: r.total })}</p><div id="odds"></div></article>
+    ${list ? `<article class="card"><h3>${t('ux.scoreSpeed')}</h3>${speedSummaryNote(r)}<div class="mini-list">${list}</div><details class="explain"><summary>${t('ux.interval')}</summary><p>${t('ux.intervalText')}</p></details></article>` : ''}</div>`;
+  if (list) $('#lead').insertAdjacentHTML('beforeend', `<p class="table-note">${t('ux.score')}</p>`);
   $('#tab-content').innerHTML = `${chartCard(r)}
     <div class="more-row">${goButton('compare', 'simple.predictRival')}${goButton('performance:advanced', 'simple.forecastDetails')}</div>`;
   bindChart(r);
@@ -200,8 +226,8 @@ function simplePerformance() {
   if (r.model?.defaults && r.rating)
     // The colour is not known in advance, so both are asked for and averaged.
     Promise.all(['white', 'black'].map((color) => predict(r.model, { ...r.model.defaults, opponentRating: r.rating, rating: r.rating, color }))).then(([a, b]) => {
-      const mean = (key) => pct(Math.round((a[key] + b[key]) * 50) / 100);
-      if (token === state.view && $('#odds')) $('#odds').innerHTML = `<p class="answer-text">${esc(t('simple.odds', { win: mean('win'), draw: mean('draw'), loss: mean('loss') }))}</p>`;
+      const [win, draw, loss] = wholePercents(['win', 'draw', 'loss'].map(key => (a[key] + b[key]) / 2));
+      if (token === state.view && $('#odds')) $('#odds').innerHTML = `<p class="answer-text">${esc(t('simple.odds', { win, draw, loss }))}</p>`;
     }, () => {});
 }
 
@@ -212,14 +238,15 @@ function simpleOpenings() {
   const enough = openings.filter((x) => x.n >= LOW_SAMPLE);
   const assessed = openings.some((x) => x.verdict !== undefined);
   const strong = pickOpening(openings, 'strong'),
-    weak = pickOpening(openings, 'weak');
+    weak = pickOpening(openings, 'weak') || (isExample() ? exampleOpening() : null);
   // Without a clear strength the highest score is shown, and said to be no more than that.
   const best = strong || [...enough].filter((x) => x !== weak).sort((a, b) => b.score - a.score || b.n - a.n)[0];
   const none = (side) => t(!assessed ? 'simple.needLoad' : enough.length ? `simple.opening.no.${side}` : 'simple.opening.few');
   const card = (id, title, x, kind, text, empty, extra = '') =>
     `<article class="card pick opening-pick${x ? ` sheet ${id === 'best-card' ? 'yellow' : 'pink'}` : ''}" id="${id}"><h3>${t(title)}</h3>${x ? `<p class="answer-head">${esc(openingLabel(x))}</p>${kind ? tag(kind) : ''}<p class="answer-text">${esc(text)}</p><div class="mini-board" data-line="${id}"></div>${extra}` : `<p class="answer-text">${esc(empty)}</p>`}</article>`;
   $('#lead').innerHTML = `<div class="picks duo${weak ? '' : ' solo'}">${card('best-card', strong ? 'simple.opening.good' : 'simple.opening.best', best, strong ? (strong.verdict === 'strong' ? 'sure' : 'maybe') : '', strong ? openingText(strong) : best && t('simple.opening.bestText', { score: pct(best.score), n: num(best.n) }), none('strong'))}
-    ${card('study-card', 'simple.opening.toStudy', weak, weak && (weak.verdict === 'weak' ? 'sure' : 'maybe'), weak && openingText(weak), none('weak'), weak ? `<p><strong>${t('simple.advice.opening')}</strong></p>${gameLinks(weak.ids)}<div class="more-row">${puzzleLink(weak)}</div>` : '')}</div>`;
+    ${card('study-card', 'simple.opening.toStudy', weak, weak?.verdict && (weak.verdict === 'weak' ? 'sure' : 'maybe'), weak && (isExample() ? $('#demo-finding').textContent : openingText(weak)), none('weak'), weak ? `<p><strong>${t('simple.advice.opening')}</strong></p>${gameLinks(weak.ids)}<div class="more-row">${puzzleLink(weak)}</div>` : '')}</div>`;
+  $('#lead').insertAdjacentHTML('beforeend', `<p class="table-note">${t('ux.score')}</p>`);
   $('#tab-content').innerHTML = `<div class="more-row">${goButton('openings:advanced', 'simple.allOpenings')}</div>`;
   if (!state.dataset) return;
   const token = state.view;

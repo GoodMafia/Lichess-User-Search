@@ -195,6 +195,7 @@ async function openLink(link) {
     showScout(false);
     return runScout();
   }
+  const labReturn = document.referrer.startsWith('https://lab.chesspixels.com/') ? location.search : '';
   const me = link.type === 'challenge' ? $('#invite-name').value.trim() : link.a || link.user;
   const sameSite = (link.platform || 'lichess') === (link.vs || link.platform || 'lichess');
   if (link.type !== 'player' && (!LINK_USER.test(me) || (me.toLowerCase() === link.b.toLowerCase() && sameSite))) {
@@ -230,6 +231,7 @@ async function openLink(link) {
     pendingLink = null;
     if (loaded) {
       await restoreView(link);
+      if (labReturn && request === state.request) restoreLabView(labReturn);
       return syncAddress(true);
     }
     if (state.profile || state.job) return; // no games, or a paused download with its own button

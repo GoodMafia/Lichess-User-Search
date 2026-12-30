@@ -209,7 +209,7 @@ function createField(host) {
     if (!frame) frame = requestAnimationFrame(paint);
   };
 
-  const legendHtml = () => `${RESULT_KEYS.map((key) => `<span class="key legend key-${key}">${esc(t('field.result.' + key))}</span>`).join('')}<span class="field-note">${esc((current?.note !== t('field.noteBlocks') || !inBands()) && current?.note ? current.note : t('field.note'))}</span>`;
+  const legendHtml = () => `${RESULT_KEYS.map((key) => `<span class="key legend key-${key}">${esc(t('field.result.' + key))}</span>`).join('')}<span class="field-note">${esc((current?.note !== t('field.noteBlocks') || !inBands()) && current?.note ? current.note : host.id === 'field-body' ? '' : t('field.note'))}</span>`;
   // The legend keeps its place under a hovered game, so nothing below it moves.
   const layer = (name, html) => `<span class="${name}">${html}</span>`;
   function legend() {
@@ -292,29 +292,31 @@ function createField(host) {
   }
   // On a phone names do not fit under blocks: each group is a band of its own.
   function bands(groups) {
-    const place = new Map(),
-      head = groups.some((g) => g.moves) ? 72 : 28, foot = 22;
+    const place = new Map(), foot = 22;
+    // Measure all labels together, before placing the first square. The title
+    // and actions may wrap at high zoom or with long translated opening names.
+    labels.innerHTML = groups.map(g => {
+      const score = scoreOf(g.games);
+      return `<div class="field-band${few(g.games)}"><b>${esc(g.label)}</b><span>${esc(gameCount(g.games.length))}${score ? ` · ${esc(t('field.points', { score }))}` : ''}</span>${g.moves ? `<small><i>${esc(g.moves)}</i>${drill(g)}</small>` : ''}</div>`;
+    }).join('');
+    const elements = [...labels.children];
+    const heads = elements.map(e => e.offsetHeight + 6);
     let pitch = 15, per = 1, rows = [];
+    const room = Math.max(420 - heads.reduce((s,h) => s+h+foot, 0), groups.length * 26);
     do {
       pitch -= 0.25;
       per = Math.max(1, Math.floor(width / pitch));
-      rows = groups.map((g) => Math.max(1, Math.ceil(g.games.length / per)));
-    } while (pitch > 1.5 && rows.reduce((sum, r) => sum + r * pitch + head + foot, 0) > Math.max(420, groups.length * (head + foot + 26)));
+      rows = groups.map(g => Math.max(1, Math.ceil(g.games.length / per)));
+    } while (pitch > 1.5 && rows.reduce((sum, r) => sum + r * pitch, 0) > room);
     cell = inset(pitch);
-    const tops = [];
     let y = 0;
     groups.forEach((group, i) => {
-      tops.push(y);
-      ordered(group.games).forEach((g, k) => place.set(g.key, [(k % per) * pitch, y + head + Math.floor(k / per) * pitch]));
-      y += head + rows[i] * pitch + foot;
+      elements[i].style.top = y + 'px';
+      y += heads[i];
+      ordered(group.games).forEach((g, k) => place.set(g.key, [(k % per) * pitch, y + Math.floor(k / per) * pitch]));
+      y += rows[i] * pitch + foot;
     });
     setHeight(y - foot);
-    labels.innerHTML = groups
-      .map((g, i) => {
-        const score = scoreOf(g.games);
-        return `<div class="field-band${few(g.games)}" style="top:${tops[i]}px"><b>${esc(g.label)}</b><span>${esc(gameCount(g.games.length))}${score ? ` · ${esc(t('field.points', { score }))}` : ''}</span>${g.moves ? `<small><i>${esc(g.moves)}</i>${drill(g)}</small>` : ''}</div>`;
-      })
-      .join('');
     return place;
   }
   // Long names on a wide screen: the name stands before its squares, in full.
@@ -353,10 +355,12 @@ function createField(host) {
     const shape = pieceCells(metrics, games.length),
       wide = width > 640,
       tallest = wide ? Math.max(360, Math.min(600, innerHeight * 0.62)) : 440,
-      pitch = Math.min(tallest / shape.rows, (width * (current.room ?? (wide ? 0.5 : width < 310 ? 0.48 : 0.56))) / (shape.half * 2 + 1)),
-      half = (shape.half + 1) * pitch,
       // The numbers and the names of the traits stand to the right of the widest part.
-      room = (wide ? 26 : 8) + (parseFloat(getComputedStyle(labels).fontSize) || 16) * (wide ? 10.5 : 8.4),
+      // A narrow column on a desktop screen draws them at full size, so the piece gives way.
+      narrow = !wide && innerWidth > 640,
+      room = (wide ? 26 : 8) + (parseFloat(getComputedStyle(labels).fontSize) || 16) * (wide ? 10.5 : narrow ? 10.2 : 8.4),
+      pitch = Math.min(tallest / shape.rows, (width * (current.room ?? (wide ? 0.5 : width < 310 ? 0.48 : 0.56))) / (shape.half * 2 + 1), narrow ? (width - room) / (shape.half * 2 + 2) : Infinity),
+      half = (shape.half + 1) * pitch,
       cx = Math.max(half - pitch / 2, Math.min(width * (!wide ? 0.29 : (current.center ?? 0.62)), width - half - room)),
       top = 0,
       place = new Map();
@@ -381,9 +385,9 @@ function createField(host) {
   const letter = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const inBands = () => {
     const count = current?.groups?.length;
-    return Boolean(count > 2 && current.wordy && !(current.long && plot.clientWidth >= 640) && (plot.clientWidth < 640 || plot.clientWidth / count < letter() * 6.6));
+    return Boolean(current.long ? plot.clientWidth < 830 : count > 2 && current.wordy && (plot.clientWidth < 640 || plot.clientWidth / count < letter() * 6.6));
   };
-  const inLines = () => Boolean(current?.long && !inBands() && plot.clientWidth >= 640);
+  const inLines = () => Boolean(current?.long && !inBands() && plot.clientWidth >= 830);
   function setHeight(value) {
     height = Math.ceil(value);
     canvas.style.height = `${height}px`;
@@ -446,8 +450,14 @@ function createField(host) {
     e.preventDefault();
     choose(Math.max(0, Math.min(items.length - 1, next)), true);
   });
+  // A layout changes the observed height. Defer writes until after resize delivery.
+  let resizeFrame;
   new ResizeObserver(() => {
-    if (current && Math.abs(plot.getBoundingClientRect().width - width) > 1) layout(false);
+    if (resizeFrame || !current || Math.abs(plot.getBoundingClientRect().width - width) <= 1) return;
+    resizeFrame = requestAnimationFrame(() => {
+      resizeFrame = null;
+      if (current && plot.clientWidth && Math.abs(plot.getBoundingClientRect().width - width) > 1) layout(false);
+    });
   }).observe(host);
   new MutationObserver(repaint).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-palette'] });
 
@@ -484,7 +494,7 @@ function paintStage(piece = null) {
     games = piece ? piece.games : stageGames();
   const shown = Boolean(games?.length) && (piece || TAB_FIELD[state.tab]);
   // Chess DNA waits for its numbers with the squares where they were.
-  if (state.tab === 'dna' && !piece && stage.field && !box.hidden) return;
+  if (state.tab === 'dna' && !piece && stage.tab === 'dna' && stage.field && !box.hidden) return;
   box.hidden = !shown;
   fold(box, 'months', Boolean(shown) && !piece && isSimple() && state.tab === 'overview');
   if (!shown) {
@@ -501,7 +511,7 @@ function paintStage(piece = null) {
   if (view === 'month' && stage.view !== 'month' && known.includes('result') && FIELD_GROUPS.month(games).length < 2) view = 'result';
   $('#field-title').innerHTML = piece
     ? `<h2>${esc(piece.title)}</h2><p>${esc(piece.text)}</p>`
-    : `<h3>${esc(t(view === 'month' ? 'field.title.' + monthScale(games) : 'field.title.' + view))}</h3><p class="field-how"><b>${esc(t('field.how'))}</b>${RESULT_KEYS.map((key) => `<span class="key key-${key}">${esc(t('field.result.' + key))}</span>`).join('')}</p>`;
+    : `<h3>${esc(t(view === 'month' ? 'field.title.' + monthScale(games) : 'field.title.' + view))}</h3><p class="field-how"><b>${esc(t('field.how'))}</b><span class="field-instruction">${t('field.note')}</span>${RESULT_KEYS.map((key) => `<span class="key key-${key}">${esc(t('field.result.' + key))}</span>`).join('')}</p>`;
   $('#field-views').innerHTML = views.map((v) => `<button type="button" data-field="${v}" aria-pressed="${v === view}">${esc(t('field.view.' + v))}</button>`).join('');
   document.querySelectorAll('[data-field]').forEach((b) => {
     b.onclick = () => {

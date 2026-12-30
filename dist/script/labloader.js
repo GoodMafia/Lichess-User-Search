@@ -43,7 +43,10 @@ async function showLab(params) {
     // The player of the open report joins the games, and the Lab leads back to this report.
     if (isLive(state.dataset)) query.set('me', `${state.dataset.platform}:${state.dataset.username}`);
     const back = arriving ? '' : reportQuery(currentQuery());
-    if (back) query.set('back', back);
+    if (back) {
+      rememberLabView(back);
+      query.set('back', back);
+    }
     location[arriving ? 'replace' : 'assign'](siteUrl('lab', query));
     return;
   }

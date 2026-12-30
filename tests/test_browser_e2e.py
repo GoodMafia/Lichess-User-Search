@@ -112,7 +112,7 @@ class BrowserTests(unittest.TestCase):
             "[state.games.length, state.games.filter(g => g.speed === 'rapid').length, state.report.total,"
             " document.querySelector('#mode').value]")
         self.assertEqual((games, total, chosen), (700, rapid, "rapid"))
-        self.assertIn(f"{rapid} games analyzed", page.inner_text(".profile-card"))
+        self.assertIn(f"{rapid} of {games} loaded games", page.inner_text(".profile-card"))
         self.assertEqual(errors, [])
 
     def test_languages_and_png_export(self):
@@ -195,8 +195,8 @@ class BrowserTests(unittest.TestCase):
         page.fill("#username", name)
         page.click("#search-button")
         page.wait_for_selector("#mode")
-        page.wait_for_selector("#search-button:not([disabled])")
-        page.wait_for_selector("text=Loading complete")
+        page.wait_for_selector("#search-button:not([disabled])", state="attached")
+        page.wait_for_selector("#feedback .ready", state="attached")
         return page, errors
 
     def test_themed_dropdowns(self):
@@ -249,14 +249,14 @@ class BrowserTests(unittest.TestCase):
         open_tab(page, "dna")
         page.wait_for_selector(".finding")
         self.assertEqual(page.locator(".insight-card h3").all_inner_texts(),
-                         ["Playing Characteristics", "Areas to Explore"])
+                         ["What stands out", "What to work on"])
         self.assertGreater(page.locator(".characteristics .level-descriptive").count(), 0)
         open_tab(page, "compare")
         page.fill("#rival", "Foxtrot")
         page.click("#compare-form button[type=submit]")
         page.wait_for_selector(".matchup")
         # This mock sends no profile ratings: they come from the loaded games.
-        self.assertIn("after the last loaded game", page.inner_text(".matchup"))
+        self.assertIn("after the latest loaded game", page.inner_text(".matchup"))
 
         def percents():
             return [int(x.strip("<>%")) for x in page.locator(".mu-col strong").all_inner_texts()]
@@ -287,7 +287,7 @@ class BrowserTests(unittest.TestCase):
             page.on("pageerror", lambda error: errors.append(str(error)))
             self.load_dna(page)
             page.on("request", lambda r: "/api/" in r.url and api.append(r.url))
-            for lang, heading in (("en", "What it measures"), ("ru", "Что измеряется")):
+            for lang, heading in (("en", "What it shows"), ("ru", "Что показывает")):
                 page.click(f"[data-lang={lang}]")
                 page.wait_for_selector(".dna-metric")
                 buttons = page.locator("button.info")
@@ -333,7 +333,7 @@ class BrowserTests(unittest.TestCase):
         page.wait_for_selector(".app, .at-home .is-home")
         page.fill("#username", "Alpha")
         page.click("#search-button")
-        page.wait_for_selector("text=older version")
+        page.wait_for_selector("text=old version")
         self.assertNotIn("undefined", page.inner_text("body"))
 
 

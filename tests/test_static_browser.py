@@ -39,6 +39,7 @@ class StaticPagesTests(unittest.TestCase):
     def setUpClass(cls):
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(DIST)))
         threading.Thread(target=server.serve_forever, daemon=True).start()
+        cls.addClassCleanup(server.server_close)
         cls.addClassCleanup(server.shutdown)
         cls.url = f"http://127.0.0.1:{server.server_address[1]}/"
         playwright = sync_playwright().start()
@@ -91,7 +92,7 @@ class StaticPagesTests(unittest.TestCase):
         page.fill("#username", "Pages")
         page.evaluate(f"document.querySelector('#max').value = '{count}'")
         page.click("#search-button")
-        page.wait_for_selector("text=Loading complete", timeout=240_000)
+        page.wait_for_selector("#feedback .ready", timeout=240_000)
 
     def test_simple_view_and_switching_download_nothing(self):
         page = self.open()
@@ -112,13 +113,13 @@ class StaticPagesTests(unittest.TestCase):
         self.assertTrue(self.exports)
         self.exports.clear()
         page.reload()  # the address keeps the player, the browser keeps the games
-        page.wait_for_selector("text=Loading complete", timeout=240_000)
+        page.wait_for_selector("#feedback .ready", timeout=240_000)
         self.assertEqual(self.exports, [])
         page.click(".options summary")
         page.click("#clear-cache")
         page.wait_for_selector("text=Saved games were removed")
         page.reload()
-        page.wait_for_selector("text=Loading complete", timeout=240_000)
+        page.wait_for_selector("#feedback .ready", timeout=240_000)
         self.assertTrue(self.exports)
         self.assertEqual(self.errors, [])
 
@@ -127,7 +128,7 @@ class StaticPagesTests(unittest.TestCase):
         self.limit_next = 1
         page.fill("#username", "Pages")
         page.click("#search-button")
-        page.wait_for_selector("text=Retrying in", timeout=240_000)
+        page.wait_for_selector("text=Resuming in", timeout=240_000)
         page.wait_for_timeout(5000)
         self.assertEqual(len(self.exports), 1)
         page.click("#cancel")

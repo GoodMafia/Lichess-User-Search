@@ -523,3 +523,11 @@ details.lab-cast>.lab-cast-body{padding:0 var(--s4) var(--s4)}
 .lab-doors{grid-template-columns:repeat(auto-fit,minmax(min(100%,17.5rem),1fr))}
 .lab-log>.lab-wait{width:100%}
 .lab .lab-cast.is-hub>h3{margin-bottom:var(--s3)}
+
+/* Keep the return link and player picker usable on small phones. */
+@media(max-width:640px){
+  .lab .lab-tools #lab-exit{padding-inline:6px;gap:6px;font-size:.9375rem}
+  .lab .lab-top .lab-home{padding-inline:10px}
+  details.lab-cast>summary>b{display:flex;align-items:center;min-height:40px}
+  .lab .lab-masters button{min-height:42px}
+}

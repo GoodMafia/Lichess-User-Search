@@ -5,6 +5,7 @@ const points = (v) => (v == null ? '—' : signed(Math.round(v * 1000) / 10));
 const explain = (label, ...texts) =>
   `<details class="explain"><summary>${t(label)}</summary>${texts.map((x) => `<p>${x}</p>`).join('')}</details>`;
 const openingLabel = (x) => `${openingName(x.name)} ${t('with.' + x.color)}`;
+const ratingGapText = x => t('ux.ratingGap', { score: pct(x.score), n: num(x.n), gap: points(x.gap) });
 const VERDICT_TONE = { weak: 'negative', maybeWeak: 'negative', strong: 'positive', maybeStrong: 'positive' };
 const LOW_SAMPLE = 10;
 
@@ -25,7 +26,7 @@ function openingHighlight(openings, side) {
   return highlight(
     title,
     openingLabel(found),
-    t(found.verdict === side ? `high.${side}.text` : 'high.preliminary.text', {
+    found.baseline === 'rating' ? ratingGapText(found) + (found.verdict === side ? '' : ' ' + t('tag.maybe')) : t(found.verdict === side ? `high.${side}.text` : 'high.preliminary.text', {
       gap: points(found.gap),
       n: num(found.n),
       score: pct(found.score),

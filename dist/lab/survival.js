@@ -182,6 +182,7 @@ function survivalIntro(node) {
   $('#sv-start').onclick = () => {
     survivalStartClock();
     labRender();
+    scrollTo(0, 0);
   };
 }
 

@@ -205,8 +205,9 @@ function labPaintCast() {
   list.querySelectorAll('[data-retry]').forEach((b) => (b.onclick = () => labLoad(lab.cast.find((p) => p.id === b.dataset.retry))));
 }
 function labCastBar() {
-  const open = lab.castOpen ?? lab.cast.length < 2;
-  return `<details class="lab-cast"${open ? ' open' : ''}><summary><span id="lab-cast-summary">${labCastSummary()}</span><b>${t('lab.cast.edit')}</b></summary>${labCastBody()}</details>`;
+  const needsPlayer = !lab.cast.length && !['stream', 'who'].includes(lab.tool);
+  const open = needsPlayer || (lab.castOpen ?? lab.cast.length < 2);
+  return `<details class="lab-cast"${open ? ' open' : ''}><summary><span id="lab-cast-summary">${labCastSummary()}</span><b>${t(lab.cast.length ? 'lab.cast.edit' : 'lab.door.add')}</b></summary>${labCastBody()}</details>`;
 }
 function labCastBody() {
   return `<div class="lab-cast-body"><ul id="lab-cast-list"></ul>
@@ -680,6 +681,7 @@ function labShow(tool) {
     survival = null;
     survivalChatStop();
   }
+  if (tool !== lab.tool && !lab.cast.length) lab.castOpen = null;
   lab.tool = tool;
   if (tool) track('lab_tool_opened', { tool });
   labRender();

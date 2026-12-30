@@ -9,6 +9,7 @@ It also writes dist/version.json, so that a page kept by a browser notices an up
 """
 
 import hashlib
+import re
 import json
 from pathlib import Path
 import sys
@@ -19,7 +20,7 @@ from dist.engine.version import engine_id  # noqa: E402
 DIST = ROOT / "dist"
 ENGINE = ("schema", "ingest", "sync", "chesscom", "forecast", "features", "mistakes", "insights", "analytics", "dna", "wrapped", "scout",
           "matchup", "rivalry", "tree", "coach", "compare", "reports", "lab", "browser")
-SCRIPTS = ("script/i18n.js", "script/analytics.js", "engine/cache.js", "engine/index.js", "script/share.js", "script/tips.js", "script/select.js", "script/matchup.js", "script/insights.js", "script/simple.js", "script/chart.js", "script/field.js", "script/views.js", "script/compare.js", "script/tree.js", "script/coach.js", "script/story.js", "script/identity.js", "script/evolution.js", "script/links.js", "script/scout.js", "script/labloader.js", "script/script.js", "script/version.js")
+SCRIPTS = ("script/i18n.js", "script/analytics.js", "engine/cache.js", "engine/index.js", "script/share.js", "script/tips.js", "script/select.js", "script/matchup.js", "script/insights.js", "script/simple.js", "script/chart.js", "script/field.js", "script/views.js", "script/compare.js", "script/tree.js", "script/coach.js", "script/story.js", "script/identity.js", "script/evolution.js", "script/links.js", "script/scout.js", "script/labloader.js", "script/script.js", "script/navigation.js", "script/version.js")
 
 
 def read(path):
@@ -61,11 +62,27 @@ def build_id(page):
     return hashlib.sha256(page.encode("utf-8")).hexdigest()[:12]
 
 
+def social_page(page, section):
+    """Make the right metadata visible even to crawlers that never run the site's JS."""
+    if section not in ('lab', 'sv'):
+        raise ValueError(section)
+    head, rest = page.split('    <!-- Both domains', 1)
+    # Read the same titles and descriptions used for client-side navigation.
+    line = next(row for row in rest.splitlines() if row.strip().startswith(f'if({section}){{'))
+    title, description = re.search(r"title='([^']+)';text='([^']+)'", line).groups()
+    head = re.sub(r'<title>.*?</title>', f'<title>{title}</title>', head)
+    for attr, text in [('name="description"', description), ('property="og:title"', title),
+                       ('property="og:description"', description)]:
+        head = re.sub(f'<meta {attr} content="[^"]+" />', f'<meta {attr} content="{text}" />', head)
+    head = head.replace('/img/og.png?', '/img/og-lab.png?')
+    return head + '    <!-- Both domains' + rest
+
+
 if __name__ == "__main__":
     text = build()
     (DIST / "index.html").write_text(text, encoding="utf-8", newline="\n")
-    # The same page under the address /survival, which static hosts serve from this file.
-    (DIST / "survival.html").write_text(text, encoding="utf-8", newline="\n")
+    # Same bundle, static preview for /survival.
+    (DIST / "survival.html").write_text(social_page(text, "sv"), encoding="utf-8", newline="\n")
     build_name = text.split("const BUILD_ID = '", 1)[1][:12]
     (DIST / "version.json").write_text(json.dumps({"build": build_name}) + "\n", encoding="utf-8", newline="\n")
     print(f"Wrote dist/index.html and dist/version.json, build {build_name}")
