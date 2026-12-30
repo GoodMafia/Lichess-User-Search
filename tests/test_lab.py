@@ -104,14 +104,6 @@ class LabEngine(unittest.TestCase):
         self.assertEqual(top["n"], len(found))
         self.assertGreaterEqual(len(top["moves"]), 2)
 
-    def test_never_uses_only_played_moves(self):
-        result = self.run_tool("never", a=self.players[0]["id"], b=self.players[1]["id"], seed=3, mode="long")
-        board = chess.Board()
-        for move in result["moves"]:
-            self.assertGreaterEqual(move["n"], 1)
-            board.push_san(move["san"])
-        self.assertIn(result["reason"], ("data", "over", "cap"))
-
     def test_recognize(self):
         result = self.run_tool("recognize", target=self.players[0]["id"], rounds=4, seed=2)
         for round_ in result["rounds"]:
@@ -145,35 +137,6 @@ class LabEngine(unittest.TestCase):
         for uci in line:
             board.push_uci(uci)
         return " ".join(board.fen().split()[:4])
-
-    def test_tree_offers_only_what_was_played(self):
-        a, b = (p["id"] for p in self.players[:2])
-        line = []
-        for _ in range(4):
-            result = self.run_tool("tree", a=a, b=b, line=line)
-            self.assertEqual(len(result["path"]) - 1, len(line))
-            if not result["moves"]:
-                break
-            mover = self.players[0 if result["color"] == "w" else 1]
-            for m in result["moves"]:
-                seen = [g for g in mover["games"]
-                        if replay(g["moves"].split(), len(line)) == self.position_after(line)
-                        and m["san"] in g["moves"].split()[len(line):len(line) + 1]]
-                self.assertTrue(seen, "a move nobody played: %r" % m["san"])
-            line.append(result["moves"][0]["uci"])
-        self.assertTrue(line)
-
-    def test_model_moves_are_legal_and_marked(self):
-        a, b = (p["id"] for p in self.players[:2])
-        result = self.run_tool("never", a=a, b=b, mode="ml", seed=3)
-        board = chess.Board()
-        for move in result["moves"]:
-            board.push_san(move["san"])
-        self.assertEqual(result["real"], sum(not m.get("model") for m in result["moves"]))
-        self.assertTrue(any(m.get("model") for m in result["moves"]))
-        for side in result["models"].values():
-            self.assertGreater(side["tested"], 0)
-            self.assertTrue(0 <= side["top1"] <= side["top3"] <= 1)
 
     def test_branch_counts_agree(self):
         fork = self.run_tool("multiverse", filter="branches")["positions"][0]

@@ -3,13 +3,12 @@
 // dist/engine/lab.py; this file only draws what it answers.
 
 // Eight tools, eight files of one rank.
-const LAB_TOOLS = ['who', 'multi', 'me', 'never', 'crime', 'chain', 'stream', 'fly'];
-const LAB_ACCENT = { who: '#ffe14d', multi: '#7fd4ff', me: '#ffb3c7', never: '#b9a4ff', crime: '#ff8a70', chain: '#72efc0', stream: '#ffb95e', fly: '#cdf26a', survival: '#ffe14d' };
+const LAB_TOOLS = ['who', 'multi', 'me', 'crime', 'chain', 'stream', 'fly'];
+const LAB_ACCENT = { who: '#ffe14d', multi: '#7fd4ff', me: '#ffb3c7', crime: '#ff8a70', chain: '#72efc0', stream: '#ffb95e', fly: '#cdf26a', survival: '#ffe14d' };
 const LAB_ICONS = {
   who: '.###. #...# ....# ...#. ..#.. ..... ..#..',
   multi: '#...# #...# .#.#. ..#.. ..#.. ..#.. ..#..',
   me: '.###. #...# #.#.# #...# .###. ...#. ....#',
-  never: '##.## #...# ..... #...# ..... #...# ##.##',
   crime: '.##.. #..#. #..#. .##.. ...#. ....# .....',
   chain: '##... ##... ..#.. ..##. ..##. ...## ...##',
   stream: '..... #.... ###.. ##### ###.. #.... .....',
@@ -95,7 +94,10 @@ function labLoad(player, max = player.max || LAB_GAMES, speed = 'all') {
   player.max = max;
   player.status = 'loading';
   player.error = null;
+  player.moved = Date.now();
   labPaintCast();
+  // The site sends games in portions and one player at a time, with silent stretches between.
+  const pulse = setInterval(labPaintCast, 1000);
   player.loading = (async () => {
     try {
       const data = await loadPlayer(player.name, {
@@ -103,6 +105,7 @@ function labLoad(player, max = player.max || LAB_GAMES, speed = 'all') {
         speed,
         max,
         onProgress: (p) => {
+          if (p.count > (player.count || 0)) player.moved = Date.now();
           if (p.count) player.count = p.count;
           labPaintCast();
           player.watch?.();
@@ -119,6 +122,7 @@ function labLoad(player, max = player.max || LAB_GAMES, speed = 'all') {
       player.status = 'error';
       player.error = error;
     } finally {
+      clearInterval(pulse);
       player.loading = null;
       labPaintCast();
     }
@@ -135,8 +139,10 @@ async function labAsk(tool, players, options = {}) {
 // Runs a tool over players of the cast, loading whoever is missing first.
 // ``say`` hears which player is being read and how many games have arrived.
 async function labCall(tool, players, options, say) {
+  let waited = false;
   for (const [i, player] of players.entries()) {
     if (player.status === 'ready') continue;
+    waited = true;
     player.watch = () => say?.(t('lab.wait.player', { name: player.name, a: i + 1, b: players.length, n: player.count || 0 }));
     const loading = labLoad(player);
     player.watch();
@@ -144,6 +150,7 @@ async function labCall(tool, players, options, say) {
     player.watch = null;
     if (!ok) throw player.error;
   }
+  if (waited) say?.(t('lab.busy'));
   try {
     return await labAsk(tool, players, options);
   } catch (error) {
@@ -163,7 +170,7 @@ function labPaintCast() {
   // Loading reports progress many times a second. Only the status line changes
   // then: rebuilding the chips would restart their animations and jolt the page.
   const shape = JSON.stringify([language, lab.cast.map((p) => [p.id, p.name, p.status, p.count >= LAB_GAMES - 10, p.max])]);
-  const loading = (p) => `${siteName(p.platform)} · ${t('lab.cast.loading')} ${p.count || ''}`;
+  const loading = (p) => `${siteName(p.platform)} · ${t('lab.cast.loading')} ${p.count || ''}${Date.now() - p.moved > 2500 ? ' · ' + t('lab.cast.waiting', { site: siteName(p.platform) }) : ''}`;
   if (list.dataset.shape === shape) {
     lab.cast.forEach((p, i) => p.status === 'loading' && (list.children[i].querySelector('small').textContent = loading(p)));
     return;
@@ -175,7 +182,7 @@ function labPaintCast() {
           const state =
             p.status === 'loading' ? `${t('lab.cast.loading')} ${p.count || ''}` : p.status === 'error' ? esc(errorText(p.error)) : p.status === 'ready' ? t('lab.cast.n', { n: p.count }) : '';
           return `<li class="lab-chip is-${p.status}"><b>${esc(p.name)}</b><small>${siteName(p.platform)}${state ? ' · ' + state : ''}</small>${
-            p.status === 'ready' && p.count >= LAB_GAMES - 10 && (p.max || LAB_GAMES) < 1000 ? `<button type="button" data-more="${esc(p.id)}" title="${esc(t('lab.never.more', { n: 1000 }))}" aria-label="${esc(t('lab.never.more', { n: 1000 }))}">+1000</button>` : ''
+            p.status === 'ready' && p.count >= LAB_GAMES - 10 && (p.max || LAB_GAMES) < 1000 ? `<button type="button" data-more="${esc(p.id)}" title="${esc(t('lab.more', { n: 1000 }))}" aria-label="${esc(t('lab.more', { n: 1000 }))}">+1000</button>` : ''
           }${
             p.status === 'error' ? `<button type="button" data-retry="${esc(p.id)}">${t('lab.cast.retry')}</button>` : ''
           }<button type="button" class="lab-x" data-remove="${esc(p.id)}" aria-label="${esc(t('lab.cast.remove', { name: p.name }))}">×</button></li>`;
@@ -327,7 +334,7 @@ function labReplay(container, positions, { flip = false, at = 0, onStep, control
     const now = positions[ply];
     screen.innerHTML = boardSVG(now.fen, { flip, last: now.uci, label: now.san ? `${Math.ceil(ply / 2)}. ${now.san}` : t('lab.board') });
     if (slide && ply === from + 1) labSlide(screen, now.uci, flip);
-    caption.textContent = ply ? `${Math.floor((ply - 1) / 2) + 1}${ply % 2 ? '.' : '…'} ${now.san}` : t('lab.first');
+    caption.textContent = ply ? `${Math.floor((ply - 1) / 2) + 1}${ply % 2 ? '.' : '…'} ${now.san}` : t('lab.start');
     onStep?.(ply);
   };
   container.querySelectorAll('[data-step]').forEach(
@@ -525,7 +532,7 @@ function labRecord(record) {
   if (fresh.length) labToast(t('lab.badge.new', { name: fresh.map((id) => t(`lab.badge.${id}`)).join(', ') }));
   labPaintRecords();
 }
-const LAB_BADGES = ['first', 'eye', 'streak', 'mirror', 'author', 'detective', 'agent', 'master', 'showman', 'butterfly', 'traveller', 'all'];
+const LAB_BADGES = ['first', 'eye', 'streak', 'mirror', 'detective', 'agent', 'master', 'showman', 'butterfly', 'traveller', 'all'];
 // Each badge is a fact about the history: nothing is stored apart from it.
 function labEarned(list = labHistory()) {
   const flags = new Set(list.flatMap((r) => r.flags || []));

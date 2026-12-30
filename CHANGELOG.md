@@ -1,5 +1,45 @@
 # Changelog
 
+## Full play-through of Chess Lab
+- The starting position is named as such, not after the rewind button.
+- Detective: says when a game with a blunder ended on time; no leftover lines after a mate.
+- Softer wording for a weak butterfly result, a clearer chat leader line and a hint when Spot Yourself needs more players.
+- Spacing before "Next" and the game menu on narrow phones.
+
+## Loading
+- A player whose counter stands still says it is waiting for the site.
+
+## Butterfly Effect
+- The verdict no longer says the same thing twice.
+
+## Side by side
+- A game that ends first no longer replays its last move while the other one goes on.
+
+## Unplayed game removed
+- The mode is gone from Chess Lab. Pixel Survival is now one of the eight cards.
+
+## Detective judged by Stockfish
+- The fateful move is the one that lost the most winning chance by Stockfish, not by material count. If the engine cannot load, the old count is used.
+
+## Unplayed game and waiting
+- When real moves run out, the game can be finished by a model in one click; the screen explains why they ran out.
+- Lab tools show what is being downloaded instead of a silent “Working…”.
+
+## Pixel Survival limit text
+- The verdict showed a 20% limit while the rule was 10%. It now reads the rule.
+
+## Pixel Survival wording
+- The line about the real game now says who played the move.
+
+## Site name for search
+- The main page now states the site name (ChessPixels) in its structured data.
+
+## Where to find what
+- The overview now lists every section with the question it answers.
+
+## Pixel Survival is harder
+- A move may now lose 10 points of winning chances instead of 20. Plain recaptures and positions where many moves will do are skipped.
+
 ## A louder legend
 - Win, Draw and Loss under the player's piece are larger and bolder.
 

@@ -1190,12 +1190,16 @@ const SURVIVAL_GAMES = [
       '2r3k1/pp1b1ppp/4p3/q2p4/Pb1PnB2/1P1BP2P/1Q2NPP1/R5K1 w - - 0 20|f8c8|a1c1|b2b1|f2f3:49 f4h2:46 e2g3:23 a1c1:50 a1d1:49 b2b1:50 f4e5:44 a1a2:47 f4g3:39 d3e4:46 a1b1:49 b2a2:46 a1f1:48 d3c2:44 e2c1:16 d3b1:44 g1f1:44 d3b5:28 g2g4:46 h3h4:46 g2g3:44 g1h2:29 b2c2:11 a1a3:22 f4g5:12 f4b8:12 f4h6:14 b2a3:5 d3c4:13 f4c7:12 b2c3:7 a1e1:12 g1h1:7 f4d6:9 b2d2:3 e2c3:12 d3a6:12 b2c1:12',
     ],
   },
-].map((game) => ({
-  ...game,
-  moments: game.moments.map((line) => {
+].map((game) => {
+  const moments = game.moments.map((line) => {
     const [fen, last, played, top, scores] = line.split('|');
     const ev = Object.fromEntries(scores.split(' ').map((s) => s.split(':')).map(([m, v]) => [m, Number(v)]));
     const best = Math.max(...Object.values(ev));
     return { fen, last, played, top, ev, best, ok: Object.values(ev).filter((v) => best - v <= SURVIVAL_LIMIT).length };
-  }),
-}));
+  });
+  // Easy moments are left out: taking back what was just taken, or a position where many
+  // moves will do. A game never gets shorter than three moments.
+  const ease = (m) => (survivalRecapture(m) ? 1 : 0) + m.ok / Object.keys(m.ev).length;
+  const hardest = [...moments].sort((a, b) => ease(a) - ease(b)).slice(0, 3);
+  return { ...game, moments: moments.filter((m) => ease(m) <= SURVIVAL_EASY || hardest.includes(m)) };
+});

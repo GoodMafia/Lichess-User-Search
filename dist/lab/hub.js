@@ -22,14 +22,14 @@ const LAB_SCENES = {
   who: () => labCheck(24, 8, 16, 4, 4) + labPieceAt('n', 42, 26, 2.8) + `<g class="a-bob">${labPix(LAB_ART.ask, 96, 14, 5, 'hi')}</g>`,
   multi: () => `<g class="a-left">${labCheck(14, 16, 14, 4, 4)}${labPieceAt('q', 30, 30, 2.4)}</g><g class="a-right">${labCheck(90, 16, 14, 4, 4)}${labPieceAt('q', 92, 24, 2.4)}</g>`,
   me: () => [0, 1, 2, 3, 4].map((i) => `<g class="a-pop" style="animation-delay:${i * 0.35}s">${labPix(LAB_ART.head, 12 + i * 28, 30, 3.2, i === 2 ? 'hi' : 'ink')}</g>`).join(''),
-  never: () => labCheck(48, 8, 16, 4, 4) + `<g class="a-fade">${labPieceAt('k', 50, 12, 2.6)}${labPieceAt('p', 82, 42, 2.6)}</g><g class="a-fade late">${labPieceAt('r', 14, 30, 2.6, 'hi')}${labPieceAt('b', 118, 30, 2.6, 'hi')}</g>`,
+  survival: () => labCheck(48, 16, 16, 4, 3) + `<g class="a-bob">${labPieceAt('q', 68, 22, 2.8)}</g>`,
   crime: () => labCheck(32, 8, 16, 6, 4) + `<g transform="rotate(90 76 44)">${labPieceAt('k', 62, 30, 2.8)}</g><g class="a-scan">${labPix(LAB_ART.glass, 30, 14, 4, 'hi')}</g>`,
   chain: () => `<path class="wire a-draw" d="M16 56L52 24L88 52L124 20L146 34"/>` + [[16, 56], [52, 24], [88, 52], [124, 20], [146, 34]].map(([x, y], i) => `<rect class="${i === 4 ? 'hi' : 'ink'}" x="${x - 6}" y="${y - 6}" width="12" height="12"/>`).join(''),
   stream: () => `<g class="a-bob">${labPix(LAB_ART.bubble, 16, 16, 5, 'ink')}</g><g class="a-bob late">${labPix(LAB_ART.bubble, 96, 30, 4.4, 'hi')}</g>`,
   fly: () => `<g class="a-flap">${labPix(LAB_ART.wing, 40, 12, 5, 'hi')}<g transform="translate(160 0) scale(-1 1)">${labPix(LAB_ART.wing, 40, 12, 5, 'hi')}</g></g><rect class="ink" x="77" y="14" width="6" height="52"/>`,
 };
 const labScene = (id) => `<svg class="lab-scene-art" viewBox="0 0 160 80" aria-hidden="true">${LAB_SCENES[id]()}</svg>`;
-const LAB_NEEDS = { who: 2, multi: 1, me: 1, never: 1, crime: 1, chain: 0, stream: 0, fly: 1 };
+const LAB_NEEDS = { survival: 0, who: 2, multi: 1, me: 1, crime: 1, chain: 0, stream: 0, fly: 1 };
 
 function labPaintRecords() {
   const box = $('#lab-records');
@@ -62,7 +62,7 @@ function labPaintRecords() {
 }
 
 // The lobby by what one wants to do: play at once, play on somebody's games, explore.
-const LAB_GROUPS = [['play', ['who', 'me', 'crime', 'stream']], ['explore', ['multi', 'fly', 'never', 'chain']]];
+const LAB_GROUPS = [['play', ['survival', 'who', 'me', 'crime']], ['explore', ['multi', 'fly', 'chain', 'stream']]];
 function labDoor(id) {
   const best = labBest(id),
     ready = LAB_NEEDS[id] <= lab.cast.length;
@@ -82,6 +82,7 @@ function labHub(node) {
   node.querySelectorAll('[data-door]').forEach(
     (b) =>
       (b.onclick = () => {
+        if (b.dataset.door === 'survival') survivalNew({ intro: true });
         if (!b.classList.contains('is-waiting')) return labShow(b.dataset.door);
         // Not enough players: lead to the place where they are added.
         $('#lab-mine-title').scrollIntoView({ block: 'start', behavior: labStill() ? 'auto' : 'smooth' });

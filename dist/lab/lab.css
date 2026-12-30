@@ -138,6 +138,7 @@ details.lab-cast>.lab-cast-body{padding:0 var(--s4) var(--s4)}
 .lab-error,.lab .error{color:var(--lab-bad);font-weight:700}
 .lab-kicker{font-weight:700;color:var(--lab-muted)}
 .lab-verdict{padding:var(--s3) var(--s4);border-left:8px solid var(--lab-line);background:var(--lab-card);font-weight:700}
+.lab-verdict+.lab-go{margin-top:var(--s3)}
 .lab-verdict.good{border-color:var(--lab-good)}
 .lab-verdict.bad{border-color:var(--lab-bad)}
 
@@ -449,7 +450,8 @@ details.lab-cast>.lab-cast-body{padding:0 var(--s4) var(--s4)}
   .lab.playing .lab-tools #lab-exit,.lab:has(.sv-page) .lab-tools #lab-exit{grid-area:1/4}
   .lab .lab-tools #lab-exit{grid-area:2/1/auto/3;order:0;padding:0 var(--s3);font-size:.9375rem}
   .lab .lab-menu{display:flex;grid-area:2/3/auto/5;align-items:center;justify-content:space-between;gap:var(--s2);min-width:9.5rem;font-size:.9375rem}
-  .lab .lab-menu span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lab .lab-menu{contain:inline-size;padding-inline:var(--s2);font-size:.875rem}
+  .lab .lab-menu span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .lab .lab-rank{grid-area:3/1/auto/-1}
   .lab-menu::after{content:"";width:10px;height:10px;background:currentColor;clip-path:polygon(0 20%,100% 20%,50% 90%)}
   .lab-menu[aria-expanded=true]::after{transform:rotate(180deg)}

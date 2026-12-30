@@ -1251,3 +1251,14 @@ select.dd-native{position:absolute!important;width:1px;height:1px;min-height:0;o
 .choice .swatch{display:inline-flex;align-items:center;gap:var(--s2)}
 .swatch i{width:22px;height:22px;flex:none;border:1px solid #ffffff80;background:linear-gradient(135deg,var(--a) 50%,var(--b) 50%)}
 .choice .swatch[aria-pressed=true]{border-color:var(--accent);background:none;color:var(--text);box-shadow:inset 0 0 0 2px var(--accent)}
+
+/* The map of the sections, on the overview */
+.where{margin:var(--s6) 0}
+.where-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
+.where-grid button{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:var(--s3);min-height:6.5rem;padding:var(--s4);border:0;background:var(--card);color:var(--text);text-align:left;cursor:pointer;transition:background-color .15s,color .15s,transform .15s var(--ease-out)}
+.where-grid strong{font-size:1.0625rem;line-height:1.3}
+.where-grid span{font-size:.875rem;font-weight:700;color:var(--field)}
+@media (hover:hover){.where-grid button:hover{background:var(--field);color:var(--paper,#10165c)}.where-grid button:hover span{color:inherit}}
+.where-grid button:active{transform:scale(.98)}
+@media (max-width:1100px){.where-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:420px){.where-grid button{min-height:6rem;padding:var(--s3);gap:var(--s2)}.where-grid strong{font-size:.9375rem}}

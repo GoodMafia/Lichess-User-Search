@@ -2,7 +2,17 @@
 // Every legal move of every moment was scored in advance (survival-data.js), so the
 // round needs no engine and everyone who plays it is judged by the same numbers.
 const SURVIVAL_SECONDS = 15;
-const SURVIVAL_LIMIT = 20; // points of winning chances a move may lose
+const SURVIVAL_LIMIT = 10; // points of winning chances a move may lose
+const SURVIVAL_EASY = 0.35; // a moment where a larger share of the moves survives is skipped
+// The best move takes back the piece that has just taken something.
+function survivalRecapture(moment) {
+  const to = moment.last.slice(2, 4);
+  if (moment.top.slice(2, 4) !== to) return false;
+  return moment.fen
+    .split(' ')[0]
+    .split('/')
+    [8 - Number(to[1])].replace(/\d/g, (n) => '.'.repeat(Number(n)))[to.charCodeAt(0) - 97] !== '.';
+}
 const SURVIVAL_PATH = '/survival';
 
 // A queen, one cell at a time.
@@ -192,7 +202,7 @@ function survivalBoard(node) {
     const mine = survival.move ? survivalSan(moment, survival.move) : null;
     const heading = !good ? (survival.fell ? t('sv.out') : t('sv.miss')) : ghost ? t('sv.ghost.good') : t('sv.alive');
     const lines = [
-      mine ? t(good ? 'sv.yours.good' : 'sv.yours.bad', { move: mine, lost: Math.max(0, Math.round(moment.best - moment.ev[survival.move])) }) : t('sv.late'),
+      mine ? t(good ? 'sv.yours.good' : 'sv.yours.bad', { move: mine, limit: SURVIVAL_LIMIT, lost: Math.max(0, (good ? Math.round : Math.ceil)(moment.best - moment.ev[survival.move])) }) : t('sv.late'),
     ];
     const frame = moment.top === survival.move ? '' : '<i class="sv-frame"></i>';
     if (moment.top === moment.played) lines.push(frame + t('sv.agree', { move: survivalSan(moment, moment.top) }));

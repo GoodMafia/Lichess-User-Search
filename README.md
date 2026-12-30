@@ -251,3 +251,7 @@ No license has been chosen yet, so no permission to reuse the project's own code
 ## Credits
 
 Built on the [public Lichess API](https://lichess.org/api) and the [Chess.com Published-Data API](https://www.chess.com/news/view/published-data-api). Thanks to [Tevajs](https://github.com/Tevajs) for the inspiration behind the original search page.
+
+## Third-party engine
+
+The Detective in Chess Lab loads [stockfish.js](https://github.com/nmrugg/stockfish.js) 10.0.2 (GPL-3.0) from cdnjs when a case is opened. It is not bundled with this repository.

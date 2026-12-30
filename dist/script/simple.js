@@ -127,6 +127,14 @@ function overviewStats(r) {
 const teaser = (title, text, metrics, games = 420) =>
   `<article class="card sheet yellow archetype-teaser" id="teaser"><div><p class="card-title">${t('teaser.title')}</p><h2>${esc(title)}</h2><p>${esc(text)}</p>${goButton('dna', 'simple.openDna')}</div>${metrics ? pieceSVG(metrics, Math.min(500, games)) : ''}</article>`;
 
+// Nine one-word sections say little to a newcomer: each gets the question it answers.
+const MAP_SECTIONS = ['coach', 'openings', 'time', 'performance', 'dna', 'scout', 'compare', 'wrapped'];
+const siteMap = () =>
+  `<nav class="where" aria-labelledby="where-title"><h2 class="block-title" id="where-title">${t('where.title')}</h2><div class="where-grid">${MAP_SECTIONS.map(
+    (id) => `<button type="button" data-where="${id}"><strong>${t(`where.${id}`)}</strong><span>${t(`tab.${id}`)}</span></button>`,
+  ).join('')}</div></nav>`;
+const bindSiteMap = (root) => root.querySelectorAll('[data-where]').forEach((b) => (b.onclick = () => openTab(b.dataset.where)));
+
 // What to do, what was noticed and who you are stand above the squares; the numbers follow.
 function simpleOverview() {
   const r = state.report,
@@ -135,7 +143,8 @@ function simpleOverview() {
   if (!state.dataset) {
     // The saved example: the same first screen, with the style numbers saved next to it.
     lead.innerHTML = `<div class="copies">${teaser(t('archetype.' + EXAMPLE_DNA.archetype), t(`archetype.${EXAMPLE_DNA.archetype}.text`), EXAMPLE_DNA.metrics, EXAMPLE_DNA.n)}</div>${overviewStats(r)}`;
-    target.innerHTML = chartCard(r, true);
+    target.innerHTML = siteMap() + chartCard(r, true);
+    bindSiteMap(target);
     bindChart(r);
     return;
   }
@@ -145,8 +154,9 @@ function simpleOverview() {
     `<div class="copies"><section class="card sheet pink next" id="main-advice"><h2 class="block-title">${t('simple.improve')}</h2>${weak}</section>
     <section class="card sheet white note"><h2 class="block-title">${t('simple.noticed')}</h2>${noticed}</section>${type}</div>${overviewStats(r)}`;
   lead.innerHTML = held ? holdCard() + overviewStats(r) : paint(wait, wait, teaser(t('common.calculating'), ''));
-  target.innerHTML = `${chartCard(r, true)}
+  target.innerHTML = `${siteMap()}${chartCard(r, true)}
     <div class="more-row">${goButton('performance', 'simple.openRating')}${goButton('overview:advanced', 'simple.detailed')}</div>`;
+  bindSiteMap(target);
   bindChart(r);
   const chart = target.querySelector('.chart-card, .card');
   if (chart) fold(chart, 'rating', true);

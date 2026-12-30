@@ -257,7 +257,7 @@ function labTreeSVG(root) {
   return `<svg class="lab-tree" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${links
     .map((n) => `<path style="stroke-width:${2 + (18 * n.node.n) / root.n}" d="M${x(n.parent) + 92} ${y(n.parent)}C${x(n.parent) + 112} ${y(n.parent)} ${x(n) - 20} ${y(n)} ${x(n)} ${y(n)}"/>`)
     .join('')}${nodes
-    .map((n) => `<g role="button" tabindex="0" data-node="${n.path}" aria-label="${esc(`${n.node.san || t('lab.first')}, ${t('lab.games', { count: n.node.n })}`)}"><rect x="${x(n)}" y="${y(n) - 23}" width="96" height="46"/><rect class="score" x="${x(n)}" y="${y(n) + 17}" width="${96 * labShare(n.node)}" height="6"/><text x="${x(n) + 48}" y="${y(n) - 2}">${esc(n.node.san || '◆')}</text><text class="n" x="${x(n) + 48}" y="${y(n) + 13}">×${n.node.n}</text></g>`)
+    .map((n) => `<g role="button" tabindex="0" data-node="${n.path}" aria-label="${esc(`${n.node.san || t('lab.start')}, ${t('lab.games', { count: n.node.n })}`)}"><rect x="${x(n)}" y="${y(n) - 23}" width="96" height="46"/><rect class="score" x="${x(n)}" y="${y(n) + 17}" width="${96 * labShare(n.node)}" height="6"/><text x="${x(n) + 48}" y="${y(n) - 2}">${esc(n.node.san || '◆')}</text><text class="n" x="${x(n) + 48}" y="${y(n) + 13}">×${n.node.n}</text></g>`)
     .join('')}</svg>`;
 }
 
@@ -351,7 +351,7 @@ LAB_VIEWS.multi = (node) => {
       });
     twins($('#multi-twins'), p);
     labShareBlock($('#multi-share'), {
-      tool: 'multi', title: t('lab.multi.name'), big: t('lab.multi.reached', { count: p.n }), fen: p.fen, flip,
+      tool: 'multi', title: t('lab.multi.name'), big: t('lab.multi.reached', { count: p.n }).replace(/^./, (c) => c.toUpperCase()), fen: p.fen, flip,
       rows: p.moves.slice(0, 3).map((m) => [m.san, `×${m.n} · ${pct(m.score)}`]),
     }, labLinkTo('multi'));
   };
@@ -375,8 +375,9 @@ LAB_VIEWS.multi = (node) => {
           at = Math.min(games[i].ply + offset, data.positions.length - 1),
           now = data.positions[at];
         $(`#multi-board-${k}`).innerHTML = boardSVG(now.fen, { flip, last: now.uci });
-        if (slide) labSlide($(`#multi-board-${k}`), now.uci, flip);
-        $(`#multi-meta-${k}`).innerHTML = `${at ? `${Math.floor((at - 1) / 2) + 1}${at % 2 ? '.' : '…'} <b>${esc(now.san)}</b> · ` : ''}${labPlayers(games[i])} ${labGameLink(games[i])}`;
+        const ended = games[i].ply + offset > data.positions.length - 1;
+        if (slide && !ended) labSlide($(`#multi-board-${k}`), now.uci, flip);
+        $(`#multi-meta-${k}`).innerHTML = `${at ? `${Math.floor((at - 1) / 2) + 1}${at % 2 ? '.' : '…'} <b>${esc(now.san)}</b> · ` : ''}${labPlayers(games[i])} ${labGameLink(games[i])}${ended ? ` · <b>${t('lab.multi.ended')}</b>` : ''}`;
       });
       $('#multi-state').textContent = `${t('lab.multi.from', { n: offset })} · ${t(loaded.length === 2 && fenAt(0) === fenAt(1) ? 'lab.multi.shared' : 'lab.multi.split')}`;
       range.value = offset;
@@ -406,7 +407,7 @@ LAB_VIEWS.multi = (node) => {
     load();
   };
   if (keep.data[keep.filter]) return list(keep.data[keep.filter]);
-  labRun(box, () => labCall('multiverse', lab.cast, { filter: keep.filter }), (data) => {
+  labRun(box, (say) => labCall('multiverse', lab.cast, { filter: keep.filter }, say), (data) => {
     keep.data[keep.filter] = data;
     list(data);
   });
@@ -531,141 +532,6 @@ LAB_VIEWS.me = (node) => {
   if (keep.data) paint();
 };
 
-// ---- d: The game that never happened -------------------------------------------
-LAB_VIEWS.never = (node) => {
-  if (labNeed(node, 1)) return;
-  const keep = (lab.keep.never ??= { a: lab.cast[0].id, b: lab.cast[1]?.id || lab.cast[0].id, aPart: 'all', bPart: 'all', mode: 'sample', seed: labSeed() });
-  if (keep.a === keep.b && keep.aPart === keep.bPart) Object.assign(keep, { aPart: 'early', bPart: 'late' });
-  const parts = (selected) => ['all', 'early', 'late'].map((v) => `<option value="${v}"${v === selected ? ' selected' : ''}>${t('lab.never.' + v)}</option>`).join('');
-  node.innerHTML = `<div class="lab-versus">${['a', 'b'].map((k) => `<fieldset><legend>${t(k === 'a' ? 'lab.never.white' : 'lab.never.black')}</legend>${labSelect('never-' + k, t('lab.player'), labOptions(keep[k]))}</fieldset>`).join('')}</div>
-    <div class="lab-row"><button type="button" class="lab-go lab-big" id="never-go">${t('lab.never.go')}</button><button type="button" id="never-tree">${t('lab.never.tree')}</button></div>
-    <details class="lab-extra"${keep.extra || keep.a === keep.b ? ' open' : ''}><summary>${t('lab.never.extra')}</summary><div class="lab-row">${['a', 'b'].map((k) => labSelect(`never-${k}-part`, `${t(k === 'a' ? 'lab.never.white' : 'lab.never.black')}: ${lowerFirst(t('lab.never.period'))}`, parts(keep[k + 'Part']))).join('')}${labSelect('never-mode', t('lab.never.mode'), ['sample', 'top', 'long', 'ml'].map((m) => `<option value="${m}"${m === keep.mode ? ' selected' : ''}>${t('lab.never.' + m)}</option>`).join(''))}</div>
-    <div class="lab-row"><button type="button" id="never-more">${t('lab.never.more', { n: 1000 })}</button><span id="never-load" role="status"></span></div></details>
-    <div id="never"></div><div id="never-explore"></div>`;
-  const box = $('#never');
-  for (const [id, key] of [['#never-a', 'a'], ['#never-b', 'b'], ['#never-a-part', 'aPart'], ['#never-b-part', 'bPart'], ['#never-mode', 'mode']])
-    $(id).onchange = () => {
-      keep[key] = $(id).value;
-      // One player on both sides needs two periods, and those are among the settings.
-      if (keep.a === keep.b) node.querySelector('.lab-extra').open = true;
-    };
-  node.querySelector('.lab-extra').ontoggle = (event) => (keep.extra = event.target.open);
-  const chosen = () => [...new Set([labPlayer(keep.a), labPlayer(keep.b)])];
-  $('#never-more').onclick = async (event) => {
-    const button = event.target,
-      say = $('#never-load');
-    button.disabled = true;
-    for (const player of chosen()) {
-      labSay(say, t('lab.never.loading', { name: player.name }));
-      player.status = 'idle';
-      await labLoad(player, 1000);
-    }
-    if (!say.isConnected) return;
-    button.disabled = false;
-    labSay(say, t('lab.never.loaded', { list: chosen().map((p) => `${p.name}: ${p.count}`).join(', ') }));
-    keep.data = keep.line = null;
-    $('#never').innerHTML = $('#never-explore').innerHTML = '';
-  };
-  // The tree of real moves: go wherever either player once went.
-  const explore = () => {
-    const holder = $('#never-explore');
-    if (keep.a === keep.b && keep.aPart === keep.bPart) return (holder.innerHTML = `<p class="lab-wait">${t('lab.never.same')}</p>`);
-    labRun(holder, () => labCall('tree', chosen(), { a: keep.a, b: keep.b, aPart: keep.aPart, bPart: keep.bPart, line: keep.line || [] }), (data) => {
-      const at = data.path.at(-1),
-        line = data.path.slice(1).map((m) => m.uci);
-      holder.innerHTML = `<section class="lab-universe"><h4>${t('lab.never.tree')}</h4>
-        <nav class="lab-crumbs" aria-label="${esc(t('lab.never.tree'))}"><button type="button" data-back="0">${t('lab.first')}</button>${data.path
-          .slice(1)
-          .map((m, i) => `<button type="button" data-back="${i + 1}">${i % 2 ? '' : `${i / 2 + 1}. `}${esc(m.san)}</button>`)
-          .join('')}</nav>
-        <div class="lab-duo"><div class="lab-stand"><div data-b></div></div><div class="lab-panel"><p class="lab-kicker">${t('lab.never.whose', { name: esc(labName(data.by)), side: labSide(data.color) })}</p>${
-          data.moves.length
-            ? `<ul class="lab-candidates">${data.moves
-                .map((m) => `<li><button type="button" data-move="${m.uci}"><b>${esc(m.san)}</b><span class="lab-bar"><i style="width:${(100 * m.n) / m.of}%"></i></span><small>${t('lab.games', { count: m.n })}</small><small>${t('lab.never.deeper', { n: m.depth })}</small></button>${labGameLink(m.game)}</li>`)
-                .join('')}</ul>`
-            : `<p class="lab-end">${data.over ? t('lab.never.end.over') : t('lab.never.end.data', { name: esc(labName(data.by)) })}</p>`
-        }</div></div></section>`;
-      const board = holder.querySelector('[data-b]'),
-        flip = false;
-      board.innerHTML = boardSVG(at.fen, { flip, last: at.uci });
-      if (at.uci) labSlide(board, at.uci, flip);
-      const go = (next) => {
-        keep.line = next;
-        explore();
-      };
-      holder.querySelectorAll('[data-move]').forEach((b) => (b.onclick = () => go([...line, b.dataset.move])));
-      holder.querySelectorAll('[data-back]').forEach((b) => (b.onclick = () => go(line.slice(0, Number(b.dataset.back)))));
-    });
-  };
-  $('#never-tree').onclick = () => {
-    keep.line = [];
-    explore();
-  };
-  const paint = () => {
-    const { data } = keep,
-      name = (c) => labName(data.sides[c].p),
-      next = data.moves.length % 2 ? 'black' : 'white',
-      ending = data.reason === 'data' ? t('lab.never.end.data', { name: name(next) }) : t('lab.never.end.' + data.reason);
-    if (!data.moves.length) {
-      box.innerHTML = `<p class="lab-wait">${t('lab.never.empty', { name: esc(name('white')) })}</p>`;
-      return;
-    }
-    const positions = [{ fen: data.start, uci: null, san: null }, ...data.moves];
-    const pgn = `[Event "The Game That Never Happened (hypothetical)"]\n[White "${name('white')} (model)"]\n[Black "${name('black')} (model)"]\n[Result "${data.result || '*'}"]\n\n${data.moves.map((m, i) => (i % 2 ? '' : `${i / 2 + 1}. `) + m.san).join(' ')} ${data.result || '*'}`;
-    const modelMoves = data.moves.length - data.real;
-    const models = Object.entries(data.models || {});
-    box.innerHTML = `<p class="lab-stamp">${t(modelMoves ? 'lab.never.note.ml' : 'lab.never.note')}</p>${
-      models.length
-        ? `<section class="lab-model"><h4>${t('lab.never.model')}</h4><p class="lab-note">${t('lab.never.model.how')}</p><div class="lab-model-cards">${models
-            .map(([c, m]) => `<article><b>${esc(name(c))}</b><p>${m.tested ? t('lab.never.model.score', { a: pct(m.top1), b: pct(m.top3), c: pct(m.chance), n: m.tested }) : t('lab.never.model.untested')}</p><small>${t('lab.never.model.trained', { n: m.trained })}</small></article>`)
-            .join('')}</div></section>`
-        : ''
-    }<div class="lab-duo"><div class="lab-stand"><p class="lab-name">${esc(name('black'))}</p><div id="never-board"></div><p class="lab-name">${esc(name('white'))}</p></div>
-      <div class="lab-panel"><p class="lab-kicker">${t('lab.never.real', { n: data.real })}${modelMoves ? ' · ' + t('lab.never.modelmoves', { n: modelMoves }) : ''}</p><ol class="lab-moves">${data.moves
-        .map((m, i) => `<li class="${m.model ? 'model' : m.of < 3 ? 'thin' : ''}">${i % 2 ? '' : `<i>${i / 2 + 1}.</i>`}<button type="button" data-ply="${i + 1}" style="--w:${Math.round(m.model ? 0 : (100 * m.n) / m.of)}%">${esc(m.san)}<small>${m.model ? 'ML' : `${m.n}/${m.of}`}</small></button></li>`)
-        .join('')}</ol><p class="lab-meta" id="never-info"></p><p class="lab-end">${esc(ending)}</p>${data.thinFrom != null ? `<p class="lab-note">${t('lab.never.thin')}</p>` : ''}
-      <div class="lab-row"><button type="button" id="never-reroll">${t('lab.never.reroll')}</button><button type="button" id="never-pgn">${t('lab.never.pgn')}</button><span role="status" id="never-status"></span></div>
-      <h4>${t('lab.never.sources')}</h4><ul class="lab-reveal">${data.sources.map((g) => `<li><span>${labPlayers(g)} ${labGameLink(g)}</span></li>`).join('')}</ul></div></div><div id="never-share"></div>`;
-    const info = (ply) => {
-      const m = data.moves[ply - 1];
-      $('#never-info').innerHTML = m?.model
-        ? `${t('lab.never.modelInfo', { name: esc(labName(m.by)), san: esc(m.san), p: pct(m.p) })} · ${m.alternatives.map((x) => `${esc(x.san)} ${pct(x.p)}`).join(', ')}`
-        : m
-        ? `${t('lab.never.moveInfo', { name: esc(labName(m.by)), san: esc(m.san), n: m.n, of: m.of })}${m.alternatives.length > 1 ? ` · ${m.alternatives.map((x) => `${esc(x.san)} ×${x.n}`).join(', ')}` : ''}`
-        : '';
-      box.querySelectorAll('[data-ply]').forEach((b) => b.classList.toggle('on', Number(b.dataset.ply) === ply));
-    };
-    const replay = labReplay($('#never-board'), positions, { at: positions.length - 1, onStep: info });
-    box.querySelectorAll('[data-ply]').forEach((b) => (b.onclick = () => replay.show(Number(b.dataset.ply))));
-    $('#never-reroll').onclick = () => {
-      keep.seed = labSeed();
-      if (keep.mode !== 'sample' && keep.mode !== 'ml') keep.mode = $('#never-mode').value = 'sample';
-      play();
-    };
-    $('#never-pgn').onclick = () => navigator.clipboard.writeText(pgn).then(() => labSay($('#never-status'), t('lab.copied')), () => labSay($('#never-status'), t('share.blocked'), true));
-    const final = positions.at(-1);
-    labShareBlock($('#never-share'), {
-      tool: 'never', title: t('lab.never.name'), big: `${name('white')} — ${name('black')}`, fen: final.fen, last: final.uci,
-      rows: [[t('lab.never.real', { n: data.real }), data.result || '*'], ...(modelMoves ? [[t('lab.never.modelmoves', { n: modelMoves }), 'ML']] : [])], lines: [t('lab.never.note'), ending],
-    }, labLinkTo('never'));
-  };
-  const play = () => {
-    if (keep.a === keep.b && keep.aPart === keep.bPart) return (box.innerHTML = `<p class="lab-wait">${t('lab.never.same')}</p>`);
-    const chosen = [labPlayer(keep.a), labPlayer(keep.b)],
-      players = chosen[0] === chosen[1] ? [chosen[0]] : chosen;
-    labRun(box, () => labCall('never', players, { a: keep.a, b: keep.b, aPart: keep.aPart, bPart: keep.bPart, mode: keep.mode, seed: keep.seed }), (data) => {
-      keep.data = data;
-      labRecord({ tool: 'never', note: ['lab.never.real', { n: data.real }], flags: data.real >= 20 ? ['author'] : [] });
-      paint();
-    });
-  };
-  $('#never-go').onclick = () => {
-    keep.seed = labSeed();
-    play();
-  };
-  if (keep.data) paint();
-};
-
 // ---- e: Crime scene -------------------------------------------------------------
 const labPiece = (type) => t('lab.piece.' + type);
 // What happened, told from the moves themselves.
@@ -674,12 +540,99 @@ function labStory(c, san) {
   if (!s) return '';
   const lines = [t('lab.crime.story.move', { piece: labPiece(s.moved), san: esc(san(c.crime)) })];
   lines.push(t('lab.crime.story.after', { list: s.replies.map(esc).join(', ') }));
-  if (s.victim) lines.push(t('lab.crime.story.victim', { piece: labPiece(s.victim.piece), square: s.victim.square, move: esc(s.victim.move) }));
+  const mated = Boolean(s.victim?.move.endsWith('#'));
+  if (s.victim && !mated) lines.push(t('lab.crime.story.victim', { piece: labPiece(s.victim.piece), square: s.victim.square, move: esc(s.victim.move) }));
   if (s.hanging.length) lines.push(t('lab.crime.story.hanging', { list: s.hanging.map((h) => `${labPiece(h.piece)} ${h.square}`).join(', ') }));
-  if (s.lost > 0) lines.push(t('lab.crime.story.lost', { n: s.lost }));
+  if (s.lost > 0 && !mated) lines.push(t('lab.crime.story.lost', { n: s.lost }));
   return `<ol class="lab-storyline">${lines.map((l) => `<li>${l}</li>`).join('')}</ol>`;
 }
 const labCasePoints = (c, a) => Math.max(0, ((a.cause === c.death) + (c.crime != null && a.suspect === c.answer)) * (c.crime != null ? 100 : 200) - 40 * (a.hints || 0));
+
+// ---- Stockfish as the judge ------------------------------------------------------
+// A ready engine (stockfish.js 10, GPL-3.0), downloaded only when a case is opened.
+// If it cannot be loaded, the case keeps the answer counted from the material.
+const SF_URL = 'https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js';
+let sfReady = null;
+function sfLoad() {
+  sfReady ??= fetch(SF_URL, { signal: AbortSignal.timeout(20_000) })
+    .then((r) => (r.ok ? r.text() : Promise.reject(new Error('engine ' + r.status))))
+    .then((code) => new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))))
+    .catch((error) => {
+      sfReady = null;
+      throw error;
+    });
+  return sfReady;
+}
+// The chance to win for the side to move, in percent, and the move it would make.
+function sfLook(worker, moves) {
+  return new Promise((resolve, reject) => {
+    let chance = null;
+    const timer = setTimeout(() => {
+      worker.terminate();
+      sfReady = null;
+      reject(new Error('engine timeout'));
+    }, 8000);
+    worker.onmessage = ({ data }) => {
+      const line = String(data);
+      const score = line.match(/ score (cp|mate) (-?\d+)/);
+      if (score) chance = score[1] === 'mate' ? (Number(score[2]) > 0 ? 100 : 0) : 100 / (1 + Math.exp(-0.00368208 * Number(score[2])));
+      if (!line.startsWith('bestmove')) return;
+      clearTimeout(timer);
+      resolve({ chance: chance ?? 50, best: line.split(' ')[1] });
+    };
+    worker.postMessage('position startpos' + (moves.length ? ' moves ' + moves.join(' ') : ''));
+    worker.postMessage('go depth 12 movetime 150');
+  });
+}
+// The piece type (1 pawn ... 6 king) on a square of a board FEN, or 0.
+function sfPiece(fen, square) {
+  const row = fen.split('/')[8 - Number(square[1])];
+  let file = 0;
+  for (const ch of row) {
+    if (/\d/.test(ch)) file += Number(ch);
+    else if (file++ === square.charCodeAt(0) - 97) return 'pnbrqk'.indexOf(ch.toLowerCase()) + 1;
+  }
+  return 0;
+}
+// Finds the loser's move that threw away the most, and rebuilds the case around it.
+async function labJudge(c, say) {
+  const worker = await sfLoad();
+  const moves = c.positions.slice(1).map((p) => p.uci),
+    parity = c.color === 'white' ? 0 : 1,
+    total = moves.length;
+  let first = Math.max(parity, total - 80);
+  if (first % 2 !== parity) first++;
+  const seen = [];
+  for (let i = first; i <= total; i++) {
+    say(i - first + 1, total - first + 1);
+    const look = await sfLook(worker, moves.slice(0, i));
+    // Every value is turned to the loser's side.
+    seen[i] = { loser: i % 2 === parity ? look.chance : 100 - look.chance, best: look.best };
+  }
+  const own = [];
+  for (let i = first; i < total; i += 2) own.push({ i, drop: seen[i].loser - seen[i + 1].loser });
+  const worst = own.reduce((a, b) => (b.drop >= a.drop ? b : a), { drop: 0 });
+  // No clear blunder: the game slipped slowly, and the first answer stays.
+  if (worst.drop < 10) return;
+  const i = worst.i,
+    scene = Math.min(total, i + 5);
+  const others = own.filter((x) => x.i !== i && x.i < scene && x.i >= i - 12).sort((a, b) => a.drop - b.drop).slice(0, 3);
+  c.kind = 'sf';
+  c.crime = i;
+  c.scene = scene;
+  c.suspects = [...others.map((x) => x.i), i].sort((a, b) => a - b);
+  c.answer = c.suspects.indexOf(i);
+  c.story = null;
+  c.from = Math.round(seen[i].loser);
+  c.to = Math.round(seen[i + 1].loser);
+  const best = seen[i].best;
+  c.best = best && best !== '(none)' ? `${labPiece(sfPiece(c.positions[i].fen, best.slice(0, 2)))} ${best.slice(0, 2)}–${best.slice(2, 4)}` : null;
+  if (c.death !== 'mate' && c.death !== 'time') {
+    let lost = 0;
+    for (let j = i + 1; j < Math.min(total, i + 6); j += 2) lost = Math.max(lost, [0, 1, 3, 3, 5, 9, 0][sfPiece(c.positions[j].fen, moves[j].slice(2, 4))]);
+    c.death = { 9: 'queen', 5: 'rook', 3: 'piece' }[lost] || 'position';
+  }
+}
 
 LAB_VIEWS.crime = (node) => {
   if (labNeed(node, 1)) return;
@@ -696,8 +649,22 @@ LAB_VIEWS.crime = (node) => {
       box.innerHTML = `<p class="lab-wait">${t('lab.crime.none')}</p>`;
       return;
     }
-    const c = cases[keep.at],
-      answer = (keep.answers[keep.at] ??= {}),
+    const c = cases[keep.at];
+    // The engine reads a case the first time it is opened.
+    if (!c.judged && (c.kind === 'material' || c.kind === 'mate')) {
+      const run = lab.run;
+      const here = () => run === lab.run && box.isConnected && keep.data?.cases === cases;
+      box.innerHTML = labBusy(t('lab.crime.engine'));
+      c.judging ??= labJudge(c, (a, b) => {
+        const line = here() && box.querySelector('.lab-busy');
+        if (line) line.lastChild.textContent = t('lab.crime.judging', { a, b });
+      })
+        .catch((error) => console.warn('engine', error))
+        .finally(() => (c.judged = true));
+      c.judging.then(() => here() && paint());
+      return;
+    }
+    const answer = (keep.answers[keep.at] ??= {}),
       flip = c.color === 'black',
       last = c.positions[c.scene],
       san = (i) => `${Math.floor(i / 2) + 1}${i % 2 ? '…' : '.'} ${c.positions[i + 1].san}`;
@@ -726,7 +693,7 @@ LAB_VIEWS.crime = (node) => {
     const spots = hints > 2 && !answer.done ? [[c.story.victim.square, 'bad']] : [];
     const rest = () => (board.innerHTML = boardSVG(last.fen, { flip, last: last.uci, spots }));
     if (answer.done) {
-      const why = c.kind === 'time' ? t('lab.crime.why.time') : t('lab.crime.why.' + c.kind, { san: esc(san(c.crime)) }) + (c.best ? ' ' + t('lab.crime.best', { san: esc(c.best) }) : '');
+      const why = c.kind === 'time' ? t('lab.crime.why.time') : t('lab.crime.why.' + c.kind, { san: esc(san(c.crime)), a: c.from, b: c.to }) + (c.best ? ' ' + t('lab.crime.best', { san: esc(c.best) }) : '') + (c.death === 'time' && c.crime != null ? ' ' + t('lab.crime.thenTime') : '');
       const verdict = answer.full ? 'lab.crime.solved' : answer.points ? 'lab.crime.half' : 'lab.crime.cold';
       $('#crime-verdict').innerHTML = `<p class="lab-verdict ${answer.full ? 'good' : 'bad'}" role="status">${t(verdict)} <b class="lab-gain">+${answer.points}</b></p><p>${why}</p>${labStory(c, san)}
         ${graph(true)}<div class="lab-row">${c.crime != null ? `<button type="button" class="lab-go" id="crime-show">${t('lab.crime.show')}</button>` : ''}<button type="button" id="crime-full">${t('lab.crime.full')}</button>${keep.answers[keep.at + 1]?.done || keep.at + 1 >= cases.length ? '' : `<button type="button" id="crime-next">${t('lab.crime.next')}</button>`}</div>
@@ -738,7 +705,7 @@ LAB_VIEWS.crime = (node) => {
       if ($('#crime-show'))
         $('#crime-show').onclick = () => {
           let ply = c.crime;
-          const end = Math.min(c.positions.length - 1, c.crime + 1 + (c.story?.replies.length || 0));
+          const end = Math.min(c.positions.length - 1, c.crime + 1 + (c.story?.replies.length || 4));
           replay = labReplay(board, c.positions, { flip, at: ply });
           const timer = labEvery(1000, () => {
             if (!board.isConnected || ply >= end) {
@@ -809,7 +776,7 @@ LAB_VIEWS.crime = (node) => {
     box.querySelectorAll('[data-suspect]').forEach((b) => (b.onclick = () => choose('suspect', Number(b.dataset.suspect))));
   };
   $('#crime-open').onclick = () =>
-    labRun(box, () => labCall('crimes', [labPlayer(keep.suspect)], { suspect: keep.suspect, seed: labSeed(), count: 5 }), (data) => {
+    labRun(box, (say) => labCall('crimes', [labPlayer(keep.suspect)], { suspect: keep.suspect, seed: labSeed(), count: 5 }, say), (data) => {
       Object.assign(keep, { data, at: 0, answers: [], recorded: false });
       paint();
     });
@@ -863,8 +830,8 @@ LAB_VIEWS.fly = (node) => {
       <div class="lab-interval" role="img" title="${esc(t('lab.fly.interval', { a: pct(x.low), b: pct(x.high) }))}" aria-label="${esc(t('lab.fly.interval', { a: pct(x.low), b: pct(x.high) }))}"><i style="left:${x.low * 100}%;width:${(x.high - x.low) * 100}%"></i><b style="left:${x.score * 100}%"></b><s style="left:${Math.max(0, Math.min(1, x.expected)) * 100}%"></s></div>
       <p class="lab-meta">${t('lab.fly.wdl', { w: x.w, d: x.d, l: x.l })}<br>${t('lab.fly.expected', { p: pct(x.expected) })}${x.opponents ? ' · ' + t('lab.fly.opp', { n: x.opponents }) : ''}</p>${ends(x)}
       <ul class="lab-reveal">${x.games.slice(0, 3).map((g) => `<li><span>${labPlayers(g)} ${labGameLink(g)}</span></li>`).join('')}</ul></article>`;
-    box.innerHTML = `<p class="lab-note">${t('lab.fly.tested', { n: data.tested })}</p><div class="lab-folders" role="group">${data.branches.map((x, i) => `<button type="button" data-fork="${i}" aria-pressed="${i === keep.at}"><small>${esc(labTail(x.line)) || t('lab.first')}</small> ${esc(x.better.san)} / ${esc(x.worse.san)}</button>`).join('')}</div>
-      <p class="lab-line">${esc(b.line) || t('lab.first')}</p><p class="lab-verdict ${b.level === 'noise' ? '' : 'good'}">${t({ clear: 'tag.sure', maybe: 'tag.maybe', noise: 'tag.few' }[b.level])}: ${lowerFirst(t('lab.fly.level.' + b.level))}</p>
+    box.innerHTML = `<p class="lab-note">${t('lab.fly.tested', { n: data.tested })}</p><div class="lab-folders" role="group">${data.branches.map((x, i) => `<button type="button" data-fork="${i}" aria-pressed="${i === keep.at}"><small>${esc(labTail(x.line)) || t('lab.start')}</small> ${esc(x.better.san)} / ${esc(x.worse.san)}</button>`).join('')}</div>
+      <p class="lab-line">${esc(b.line) || t('lab.start')}</p><p class="lab-verdict ${b.level === 'noise' ? '' : 'good'}">${t('lab.fly.level.' + b.level)}</p>
       <p title="${esc(t('lab.fly.range', { a: num(Math.round(b.low * 100)), b: num(Math.round(b.high * 100)) }))}">${t('lab.fly.diff', { d: num(Math.round(b.diff * 100)), a: esc(b.better.san), b: esc(b.worse.san) })}</p>
       <div class="lab-explore fly"><div class="lab-scroll" tabindex="0">${labButterfly(b)}</div><aside class="lab-inspect"><div data-trunk></div><p class="lab-line" data-said></p></aside></div>
       <div class="lab-wings">${wing('better', b.better)}${wing('worse', b.worse)}</div><p class="lab-note">${t('lab.fly.note')}</p><div id="fly-share"></div>`;
@@ -905,7 +872,7 @@ LAB_VIEWS.fly = (node) => {
     }, labLinkTo('fly'));
   };
   $('#fly-run').onclick = () =>
-    labRun(box, () => labCall('butterfly', [labPlayer(keep.player)], { player: keep.player, color: keep.color }), (data) => {
+    labRun(box, (say) => labCall('butterfly', [labPlayer(keep.player)], { player: keep.player, color: keep.color }, say), (data) => {
       Object.assign(keep, { data, at: 0 });
       if (data.branches.length) labRecord({ tool: 'fly', note: `${data.branches[0].better.san} ↔ ${data.branches[0].worse.san}`, flags: data.branches.some((x) => x.level !== 'noise') ? ['butterfly'] : [] });
       paint();
