@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>ChessPixels</title>
+  <script>
+    // Short links: /nick, /nick&5000 and /chesscom/nick open that player's report.
+    // The host shows this page for any address that is not a file of the site.
+    (function () {
+      var found = location.pathname.match(/^\/(?:(chesscom|lichess)\/)?([a-z0-9_-]{2,30})(?:&(\d{1,5}))?\/?$/i);
+      var taken = /^(survival|lab|dist|img|script|style|data|engine|fonts|index|404)$/i;
+      if (!found || taken.test(found[2])) return;
+      var query = '?user=' + found[2];
+      if ((found[1] || '').toLowerCase() === 'chesscom') query += '&platform=chesscom';
+      if (found[3]) {
+        // The nearest size the search offers, so that /nick&2000 still works.
+        var games = [100, 300, 500, 1000, 5000].filter(function (n) { return n >= Number(found[3]); })[0] || 5000;
+        if (games !== 300) query += '&games=' + games;
+      }
+      var home = location.hostname.indexOf('lab.') === 0 ? 'https://chesspixels.com/' : '/';
+      location.replace(home + query);
+    })();
+  </script>
+  <style>body{margin:0;min-height:100vh;display:grid;place-content:center;gap:12px;text-align:center;background:#10175c;color:#fff;font:1.125rem system-ui,sans-serif}a{color:#ffe04d}</style>
+</head>
+<body>
+  <p>There is no such page.</p>
+  <p><a href="/">Open ChessPixels</a></p>
+</body>
+</html>

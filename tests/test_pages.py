@@ -340,16 +340,16 @@ class PageTests(unittest.TestCase):
                     self.assertEqual(page.locator(".mode-switch").count(), 1, where)
         self.assertEqual(page.errors, [])
 
-    def test_sections_are_a_board_of_nine(self):
+    def test_sections_are_one_row_of_nine(self):
         page = self.open("?user=Danya-Chan", width=1440)
         page.wait_for_function(READY)
         spots = page.eval_on_selector_all(".tab", "tabs => tabs.map(t => { const b = t.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top)]; })")
-        self.assertEqual((len(spots), len({x for x, _ in spots}), len({y for _, y in spots})), (9, 3, 3))
+        self.assertEqual((len(spots), len({x for x, _ in spots}), len({y for _, y in spots})), (9, 9, 1))
         open_tab(page, "openings")
         page.evaluate("scrollTo(0, 400)")
         self.assertAlmostEqual(page.locator(".topbar").bounding_box()["y"], 0, delta=1)  # stays while the page scrolls
         page.focus("#tab-openings")
-        for key, tab in (("ArrowRight", "time"), ("ArrowUp", "dna"), ("ArrowDown", "time")):
+        for key, tab in (("ArrowRight", "time"), ("ArrowUp", "openings"), ("ArrowDown", "time")):
             page.keyboard.press(key)
             self.assertEqual(page.evaluate("[state.tab, document.activeElement.id]"), [tab, "tab-" + tab])
         self.assertEqual(page.errors, [])
@@ -390,7 +390,7 @@ class PageTests(unittest.TestCase):
             page.wait_for_function(READY)
             edges = [page.locator(s).bounding_box()["x"] for s in ("#search-form", ".profile-name h2", "#field-body canvas", "#tab-content")]
             self.assertLess(max(edges) - min(edges), 1.5)
-            self.assertGreater(edges[0], page.locator(".topbar").bounding_box()["width"])
+            self.assertAlmostEqual(edges[0], page.locator(".brand").bounding_box()["x"], delta=1.5)  # header and page share it
 
     def test_the_selected_period_stays_gold_under_the_pointer(self):
         page = self.open("?user=Danya-Chan")
@@ -448,7 +448,7 @@ class PageTests(unittest.TestCase):
             set_mode(page, "advanced")
             for tab in TABS:
                 open_tab(page, tab)
-                self.assertTrue(page.is_visible(".topbar #mode-box"), (width, tab))
+                self.assertTrue(page.is_visible("#mode-box"), (width, tab))
                 self.assertEqual(page.locator("[data-mode]").count(), 2, (width, tab))
                 self.assertEqual(page.evaluate("[uiMode, state.tab]"), ["advanced", tab])
                 self.assertEqual(page.locator("[data-mode][aria-pressed=true]").evaluate("(b) => b.textContent"), "Подробный")

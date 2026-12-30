@@ -1587,3 +1587,95 @@ select.dd-native{position:absolute!important;width:1px;height:1px;min-height:0;o
 /* Sections that stay empty until there are games: quieter on the start screen, still clickable */
 .at-home #tab-coach,.at-home #tab-time,.at-home #tab-wrapped{opacity:.55}
 .at-home #tab-coach:is(:hover,:focus-visible),.at-home #tab-time:is(:hover,:focus-visible),.at-home #tab-wrapped:is(:hover,:focus-visible){opacity:1}
+
+/* Wide screens: the sections run along the top, as in Chess Lab */
+@media (min-width:1101px){
+  :root{--top-h:132px}
+  html{scroll-padding-top:calc(var(--top-h) + 12px)}
+  .topbar{position:sticky;top:0;inset:0 0 auto 0;width:auto;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"brand . mode tools" "side side side lab";align-items:center;gap:8px var(--s3);padding:10px var(--gutter);overflow:visible}
+  .brand{grid-area:brand}
+  .mode-box{grid-area:mode}
+  .mode-box::after{display:none}
+  .tools{grid-area:tools;flex-wrap:nowrap;margin:0;justify-self:end}
+  .import-toggle{flex:none;padding:0 var(--s2);min-height:44px}
+  .side{grid-area:side;min-width:0}
+  .nav-hint,.tab-group,.tab-board+.tab-group,.tab-ink{display:none}
+  .tabs{display:flex;gap:4px;container-type:normal}
+  .tab-board{display:flex;flex:var(--n,3) 1 0;gap:4px;background:none;min-width:0}
+  .tab-board:first-of-type{--n:6;padding-right:var(--s3);border-right:2px solid color-mix(in srgb,var(--ink) 30%,transparent)}
+  .tab{flex:1 1 0;aspect-ratio:auto;flex-direction:column;justify-content:center;align-items:center;gap:4px;min-height:62px;padding:6px 4px;font-size:.875rem;line-height:1.15;text-align:center;background:var(--yellow-2)}
+  .tab svg{width:22px;height:22px}
+  .tab span{overflow-wrap:normal}
+  .tab[aria-selected=true]{background:var(--ink)}
+  .lab-button{grid-area:lab;width:auto;min-height:62px;margin:0;padding:6px 14px}
+  .lab-button b{font-size:1.0625rem}
+  .lab-button svg{width:28px;height:28px}
+  .lab-button small{display:none}
+  .shell{margin-left:0}
+  .shell>*{margin-inline:auto}
+  .report-nav{top:var(--top-h)}
+}
+
+/* The site footer: what it is, where to go, how to reach the author */
+.site-footer{background:var(--yellow);color:var(--ink);padding:var(--s6) var(--gutter) var(--s5);font-size:.9375rem}
+.footer-cols{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));gap:var(--s5);max-width:1480px;margin-inline:auto}
+.site-footer h2{margin:0 0 var(--s3);font-size:1.0625rem;font-weight:800}
+.site-footer p{margin:0 0 var(--s3);max-width:46ch;line-height:1.45}
+.site-footer ul{list-style:none;margin:0;padding:0}
+.site-footer li button,.site-footer li a{display:inline-flex;align-items:center;min-height:32px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;text-decoration:none}
+.site-footer li button:hover,.site-footer li a:hover,.footer-legal a{text-decoration:underline;color:inherit}
+.site-footer :focus-visible{outline-color:var(--ink)}
+.site-footer .footer-legal{max-width:1480px;margin:var(--s5) auto 0;padding-top:var(--s3);border-top:2px solid color-mix(in srgb,var(--ink) 30%,transparent)}
+.site-footer .footer-legal a{color:inherit}
+.in-lab .site-footer{display:none}
+@media (max-width:1100px){
+  .shell{padding-bottom:var(--s6)}
+  .site-footer{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+  .footer-cols{grid-template-columns:1fr 1fr}
+  .footer-cols>section{grid-column:1/-1}
+  .site-footer li button,.site-footer li a{min-height:44px}
+}
+@media print{.site-footer{display:none}}
+
+/* One column for the header, the page and the footer */
+@media (min-width:1101px){
+  :root{--column:1480px}
+  .topbar{padding-inline:max(var(--gutter),(100% - var(--column))/2)}
+  .shell>.search-panel{width:100%;margin-inline:auto}
+  .footer-cols,.site-footer .footer-legal{max-width:var(--column)}
+}
+@media (min-width:2200px){:root{--column:1760px}}
+
+/* Short laptop screens keep only the row of sections while scrolling */
+@media (min-width:1101px) and (max-height:760px){.topbar{top:-56px}}
+
+/* Wide monitors: the whole header is one row, edge to edge, so the sections get the room */
+@media (min-width:1700px){
+  .topbar{grid-template-columns:auto minmax(0,1fr) auto auto auto;grid-template-areas:"brand side lab mode tools";gap:var(--s3);padding:10px 24px}
+  .brand{margin-right:var(--s3)}
+  .tab{min-height:64px;font-size:.9375rem}
+  .lab-button{min-height:64px}
+  .import-toggle{justify-content:center;width:44px;padding:0;border:2px solid var(--ink)}
+  .import-toggle span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+
+/* One row has nothing to tuck away */
+@media (min-width:1700px){.topbar{top:0}}
+
+/* The header stays quiet: sections are plain until chosen, Chess Lab wears its own night and lettering */
+.lab-word{display:none}
+#mode-slot:not(:has(.mode-box:not([hidden]))){display:none}
+@media (min-width:1101px){
+  .tab{background:transparent}
+  .lab-button{justify-content:center;border-color:#17122b;background:#17122b;gap:10px;padding:6px 18px}
+  .lab-button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .lab-button svg.lab-word{display:block;width:123px;height:15px;color:var(--yellow)}
+  #mode-slot{display:flex;justify-content:flex-end;margin-bottom:var(--s4)}
+  #mode-slot .mode-box{min-width:15rem}
+  #mode-slot .mode-switch{background:var(--yellow);border-color:var(--yellow)}
+}
+@media (min-width:1101px) and (hover:hover){
+  .tab:not([aria-selected=true]):hover{background:var(--yellow-2)}
+  .lab-button:hover{background:#2a2150}
+}
+@media print{#mode-slot{display:none}}

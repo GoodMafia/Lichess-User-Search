@@ -217,6 +217,17 @@ nav.list.addEventListener('pointerover', (e) => navHint(e.target.closest('[data-
 nav.list.addEventListener('pointerleave', () => navHint());
 nav.list.addEventListener('focusin', (e) => navHint(e.target.dataset?.tab));
 nav.list.addEventListener('focusout', () => navHint());
+// The header is as tall as its labels need; sticky parts below it follow its height.
+new ResizeObserver(() => {
+  const bar = $('.topbar');
+  const stays = bar.offsetHeight + Math.min(0, parseFloat(getComputedStyle(bar).top) || 0);
+  document.documentElement.style.setProperty('--top-h', stays + 'px');
+}).observe($('.topbar'));
+// Footer links open a section the same way the menu does.
+document.querySelectorAll('[data-jump]').forEach((b) => (b.onclick = () => {
+  $('#tab-' + b.dataset.jump)?.click();
+  scrollTo(0, 0);
+}));
 $('#nav-up').onclick = () => {
   openMenu(false);
   scrollTo(0, 0);
@@ -241,7 +252,9 @@ nav.list.addEventListener('click', (e) => {
   if (phone) nav.toggle.focus({ preventScroll: true });
 });
 nav.list.addEventListener('keydown', (e) => {
-  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 }[e.key];
+  // One row on wide screens, a board of three columns in the phone menu
+  const row = matchMedia('(min-width:1101px)').matches ? 1 : 3;
+  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -row, ArrowDown: row }[e.key];
   if (!step && !['Home', 'End'].includes(e.key)) return;
   e.preventDefault();
   const at = tabs.indexOf(state.tab);
@@ -276,9 +289,10 @@ const atHome = () => isExample() && !state.example && !ownTools.includes(state.t
 // A new section starts at its beginning. ``from`` is the scroll position before the
 // redraw: while the page is being replaced the browser may already have moved it.
 function scrollToSection(from) {
-  const start = $('#stage').hidden ? document.querySelector('.app') : $('#stage');
+  const start = $('#mode-slot').offsetHeight ? $('#mode-slot') : $('#stage').hidden ? document.querySelector('.app') : $('#stage');
   if (!start) return scrollTo(0, 0);
-  const top = start.getBoundingClientRect().top + scrollY - 24;
+  const bar = matchMedia('(min-width:1101px)').matches ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--top-h')) || 0 : 0;
+  const top = start.getBoundingClientRect().top + scrollY - 24 - bar;
   if (from > top || scrollY > top) scrollTo(0, Math.max(0, top));
 }
 function openTab(id) {
@@ -1158,6 +1172,11 @@ modeBox.addEventListener('keydown', (e) => {
 });
 modeBox.addEventListener('focusout', (e) => e.relatedTarget && !modeBox.contains(e.relatedTarget) && openModeMenu(false));
 document.addEventListener('pointerdown', (e) => !modeBox.contains(e.target) && openModeMenu(false));
+// Simple or Detailed is about the report, so on wide screens it sits with the report.
+const wide = matchMedia('(min-width:1101px)');
+const placeMode = () => (wide.matches ? $('#mode-slot').append(modeBox) : $('#nav-hint').before(modeBox));
+wide.addEventListener('change', placeMode);
+placeMode();
 const isLight = () => document.documentElement.dataset.theme === 'light';
 // The look and the starting values of a search, kept in this browser.
 const lightSystem = matchMedia('(prefers-color-scheme: light)');

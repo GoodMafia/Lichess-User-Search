@@ -47,7 +47,7 @@
         <button type="button" id="nav-up" hidden>↑ <span data-i18n="ux.up">Back to top</span></button>
         <div class="tabs" id="tabs" role="tablist" aria-label="Sections" data-i18n-aria="nav.menu"></div>
       </nav>
-      <button type="button" class="lab-button" id="lab-open" aria-pressed="false"><svg viewBox="0 0 8 8" aria-hidden="true"><path fill="currentColor" d="M2 0h4v1h-1v2h1v1h1v2h1v2h-8v-2h1v-2h1v-1h1v-2h-1zM3 5h2v1h-2z"/></svg><span><b>Chess Lab</b><small data-i18n="lab.button">Mini-games on real chess games</small></span></button>
+      <button type="button" class="lab-button" id="lab-open" aria-pressed="false"><svg viewBox="0 0 8 8" aria-hidden="true"><path fill="currentColor" d="M2 0h4v1h-1v2h1v1h1v2h1v2h-8v-2h1v-2h1v-1h1v-2h-1zM3 5h2v1h-2z"/></svg><span><b>Chess Lab</b><small data-i18n="lab.button">Mini-games on real chess games</small></span><svg class="lab-word" viewBox="0 0 42 5" aria-hidden="true"><path fill="currentColor" d="M1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM0 1h1v1h-1zM0 2h1v1h-1zM0 3h1v1h-1zM1 4h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM5 0h1v1h-1zM8 0h1v1h-1zM5 1h1v1h-1zM8 1h1v1h-1zM5 2h1v1h-1zM6 2h1v1h-1zM7 2h1v1h-1zM8 2h1v1h-1zM5 3h1v1h-1zM8 3h1v1h-1zM5 4h1v1h-1zM8 4h1v1h-1zM10 0h1v1h-1zM11 0h1v1h-1zM12 0h1v1h-1zM13 0h1v1h-1zM10 1h1v1h-1zM10 2h1v1h-1zM11 2h1v1h-1zM12 2h1v1h-1zM10 3h1v1h-1zM10 4h1v1h-1zM11 4h1v1h-1zM12 4h1v1h-1zM13 4h1v1h-1zM16 0h1v1h-1zM17 0h1v1h-1zM18 0h1v1h-1zM15 1h1v1h-1zM16 2h1v1h-1zM17 2h1v1h-1zM18 3h1v1h-1zM15 4h1v1h-1zM16 4h1v1h-1zM17 4h1v1h-1zM21 0h1v1h-1zM22 0h1v1h-1zM23 0h1v1h-1zM20 1h1v1h-1zM21 2h1v1h-1zM22 2h1v1h-1zM23 3h1v1h-1zM20 4h1v1h-1zM21 4h1v1h-1zM22 4h1v1h-1zM28 0h1v1h-1zM28 1h1v1h-1zM28 2h1v1h-1zM28 3h1v1h-1zM28 4h1v1h-1zM29 4h1v1h-1zM30 4h1v1h-1zM31 4h1v1h-1zM34 0h1v1h-1zM35 0h1v1h-1zM33 1h1v1h-1zM36 1h1v1h-1zM33 2h1v1h-1zM34 2h1v1h-1zM35 2h1v1h-1zM36 2h1v1h-1zM33 3h1v1h-1zM36 3h1v1h-1zM33 4h1v1h-1zM36 4h1v1h-1zM38 0h1v1h-1zM39 0h1v1h-1zM40 0h1v1h-1zM38 1h1v1h-1zM41 1h1v1h-1zM38 2h1v1h-1zM39 2h1v1h-1zM40 2h1v1h-1zM38 3h1v1h-1zM41 3h1v1h-1zM38 4h1v1h-1zM39 4h1v1h-1zM40 4h1v1h-1z"/></svg></button>
         <div class="mode-box" id="mode-box" hidden>
           <button type="button" class="mode-menu" id="mode-menu" aria-expanded="false" aria-controls="mode-switch"><span></span></button>
           <div class="mode-switch" id="mode-switch" role="group" aria-label="Level of detail" data-i18n-aria="mode.label">
@@ -148,6 +148,7 @@
         <p class="sv-link"><a href="?lab=survival" id="survival-link"><b>Pixel Survival</b> <span data-i18n="survival.link">a game with one life</span></a></p>
         <div class="hero-board"><p class="demo-kicker" data-i18n="demo.kicker">An example of what you get</p><p class="demo-finding" id="demo-finding"></p><p class="demo-who" id="demo-who"></p><p class="demo-text" data-i18n="demo.text">Which piece are you? One square is one game. The squares form a piece, and its shape shows the playing style.</p><div id="demo"></div><p class="try"><button type="button" class="secondary" id="try-example"></button></p></div>
       </section>
+      <div id="mode-slot"></div>
       <section class="stage" id="stage" hidden>
         <div id="stage-head"></div>
         <header class="section-head" id="section-head" tabindex="-1"></header>
@@ -161,14 +162,25 @@
       <div id="content" aria-live="polite">
         <div class="loading-card" data-i18n="loading.example">Loading the example analysis…</div>
       </div>
-      <footer class="site-about" aria-labelledby="about-title">
-        <h2 id="about-title" data-i18n="about.title">About</h2>
-        <p data-i18n="about.text">ChessPixels is made by Daniil Makagonov, a chess player learning Python and data science.</p>
-        <p><span data-i18n="about.feedback">Have an idea or found a bug? Message me on Telegram any time:</span> <a href="https://t.me/goodmafia20" target="_blank" rel="noopener">@goodmafia20</a></p>
-        <p class="about-legal">© 2023–2026 Daniil Makagonov · <a href="https://github.com/GoodMafia/Lichess-User-Search" target="_blank" rel="noopener">GitHub</a> · <a href="https://github.com/GoodMafia/Lichess-User-Search/blob/main/LICENSE" target="_blank" rel="noopener" data-i18n="about.license">MIT License</a> · <span data-i18n="about.independent">Not affiliated with Lichess or Chess.com.</span></p>
-      </footer>
       <button id="up" type="button" class="secondary" data-i18n-aria="ux.up" hidden>↑</button>
     </main>
+    <footer class="site-footer">
+      <div class="footer-cols">
+        <section aria-labelledby="about-title">
+          <h2 id="about-title">ChessPixels</h2>
+          <p data-i18n="about.text">ChessPixels is made by Daniil Makagonov, a chess player learning Python and data science.</p>
+          <p data-i18n="footer.privacy">No sign-up. Visit statistics use no cookies and never include usernames or games.</p>
+        </section>
+        <nav aria-labelledby="foot-mine"><h2 id="foot-mine" data-i18n="nav.mine">My games</h2><ul><li><button type="button" data-jump="overview" data-i18n="tab.overview">overview</button></li><li><button type="button" data-jump="coach" data-i18n="tab.coach">coach</button></li><li><button type="button" data-jump="openings" data-i18n="tab.openings">openings</button></li><li><button type="button" data-jump="time" data-i18n="tab.time">time</button></li><li><button type="button" data-jump="performance" data-i18n="tab.performance">performance</button></li><li><button type="button" data-jump="dna" data-i18n="tab.dna">dna</button></li></ul></nav>
+        <nav aria-labelledby="foot-others"><h2 id="foot-others" data-i18n="nav.others">Opponents and cards</h2><ul><li><button type="button" data-jump="scout" data-i18n="tab.scout">scout</button></li><li><button type="button" data-jump="compare" data-i18n="tab.compare">compare</button></li><li><button type="button" data-jump="wrapped" data-i18n="tab.wrapped">wrapped</button></li><li><a href="?lab=hub">Chess Lab</a></li><li><a href="?lab=survival">Pixel Survival</a></li></ul></nav>
+        <section aria-labelledby="foot-contacts">
+          <h2 id="foot-contacts" data-i18n="footer.contacts">Contacts</h2>
+          <p data-i18n="about.feedback">Have an idea or found a bug? Message me on Telegram any time:</p>
+          <ul><li><a href="https://t.me/goodmafia20" target="_blank" rel="noopener">Telegram: @goodmafia20</a></li><li><a href="https://github.com/GoodMafia/Lichess-User-Search" target="_blank" rel="noopener">GitHub</a></li></ul>
+        </section>
+      </div>
+      <p class="footer-legal">© 2023–2026 Daniil Makagonov · <a href="https://github.com/GoodMafia/Lichess-User-Search/blob/main/LICENSE" target="_blank" rel="noopener" data-i18n="about.license">MIT License</a> · <span data-i18n="about.independent">Not affiliated with Lichess or Chess.com.</span></p>
+    </footer>
     <main class="lab" id="lab" hidden></main>
     <dialog class="settings" id="settings" aria-labelledby="settings-title">
       <header><h2 id="settings-title" data-i18n="settings.title">Settings</h2><button type="button" id="settings-close" aria-label="Close" data-i18n-aria="settings.close">×</button></header>
