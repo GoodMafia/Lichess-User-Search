@@ -246,7 +246,7 @@ These items are **not implemented**.
 
 ## License
 
-No license has been chosen yet, so no permission to reuse the project's own code is granted beyond what GitHub's terms allow (viewing and forking). Third-party components keep their own licenses; note that python-chess is distributed under GPL-3.0-or-later.
+The project's own code is under the [MIT License](LICENSE), © 2023–2026 Daniil Makagonov. Third-party components keep their own licenses; note that python-chess is distributed under GPL-3.0-or-later.
 
 ## Credits
 

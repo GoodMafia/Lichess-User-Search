@@ -246,10 +246,10 @@ class PageTests(unittest.TestCase):
         page = self.open()
         page.wait_for_selector(".at-home .is-home")
         for goal in ("dna", "openings"):
-            page.click(f"[data-goal={goal}]")
+            page.locator(f"[data-goal={goal}]").dispatch_event("click")
             self.assertEqual(page.evaluate("document.activeElement.id"), "username")
             self.assertTrue(page.inner_text("#goal-hint"), goal)
-        self.assertEqual(page.locator(".goal:visible").count(), 4)
+        self.assertEqual(page.locator(".goal:visible").count(), 0)  # hidden: the menu lists the same
         self.assertEqual(page.locator(".app").count(), 0)  # the example is not under the first screen
         page.click("#try-example")
         page.wait_for_selector(".app-example .chart-line")
@@ -257,7 +257,7 @@ class PageTests(unittest.TestCase):
         page.click("#go-home")
         page.wait_for_selector(".at-home .is-home")
         self.assertEqual(page.errors, [])
-        page.click("[data-goal=compare]")
+        page.locator("[data-goal=compare]").dispatch_event("click")
         page.wait_for_selector("#compare-me")
         page.click("#go-home")
         page.click("#open-scout")
@@ -265,7 +265,7 @@ class PageTests(unittest.TestCase):
         page.click("#go-home")
         page.wait_for_selector(".at-home .is-home")
         page.fill("#username", "Danya-Chan")
-        page.click("[data-goal=openings]")
+        page.locator("[data-goal=openings]").dispatch_event("click")
         page.wait_for_function(READY)
         self.assertEqual(page.evaluate("state.tab"), "openings")
         page.click(".brand")
@@ -275,7 +275,7 @@ class PageTests(unittest.TestCase):
 
     def test_two_players_can_be_compared_from_the_first_screen(self):
         page = self.open()
-        page.click("[data-goal=compare]")
+        page.locator("[data-goal=compare]").dispatch_event("click")
         page.fill("#compare-me", "Danya-Chan")
         page.fill("#rival", "danya-chan")
         page.click("#compare-form button[type=submit]")
@@ -439,7 +439,7 @@ class PageTests(unittest.TestCase):
             page.wait_for_selector(".at-home .is-home")
             self.assertFalse(page.is_visible("#mode-box"), width)
             for tool in ("compare", "scout"):
-                page.click("[data-goal=compare]" if tool == "compare" else "#open-scout")
+                page.locator("[data-goal=compare]" if tool == "compare" else "#open-scout").dispatch_event("click")
                 self.assertTrue(page.is_visible("#mode-box"), (width, tool))
                 page.click("#go-home")
                 page.wait_for_selector(".at-home .is-home")

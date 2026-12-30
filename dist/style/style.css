@@ -1569,3 +1569,21 @@ select.dd-native{position:absolute!important;width:1px;height:1px;min-height:0;o
   .pixel-status{font-size:.875rem}
   .pixel-status b,.pixel-info strong{font-size:1rem}
 }
+
+/* Who made the site: start screens of the main page and Chess Lab */
+.site-about{margin-top:var(--s8);padding-top:var(--s4);border-top:2px solid color-mix(in srgb,currentColor 16%,transparent);font-size:.9375rem}
+.site-about h2{font-size:1rem;margin:0 0 var(--s2)}
+.site-about p{margin:0 0 var(--s2);max-width:70ch}
+.about-legal{opacity:.75}
+.site-about a{color:inherit;text-decoration:underline}
+.search-panel:not(.is-home)~.site-about{display:none}
+
+/* Lighter start screen: the section menu already lists what these repeated */
+.search-panel.is-home .goals,.search-panel.is-home .example-shortcut{display:none}
+
+/* The example keeps the figure; the words around it are in the report it opens */
+.hero-board .demo-finding,.hero-board .demo-who,.hero-board .field-note{display:none}
+
+/* Sections that stay empty until there are games: quieter on the start screen, still clickable */
+.at-home #tab-coach,.at-home #tab-time,.at-home #tab-wrapped{opacity:.55}
+.at-home #tab-coach:is(:hover,:focus-visible),.at-home #tab-time:is(:hover,:focus-visible),.at-home #tab-wrapped:is(:hover,:focus-visible){opacity:1}

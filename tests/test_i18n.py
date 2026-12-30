@@ -54,7 +54,7 @@ class DictionaryTests(unittest.TestCase):
     def test_no_mixed_languages(self):
         allowed = {"Lichess", "ChessPixels", "Lab", "Data", "Analyzer", "Wrapped", "PGN", "NDJSON", "JSON", "PNG", "ECO", "UTC", "Random",
                    "Forest", "CatBoost", "Reddit", "Discord", "Telegram", "Python", "python", "chess", "Pyodide", "CDN", "games", "exp", "n", "V", "UTF", "Ctrl", "C",
-                   "E", "Glicko", "Chess", "Rivalry", "com",
+                   "E", "Glicko", "Chess", "Rivalry", "com", "MIT",
                    "d", "e"}  # E: the expected score in the forecast formula
         for key, value in self.ru.items():
             text = " ".join(value.values()) if isinstance(value, dict) else value

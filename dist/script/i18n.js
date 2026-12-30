@@ -6,6 +6,11 @@ const LOCALES = { en: 'en-US', ru: 'ru-RU' };
 
 const I18N = {
   en: {
+    'about.title': 'About',
+    'about.text': 'ChessPixels is made by Daniil Makagonov, a chess player learning Python and data science.',
+    'about.feedback': 'Have an idea or found a bug? Message me on Telegram any time:',
+    'about.license': 'MIT License',
+    'about.independent': 'Not affiliated with Lichess or Chess.com.',
     'ux.ratingGap': 'Score {score} in {n} games. Difference from the rating forecast per 100 games is {gap} points.',
     'ux.ratingBase': 'vs ratings',
     'ux.lineReview': 'Replay a loss in the line below. Find the first move where you were unsure how to continue.',
@@ -1555,6 +1560,11 @@ const I18N = {
     'simple.advice.speed': 'Review a few lost games in this time control.',
   },
   ru: {
+    'about.title': 'О проекте',
+    'about.text': 'ChessPixels сделал Даниил Макагонов, шахматист, который изучает Python и анализ данных.',
+    'about.feedback': 'Есть идея или нашли ошибку? Пишите в Telegram в любое время:',
+    'about.license': 'Лицензия MIT',
+    'about.independent': 'Проект не связан с Lichess и Chess.com.',
     'ux.ratingGap': 'Партий — {n}, набрано {score}. Разница с прогнозом по рейтингам — {gap} на 100 партий.',
     'ux.ratingBase': 'к прогнозу',
     'ux.lineReview': 'Разбери поражение в этом варианте. На каком ходу ты впервые не знал, как продолжать?',

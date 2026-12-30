@@ -75,7 +75,8 @@ function labHub(node) {
       <div class="lab-challenges is-hub"><div><h3>${t('lab.who.challenges')}</h3><p>${t('lab.hub.guess')}</p></div>${LAB_CHALLENGES.map(([id, list]) => `<button type="button" data-challenge="${id}"><b>${t(`lab.who.ch.${id}`)}</b><small>${list.map((p) => esc(labMasterName(p[1]))).join(' · ')}</small></button>`).join('')}</div></section>
     <section class="lab-mine" aria-labelledby="lab-mine-title"><div class="lab-mine-head"><div><h2 id="lab-mine-title">${t('lab.hub.mine')}</h2><p>${t('lab.hub.mine.text')}</p></div><div class="lab-cast is-hub"><h3>${t('lab.cast')}</h3>${labCastBody()}</div></div>
     ${LAB_GROUPS.map(([group, ids]) => `<h3 class="lab-group">${t('lab.group.' + group)}</h3><div class="lab-doors">${ids.map(labDoor).join('')}</div>`).join('')}</section>
-    <section class="lab-records" id="lab-records"></section>`;
+    <section class="lab-records" id="lab-records"></section>
+    <footer class="site-about"><h2>${t('about.title')}</h2><p>${t('about.text')}</p><p>${t('about.feedback')} <a href="https://t.me/goodmafia20" target="_blank" rel="noopener">@goodmafia20</a></p><p class="about-legal">© 2023–2026 Daniil Makagonov · <a href="https://github.com/GoodMafia/Lichess-User-Search" target="_blank" rel="noopener">GitHub</a> · <a href="https://github.com/GoodMafia/Lichess-User-Search/blob/main/LICENSE" target="_blank" rel="noopener">${t('about.license')}</a> · ${t('about.independent')}</p></footer>`;
   labBindCast();
   survivalBindStrip();
   node.querySelectorAll('[data-challenge]').forEach((b) => (b.onclick = () => labChallenge(b.dataset.challenge)));

@@ -211,7 +211,7 @@ function paintNav(visible) {
 }
 // Under the board: what the section that is pointed at answers.
 function navHint(id) {
-  $('#nav-hint').textContent = id ? t('section.' + id) : atHome() ? t('nav.hint') : '';
+  $('#nav-hint').textContent = id ? t('section.' + id) : '';
 }
 nav.list.addEventListener('pointerover', (e) => navHint(e.target.closest('[data-tab]')?.dataset.tab));
 nav.list.addEventListener('pointerleave', () => navHint());
