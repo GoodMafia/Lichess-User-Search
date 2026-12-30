@@ -1585,8 +1585,6 @@ select.dd-native{position:absolute!important;width:1px;height:1px;min-height:0;o
 .hero-board .demo-finding,.hero-board .demo-who,.hero-board .field-note{display:none}
 
 /* Sections that stay empty until there are games: quieter on the start screen, still clickable */
-.at-home #tab-coach,.at-home #tab-time,.at-home #tab-wrapped{opacity:.55}
-.at-home #tab-coach:is(:hover,:focus-visible),.at-home #tab-time:is(:hover,:focus-visible),.at-home #tab-wrapped:is(:hover,:focus-visible){opacity:1}
 
 /* Wide screens: the sections run along the top, as in Chess Lab */
 @media (min-width:1101px){
