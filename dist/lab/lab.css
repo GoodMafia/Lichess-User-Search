@@ -534,6 +534,12 @@ details.lab-cast>.lab-cast-body{padding:0 var(--s4) var(--s4)}
 
 /* Fix your blunder */
 .lab-doors .lab-door[data-door=fix]{grid-column:1/-1}
+@media (min-width:701px){
+  .lab .lab-doors .lab-door[data-door=fix]{display:grid;grid-template-columns:15rem minmax(0,1fr);grid-template-rows:9rem auto}
+  .lab-door[data-door=fix] .lab-scene-art{width:100%;height:100%;min-height:0;object-fit:cover}
+  .lab-door[data-door=fix] .lab-door-text{align-content:center}
+  .lab-door[data-door=fix] i{grid-column:1/-1}
+}
 .lab-board .spot.pick{stroke:#0a8a5f;stroke-width:2}
 .lab-board .spot.to{stroke:#0a8a5f;stroke-dasharray:2 1.6;stroke-width:1.1}
 #fix-board .lab-board{cursor:pointer;touch-action:manipulation}

@@ -19,7 +19,7 @@ const labCheck = (x, y, cell, cols, rows) => {
 const labPieceAt = (piece, x, y, size, cls = 'ink') => labPix(LAB_PIECES[piece], x, y, size, cls);
 
 const LAB_SCENES = {
-  fix: () => labCheck(40, 0, 10, 8, 8) + labPieceAt('n', 52, 40, 4) + labPieceAt('q', 92, 8, 4, 'accent'),
+  fix: () => labCheck(40, 0, 10, 8, 8) + labPieceAt('n', 46, 38, 3.4) + labPieceAt('q', 82, 6, 3.2, 'hi'),
   who: () => labCheck(24, 8, 16, 4, 4) + labPieceAt('n', 42, 26, 2.8) + `<g class="a-bob">${labPix(LAB_ART.ask, 96, 14, 5, 'hi')}</g>`,
   multi: () => `<g class="a-left">${labCheck(14, 16, 14, 4, 4)}${labPieceAt('q', 30, 30, 2.4)}</g><g class="a-right">${labCheck(90, 16, 14, 4, 4)}${labPieceAt('q', 92, 24, 2.4)}</g>`,
   me: () => [0, 1, 2, 3, 4].map((i) => `<g class="a-pop" style="animation-delay:${i * 0.35}s">${labPix(LAB_ART.head, 12 + i * 28, 30, 3.2, i === 2 ? 'hi' : 'ink')}</g>`).join(''),
