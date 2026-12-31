@@ -11,7 +11,7 @@
       try{theme=localStorage.getItem("lda-theme");var palette=localStorage.getItem("lda-palette");if(/^(board|cherry|sea|graphite)$/.test(palette))root.dataset.palette=palette}catch(e){}if(theme==="light"||theme==="system"&&matchMedia("(prefers-color-scheme: light)").matches)root.dataset.theme="light";
       if(seen)try{var rest=q.toString().replace(/%2C/g,",").replace(/%3A/g,":");history.replaceState(null,"",location.pathname+(rest?"?"+rest:"")+location.hash)}catch(e){}})()</script>
     <!-- A page that opens straight into the Lab never shows analytics: a header stands in until the Lab is drawn. -->
-    <style>html.lab-boot :is(.topbar,.side,.shell){display:none!important}html.lab-boot body::before{content:"Chess Lab…";display:block;padding:20px;font:800 1.5rem system-ui,sans-serif}</style>
+    <style>html.lab-boot :is(.topbar,.side,.shell,.site-footer){display:none!important}html.lab-boot body::before{content:"Chess Lab…";display:grid;place-items:center;min-height:100vh;font:800 2rem system-ui,sans-serif}</style>
     <script>if(location.hostname.indexOf("lab.")===0||/[?&]lab(=|&|$)/.test(location.search)||/\/survival(\.html)?$/.test(location.pathname)){document.documentElement.classList.add("lab-boot");setTimeout(function(){document.documentElement.classList.remove("lab-boot")},15000)}</script>
     <meta name="description" content="Free analysis of your Lichess and Chess.com games: playing style, openings, rating, weak spots and opponent preparation." />
     <title>ChessPixels: Lichess and Chess.com game analysis</title>
