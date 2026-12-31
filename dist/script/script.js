@@ -389,6 +389,59 @@ function render() {
   } else views[state.tab]();
   bindSimple($('#tab-content'));
   if (state.tab === 'overview') addPlayerLink();
+  if (!example && state.tab === 'overview') addNewsCard();
+  if (!example && (state.tab === 'overview' || state.tab === 'coach')) addFixCard();
+}
+// What was here last time, kept in this browser only: the newest game seen and the ratings then.
+const SEEN_KEY = 'lda-seen';
+const SEEN_PLAYERS = 20;
+let news = null; // worked out once for a loaded player, so changing tabs keeps it
+function sinceLastVisit() {
+  const d = state.dataset;
+  if (!d || d.origin === 'file' || loadingNow() || !state.games.length) return null;
+  const key = `${d.platform}:${d.username.toLowerCase()}:${d.sourceSpeed}`;
+  if (news?.key === key) return news;
+  let seen = {};
+  try {
+    seen = JSON.parse(stored(SEEN_KEY)) || {};
+  } catch {}
+  const before = seen[key];
+  const games = state.games.filter((g) => g.start).sort((a, b) => a.start - b.start);
+  if (!games.length) return null;
+  const ratings = {};
+  for (const g of games) if (g.speed && g.rating) ratings[g.speed] = g.rating;
+  const fresh = before ? games.filter((g) => g.start > before.at) : [];
+  news = { key, fresh, all: fresh.length === games.length, ratings, before };
+  delete seen[key]; // the newest visit goes to the end, the oldest ones are forgotten
+  seen[key] = { at: games.at(-1).start, ratings };
+  store(SEEN_KEY, JSON.stringify(Object.fromEntries(Object.entries(seen).slice(-SEEN_PLAYERS))));
+  return news;
+}
+function addNewsCard() {
+  const x = sinceLastVisit();
+  if (!x?.fresh.length) return;
+  const [wins, draws, losses] = [0, 1, 2].map((r) => x.fresh.filter((g) => g.result === r).length);
+  const moved = [...new Set(x.fresh.map((g) => g.speed))]
+    .filter((s) => x.ratings[s] && x.before.ratings?.[s])
+    .map((s) => `${speedName(s)} ${num(x.before.ratings[s])} → ${num(x.ratings[s])} (${signed(x.ratings[s] - x.before.ratings[s])})`);
+  $('#tab-content').insertAdjacentHTML('beforebegin', `<aside class="news-card"><strong>${t('news.title')}</strong><p>${t(x.all ? 'news.atLeast' : 'news.games', { n: num(x.fresh.length) })} · ${t('news.score', { wins, draws, losses })}</p>${moved.length ? `<p>${esc(moved.join(' · '))}</p>` : ''}</aside>`);
+}
+// The player's own mistakes, to be solved again: Chess Lab does the asking.
+function addFixCard() {
+  const d = state.dataset;
+  if (!d || d.origin === 'file') return;
+  $('#tab-content').insertAdjacentHTML('beforebegin', `<aside class="fix-card"><div><strong>${t('fix.title')}</strong><p>${t('fix.note')}</p></div><span class="fix-actions"><button type="button" class="primary" id="fix-start">${t('fix.go')}</button><button type="button" class="secondary" id="fix-share">${t('fix.share')}</button></span><p class="fix-status" role="status"></p></aside>`);
+  $('#fix-share').onclick = async () => {
+    const link = `${isLocal() ? PUBLIC_URL : location.origin + location.pathname}?lab=fix&players=${d.platform}:${encodeURIComponent(d.username)}`;
+    const status = $('.fix-status');
+    try {
+      await navigator.clipboard.writeText(link);
+      status.textContent = t('fix.copied');
+    } catch {
+      status.textContent = link;
+    }
+  };
+  $('#fix-start').onclick = () => showLab(new URLSearchParams({ lab: 'fix', me: `${d.platform}:${d.username}` }));
 }
 // The saved example has its style numbers, but not the games behind them.
 function exampleDna() {

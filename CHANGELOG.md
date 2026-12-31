@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.0
+- Fix your blunder (Chess Lab): positions from your own games, checked by Stockfish in the browser, with a challenge link for a friend.
+- The report offers to solve your blunders and to send the same positions to a friend.
+- Since your last visit: new games, results and rating change, remembered only in this browser.
+
 ## Full play-through of Chess Lab
 - The starting position is named as such, not after the rewind button.
 - Detective: says when a game with a blunder ended on time; no leftover lines after a mate.

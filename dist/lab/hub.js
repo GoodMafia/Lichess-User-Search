@@ -19,6 +19,7 @@ const labCheck = (x, y, cell, cols, rows) => {
 const labPieceAt = (piece, x, y, size, cls = 'ink') => labPix(LAB_PIECES[piece], x, y, size, cls);
 
 const LAB_SCENES = {
+  fix: () => labCheck(40, 0, 10, 8, 8) + labPieceAt('n', 52, 40, 4) + labPieceAt('q', 92, 8, 4, 'accent'),
   who: () => labCheck(24, 8, 16, 4, 4) + labPieceAt('n', 42, 26, 2.8) + `<g class="a-bob">${labPix(LAB_ART.ask, 96, 14, 5, 'hi')}</g>`,
   multi: () => `<g class="a-left">${labCheck(14, 16, 14, 4, 4)}${labPieceAt('q', 30, 30, 2.4)}</g><g class="a-right">${labCheck(90, 16, 14, 4, 4)}${labPieceAt('q', 92, 24, 2.4)}</g>`,
   me: () => [0, 1, 2, 3, 4].map((i) => `<g class="a-pop" style="animation-delay:${i * 0.35}s">${labPix(LAB_ART.head, 12 + i * 28, 30, 3.2, i === 2 ? 'hi' : 'ink')}</g>`).join(''),
@@ -29,7 +30,7 @@ const LAB_SCENES = {
   fly: () => `<g class="a-flap">${labPix(LAB_ART.wing, 40, 12, 5, 'hi')}<g transform="translate(160 0) scale(-1 1)">${labPix(LAB_ART.wing, 40, 12, 5, 'hi')}</g></g><rect class="ink" x="77" y="14" width="6" height="52"/>`,
 };
 const labScene = (id) => `<svg class="lab-scene-art" viewBox="0 0 160 80" aria-hidden="true">${LAB_SCENES[id]()}</svg>`;
-const LAB_NEEDS = { survival: 0, who: 2, multi: 1, me: 1, crime: 1, chain: 0, stream: 0, fly: 1 };
+const LAB_NEEDS = { survival: 0, who: 2, multi: 1, me: 1, crime: 1, fix: 1, chain: 0, stream: 0, fly: 1 };
 
 function labPaintRecords() {
   const box = $('#lab-records');
@@ -62,7 +63,7 @@ function labPaintRecords() {
 }
 
 // The lobby by what one wants to do: play at once, play on somebody's games, explore.
-const LAB_GROUPS = [['play', ['survival', 'who', 'me', 'crime']], ['explore', ['multi', 'fly', 'chain', 'stream']]];
+const LAB_GROUPS = [['play', ['fix', 'survival', 'who', 'me', 'crime']], ['explore', ['multi', 'fly', 'chain', 'stream']]];
 function labDoor(id) {
   const best = labBest(id),
     ready = LAB_NEEDS[id] <= lab.cast.length;

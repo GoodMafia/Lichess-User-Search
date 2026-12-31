@@ -1,5 +1,5 @@
 // Chess Lab lives in dist/lab/ and is downloaded only when somebody opens it.
-const LAB_FILES = ['strings.js', 'core.js', 'hub.js', 'tools.js', 'chain.js', 'stream.js', 'survival.js', 'survival-data.js', 'survival-chat.js'];
+const LAB_FILES = ['strings.js', 'core.js', 'hub.js', 'tools.js', 'fix.js', 'chain.js', 'stream.js', 'survival.js', 'survival-data.js', 'survival-chat.js'];
 let labLoading = null;
 function loadLab() {
   labLoading ??= (async () => {

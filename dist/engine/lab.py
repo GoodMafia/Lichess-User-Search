@@ -16,6 +16,7 @@ from statistics import fmean, median, pvariance
 from .analytics import _wilson
 from .dna import chess_dna
 from .features import expected_score, game_moves
+from .mistakes import _moves_of, _replay as _replay_game
 from .schema import POINTS, AppError, select_games
 
 try:
@@ -27,6 +28,7 @@ MAX_PLY = 60           # half-moves of each game that enter the index
 MAX_INDEXED = 1000     # newest games of one player
 MAX_PLAYERS_CACHED = 12
 MAX_STEPS = 250_000    # memory of (position, move) pairs already worked out
+MAX_PUZZLES = 30
 VALUES = {1: 1, 2: 3, 3: 3, 4: 5, 5: 9, 6: 0}
 
 _INDEXES = OrderedDict()
@@ -788,7 +790,46 @@ def butterfly(indexes, options):
     return {"branches": out, "tested": tested, "games": len(index.games)}
 
 
-TOOLS = {"index": index_players, "who": who, "multiverse": multiverse, "replay": replay, "branch": branch, 
+def blunders(indexes, options):
+    """The player's own latest mistakes, one a game, as positions to solve again.
+
+    What counts as a mistake is the same as in the report (mistakes.py): a mark of
+    Lichess analysis where a game has it, else material that was lost. The browser
+    checks each position with an engine before it asks about it.
+    """
+    index = indexes.get(options.get("player"))
+    if index is None:
+        raise AppError("labTarget", "Choose a player.")
+    out = []
+    for entry in sorted(index.games.values(), key=lambda e: (e.game.start, e.gid), reverse=True):
+        game = entry.game
+        analysis = game.raw.get("analysis")
+        engine = isinstance(analysis, list) and bool(analysis)
+        replay = _replay_game(game)
+        if replay is None:
+            continue
+        moves, boards = replay[0], replay[1]
+        for row in _moves_of(game, engine):
+            ply = row["ply"]
+            # The first moves are memory, not calculation.
+            if not row["error"] or ply < 8:
+                continue
+            board = boards[ply]
+            legal = {m.uci(): board.san(m) for m in board.legal_moves}
+            if len(legal) < 2:
+                continue
+            best = analysis[ply].get("best") if engine else None
+            out.append({"game": _card(index, entry), "color": game.color, "ply": ply, "fen": board.fen(),
+                        "history": [m.uci() for m in moves[:ply]], "played": moves[ply].uci(),
+                        "last": moves[ply - 1].uci(), "legal": legal,
+                        "best": best if best in legal else None})
+            break
+        if len(out) >= MAX_PUZZLES:
+            break
+    return {"puzzles": out, "games": len(index.games)}
+
+
+TOOLS = {"blunders": blunders, "index": index_players, "who": who, "multiverse": multiverse, "replay": replay, "branch": branch, 
          "recognize": recognize, "crimes": crimes, "butterfly": butterfly}
 
 

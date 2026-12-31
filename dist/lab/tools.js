@@ -564,7 +564,7 @@ function sfLoad() {
   return sfReady;
 }
 // The chance to win for the side to move, in percent, and the move it would make.
-function sfLook(worker, moves) {
+function sfLook(worker, moves, go = 'depth 12 movetime 150') {
   return new Promise((resolve, reject) => {
     let chance = null;
     const timer = setTimeout(() => {
@@ -581,7 +581,7 @@ function sfLook(worker, moves) {
       resolve({ chance: chance ?? 50, best: line.split(' ')[1] });
     };
     worker.postMessage('position startpos' + (moves.length ? ' moves ' + moves.join(' ') : ''));
-    worker.postMessage('go depth 12 movetime 150');
+    worker.postMessage('go ' + go);
   });
 }
 // The piece type (1 pawn ... 6 king) on a square of a board FEN, or 0.

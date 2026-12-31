@@ -1677,3 +1677,11 @@ select.dd-native{position:absolute!important;width:1px;height:1px;min-height:0;o
   .lab-button:hover{background:#2a2150}
 }
 @media print{#mode-slot{display:none}}
+
+.fix-card{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s3);margin-bottom:var(--s4);padding:var(--s3) var(--s4);border:2px solid var(--yellow)}
+.fix-card p{margin:.25rem 0 0;max-width:60ch}
+.fix-actions{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.fix-card .fix-status{flex-basis:100%;margin:0;overflow-wrap:anywhere}
+.fix-card .fix-status:empty{display:none}
+.news-card{margin-bottom:var(--s4);padding:var(--s3) var(--s4);border-left:4px solid var(--yellow)}
+.news-card p{margin:.25rem 0 0}

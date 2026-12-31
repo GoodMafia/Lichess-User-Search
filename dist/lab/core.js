@@ -2,10 +2,11 @@
 // Loaded only when the Lab is opened (script/labloader.js). All chess is done by
 // dist/engine/lab.py; this file only draws what it answers.
 
-// Eight tools, eight files of one rank.
-const LAB_TOOLS = ['who', 'multi', 'me', 'crime', 'chain', 'stream', 'fly'];
-const LAB_ACCENT = { who: '#ffe14d', multi: '#7fd4ff', me: '#ffb3c7', crime: '#ff8a70', chain: '#72efc0', stream: '#ffb95e', fly: '#cdf26a', survival: '#ffe14d' };
+// The tools, in the order of the menu.
+const LAB_TOOLS = ['fix', 'who', 'multi', 'me', 'crime', 'chain', 'stream', 'fly'];
+const LAB_ACCENT = { fix: '#9dff8a', who: '#ffe14d', multi: '#7fd4ff', me: '#ffb3c7', crime: '#ff8a70', chain: '#72efc0', stream: '#ffb95e', fly: '#cdf26a', survival: '#ffe14d' };
 const LAB_ICONS = {
+  fix: '..... ....# ...## #.##. ###.. .#... .....',
   who: '.###. #...# ....# ...#. ..#.. ..... ..#..',
   multi: '#...# #...# .#.#. ..#.. ..#.. ..#.. ..#..',
   me: '.###. #...# #.#.# #...# .###. ...#. ....#',
@@ -734,6 +735,7 @@ function openLab(params = new URLSearchParams()) {
     if (!lab.cast.length) labStoredCast().forEach(([platform, name]) => labAdd(platform, name, { load: false }));
     // The player on screen joins by themselves.
     const d = state.dataset;
+    if (wanted === 'fix') delete lab.keep.fix; // ask about the player who just came
     if (params.get('me')) labJoin(...params.get('me').split(':'));
     else if (isLive(d)) labJoin(d.platform, d.username);
   }

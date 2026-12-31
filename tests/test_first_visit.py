@@ -107,7 +107,7 @@ class FirstVisitTests(unittest.TestCase):
         page = self.visit(320, 640)
         page.click("#lab-open")
         page.wait_for_selector("#lab-mine-title")
-        self.assertEqual(page.locator("[data-door]").count(), 8)
+        self.assertEqual(page.locator("[data-door]").count(), 9)
         for game in ("who", "me", "multi", "crime", "chain", "fly", "stream", "survival"):
             page.click("#lab-menu")
             page.click(f"#lab-rank button[data-tool={game}]")

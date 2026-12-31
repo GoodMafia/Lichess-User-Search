@@ -531,3 +531,10 @@ details.lab-cast>.lab-cast-body{padding:0 var(--s4) var(--s4)}
   details.lab-cast>summary>b{display:flex;align-items:center;min-height:40px}
   .lab .lab-masters button{min-height:42px}
 }
+
+/* Fix your blunder */
+.lab-doors .lab-door[data-door=fix]{grid-column:1/-1}
+.lab-board .spot.pick{stroke:#0a8a5f;stroke-width:2}
+.lab-board .spot.to{stroke:#0a8a5f;stroke-dasharray:2 1.6;stroke-width:1.1}
+#fix-board .lab-board{cursor:pointer;touch-action:manipulation}
+.lab-fix-beat{margin:0 0 var(--s4);padding:var(--s3) var(--s4);border-left:8px solid var(--tool);background:var(--lab-card);font-weight:700}
