@@ -13,14 +13,48 @@ const streamServer = (value) => {
     return '';
   }
 };
+// A room server is somebody else's: an invite link can name any address. Nothing it sends
+// reaches the page until it has the type and the shape the room view expects.
+function roomClean(data) {
+  const int = (v) => (Number.isFinite(v) ? Math.max(0, Math.trunc(v)) : 0);
+  const pick = (v) => (Number.isInteger(v) ? v : null);
+  const text = (v) => (typeof v === 'string' ? v.slice(0, 60) : '');
+  const like = (v, shape) => (typeof v === 'string' && shape.test(v) ? v : '');
+  const list = (v, most) => (Array.isArray(v) ? v.slice(0, most) : []);
+  const d = data && typeof data === 'object' ? data : {};
+  const q = d.question && typeof d.question === 'object' ? d.question : null;
+  const out = {
+    phase: like(d.phase, /^(lobby|question|revealed|over)$/) || 'lobby',
+    round: int(d.round),
+    count: int(d.count),
+    votes: int(d.votes),
+    answer: pick(d.answer),
+    tally: Array.isArray(d.tally) ? list(d.tally, 4).map(int) : null,
+    players: list(d.players, 100).map((p) => ({ name: text(p?.name), score: int(p?.score), gain: int(p?.gain), account: like(p?.account, /^[A-Za-z0-9_-]{2,30}$/) })),
+    you: d.you && typeof d.you === 'object' ? { name: text(d.you.name), choice: pick(d.you.choice) } : null,
+    question: q && {
+      fen: like(q.fen, /^[pnbrqkPNBRQK1-8/]{15,90}$/),
+      last: like(q.last, /^[a-h][1-8][a-h][1-8][qrbn]?$/) || null,
+      side: q.side === 'black' ? 'black' : 'white',
+      san: text(q.san),
+      move: int(q.move),
+      options: list(q.options, 4).map(text),
+      seconds: int(q.seconds) || STREAM_SECONDS,
+      left: int(q.left),
+    },
+  };
+  // What joining and creating a room answer with.
+  for (const [key, shape] of [['code', /^[A-Z0-9]{6}$/], ['token', /^[\w-]{1,64}$/], ['host', /^[\w-]{1,64}$/]]) if (like(d[key], shape)) out[key] = d[key];
+  return out;
+}
 async function roomCall(path, body) {
   let response;
   try {
     // Plain text keeps a cross-origin request simple: no preflight.
     response = await fetch(`${stream.server}/api/rooms${path}`, { method: body ? 'POST' : 'GET', body: body ? JSON.stringify(body) : undefined, headers: body ? { 'Content-Type': 'text/plain' } : {}, credentials: 'omit', signal: AbortSignal.timeout(10_000) });
     const data = await response.json();
-    if (response.ok) return data;
-    throw fail(data.code || 'server');
+    if (response.ok) return roomClean(data);
+    throw fail(/^\w{1,30}$/.test(data.code) ? data.code : 'server');
   } catch (error) {
     if (error.code) throw error;
     throw fail('labOffline');
@@ -111,7 +145,7 @@ function roomDoor(box, code, own) {
     const room = $('#stream-code').value.trim().toUpperCase(),
       name = $('#stream-nick').value.trim();
     if (!/^[A-Z0-9]{6}$/.test(room) || !name) return;
-    enter(async () => ({ code: room, ...(await roomCall(`/${room}/join`, { name, account: $('#stream-account').value.trim() })) }));
+    enter(async () => ({ ...(await roomCall(`/${room}/join`, { name, account: $('#stream-account').value.trim() })), code: room }));
   };
   if ($('#stream-create')) $('#stream-create').onclick = () => enter(() => roomCall('', {}));
 }
