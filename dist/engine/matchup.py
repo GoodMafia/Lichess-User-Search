@@ -111,6 +111,7 @@ def game_odds(expected, color, shift=0.0, draw_rate=None):
     ``4E(1-E)`` is 1 for equal players and fades out for very unequal ones, so
     every probability stays between 0 and 1.
     """
+    shift = max(-0.25, min(0.25, shift))  # a larger one could push a probability past 0 or 1
     expected = expected + color * shift * 4 * expected * (1 - expected)
     if draw_rate is None:
         return expected, None

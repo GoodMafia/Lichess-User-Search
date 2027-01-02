@@ -22,16 +22,18 @@ async function boot() {
 }
 
 self.onmessage = async ({ data: { id, method, args } }) => {
+  let stage = 'pythonLoad';
   try {
     initialized ??= boot().catch((error) => {
       initialized = null;
       throw error;
     });
     const call = await initialized;
+    stage = 'engine';
     const result = method === 'ready' ? { value: true } : JSON.parse(call(method, JSON.stringify(args)));
     self.postMessage({ id, ...result });
   } catch (error) {
     console.error(error);
-    self.postMessage({ id, error: String(error?.message || error), code: 'pythonLoad' });
+    self.postMessage({ id, error: String(error?.message || error), code: stage });
   }
 };

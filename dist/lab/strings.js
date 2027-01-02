@@ -103,7 +103,7 @@ const LAB_TEXT = {
     'lab.stream.joinAt': 'Connect to the server {server}', 'lab.stream.gone': 'This room no longer exists.', 'lab.stream.offline': 'The room server does not answer.', 'lab.stream.badServer': 'The server address must start with https:// (or be on this computer).', 'lab.stream.final': 'Final table', 'lab.stream.host': 'You are the host. Share this screen.',
 
     'lab.fly.name': 'Butterfly Effect', 'lab.fly.short': 'Butterfly Effect', 'lab.fly.lead': 'Two moves you both play in the same position. Which one brings more points?',
-    'lab.fly.color': 'Colour', 'lab.fly.any': 'Both', 'lab.fly.run': 'Find such positions', 'lab.fly.tested': 'Positions with two different habits: {n}', 'lab.cast.waiting': 'waiting for {site}', 'lab.fly.none': 'No repeated choice changes the results noticeably. More games would help.',
+    'lab.fly.color': 'Color', 'lab.fly.any': 'Both', 'lab.fly.run': 'Find such positions', 'lab.fly.tested': 'Positions with two different habits: {n}', 'lab.cast.waiting': 'waiting for {site}', 'lab.fly.none': 'No repeated choice changes the results noticeably. More games would help.',
     'lab.fly.better': 'Went better', 'lab.fly.worse': 'Went worse', 'lab.fly.wdl': '{w} won · {d} drawn · {l} lost', 'lab.fly.interval': 'The real result is probably between {a} and {b}', 'lab.fly.expected': 'expected {p}', 'lab.fly.opp': 'average opponent {n}',
     'lab.fly.level.clear': 'Unlikely to be luck', 'lab.fly.level.maybe': 'Might be more than luck', 'lab.fly.level.noise': 'The difference may be luck', 'lab.fly.diff': 'After {a} there are {d} points per 100 games more than after {b}, given the opponents’ ratings.',
     'lab.fly.note': 'These are observations, not causes. So many positions are checked that some gaps appear by chance.', 'lab.fly.score': 'Score',
@@ -247,7 +247,7 @@ const LAB_TEXT = {
     'lab.stream.step1': 'Add players: their games make the questions.',
     'lab.stream.step2': 'Connect the Twitch chat, or create a room if you have a server.',
     'lab.stream.step3': 'Run the rounds, then show the podium.',
-    'lab.fly.step1': 'Pick a player and a colour.',
+    'lab.fly.step1': 'Pick a player and a color.',
     'lab.fly.step2': 'Pick a position where the player does two different things.',
     'lab.fly.step3': 'Follow both branches: replies, results and how much to trust them.',
   },
